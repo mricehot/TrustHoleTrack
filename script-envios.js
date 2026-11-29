@@ -35,13 +35,15 @@ function renderEnvios(){
         <span class="env-desc">${e2(e.anelRotulo || 'Sem realce')}${e.leques ? ' · ' + e2(e.leques) : ''}${e.observacao ? '<small>' + e2(e.observacao) + '</small>' : ''}</span>
         <span class="env-m">${fmtMetEnvio(e.metragem)} m</span>
       </button>
+      <button type="button" class="env-pdf" onclick="exportarEnvioPDF('${e.id}')" aria-label="Exportar PDF do envio de ${fmtDiaEnvio(e.data)}" title="PDF deste envio">PDF</button>
       <button type="button" class="env-del" onclick="removerEnvio('${e.id}')" aria-label="Apagar envio" title="Apagar">✕</button></li>`).join('');
     return `<section class="env-mes ${aberto ? 'aberto' : ''}">
       <div class="env-mes-topo">
       <button type="button" class="env-mes-cab" onclick="alternarMesEnvio('${ym}')" aria-expanded="${aberto}">
         <span class="env-seta">${aberto ? '▾' : '▸'}</span><b>${rotuloMesEnvio(ym)}${ym === ymHoje ? ' <i>(mês atual)</i>' : ''}</b>
         <span class="env-tot">${fmtMetEnvio(tot)} m <small>· ${es.length} ${es.length === 1 ? 'envio' : 'envios'}</small></span></button>
-      <button type="button" class="env-exp" onclick="abrirExportarMes('${ym}')" title="exporta o fechamento de ${rotuloMesEnvio(ym)}: envios e leques tratados no mês" aria-label="Exportar ${rotuloMesEnvio(ym)}">⬇ Exportar</button></div>
+      <button type="button" class="env-exp" onclick="abrirExportarMes('${ym}')" title="exporta o fechamento de ${rotuloMesEnvio(ym)}: envios e leques tratados no mês" aria-label="Exportar ${rotuloMesEnvio(ym)}">⬇ Exportar</button>
+      <button type="button" class="env-exp" onclick="exportarEnviosMesPDFs('${ym}')" title="baixa um PDF para cada envio de ${rotuloMesEnvio(ym)}" aria-label="PDF de cada envio de ${rotuloMesEnvio(ym)}">⬇ PDF de cada envio</button></div>
       ${aberto ? `<ul class="env-lista">${linhas}</ul>` : ''}</section>`;
   }).join('');
   const f = envioForm, ed = f && f.id ? tratativaEnvios.find(x=>x.id === f.id) : null;
@@ -171,3 +173,59 @@ async function carregarEnviosServidor(){
   window.addEventListener('load', ()=>{ renderEnvios(); carregarEnviosServidor(); });
   aoRenderizarTudo(()=>{ if(!envioForm) renderEnvios(); });
 })();
+
+
+// ---------- PDF de cada envio ----------
+async function gerarPDFEnvio(e){
+  const { jsPDF } = window.jspdf; const doc = new jsPDF({ unit:'mm', format:'a4' });
+  const fn = (v, d) => (Math.round(Number(v) * Math.pow(10, d)) / Math.pow(10, d)).toFixed(d).replace('.', ',');
+  const dataBR = e.data.slice(8, 10) + '/' + e.data.slice(5, 7) + '/' + e.data.slice(0, 4);
+  try{ doc.addImage('data:image/png;base64,' + R2D_LOGO_B64, 'PNG', 15, 11, 54, 54 * 216 / 943); }catch(x){}
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(15); doc.text('ENVIO DO TRATAMENTO', 195, 17, { align:'right' });
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(110); doc.text('Enviado em ' + dataBR, 195, 23, { align:'right' }); doc.setTextColor(0);
+  doc.setDrawColor(180); doc.line(15, 32, 195, 32);
+  let y = 41; const campo = (r, v)=>{ doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.text(r, 15, y); doc.setFont('helvetica', 'normal'); const ls = doc.splitTextToSize(String(v || '—'), 140); doc.text(ls, 50, y); y += Math.max(1, ls.length) * 5 + 2; };
+  campo('Realce:', e.anelRotulo || 'Sem realce');
+  if(e.projeto) campo('Projeto:', e.projeto);
+  campo('Data do envio:', dataBR);
+  campo('Metragem enviada:', fn(e.metragem, 2) + ' m');
+  const livre = (e.lequeIds || []).length ? (e.leques.split(' · ')[1] || '') : e.leques;
+  const ls = (e.lequeIds || []).map(id=> checklistLeques.find(c=>c.id === id)).filter(Boolean).sort((a,b)=> codigoLequeCk(a).localeCompare(codigoLequeCk(b), undefined, { numeric:true }));
+  if(livre) campo('Descrição:', livre);
+  if(e.observacao) campo('Observação:', e.observacao);
+  y += 3;
+  if(ls.length){
+    const col = [34, 28, 48, 70], X = [15, 49, 77, 125]; const cab = ['Leque', 'Furos', 'Executado (m)', 'Tratado em'];
+    doc.setFillColor(35, 35, 45); doc.rect(15, y, 180, 7, 'F'); doc.setTextColor(255); doc.setFont('helvetica', 'bold'); doc.setFontSize(9);
+    cab.forEach((c, i)=> doc.text(c, i === 2 ? X[i] + col[i] - 3 : X[i] + 2, y + 4.8, i === 2 ? { align:'right' } : undefined)); doc.setTextColor(0); y += 7;
+    let totM = 0, totF = 0;
+    ls.forEach((c, n)=>{
+      if(y > 262){ doc.addPage(); y = 20; }
+      const fl = checklistFuros.filter(f=>f.checklistLequeId === c.id), m = fl.reduce((t, f)=> t + (Number(f.metragem) || 0), 0); totM += m; totF += fl.length;
+      if(n % 2){ doc.setFillColor(244, 244, 247); doc.rect(15, y, 180, 6.2, 'F'); }
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5); doc.text(codigoLequeCk(c), X[0] + 2, y + 4.4);
+      doc.setFont('helvetica', 'normal'); doc.text(String(fl.length), X[1] + 2, y + 4.4); doc.text(fn(m, 2), X[2] + col[2] - 3, y + 4.4, { align:'right' });
+      doc.text(c.tratadoEm ? new Date(c.tratadoEm).toLocaleDateString('pt-BR') : '—', X[3] + 2, y + 4.4); y += 6.2;
+    });
+    doc.setDrawColor(120); doc.line(15, y + .5, 195, y + .5); doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5);
+    doc.text(`${ls.length} leque(s)`, X[0] + 2, y + 5.8); doc.text(String(totF), X[1] + 2, y + 5.8); doc.text(fn(totM, 2), X[2] + col[2] - 3, y + 5.8, { align:'right' }); y += 10;
+    if(Math.abs(totM - e.metragem) > 0.05){ doc.setFont('helvetica', 'italic'); doc.setFontSize(8.5); doc.setTextColor(120); doc.text(`Metragem enviada (${fn(e.metragem, 2)} m) difere da soma do executado (${fn(totM, 2)} m).`, 15, y); doc.setTextColor(0); y += 6; }
+  }
+  y = Math.max(y + 18, 250); if(y > 270){ doc.addPage(); y = 40; }
+  doc.setDrawColor(0); doc.line(15, y, 85, y); doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); if(e.criadoPor) doc.text(e.criadoPor, 15, y + 4.5);
+  doc.setFont('helvetica', 'normal'); doc.setTextColor(90); doc.text('Registrado por  ·  Emitido em ' + new Date().toLocaleDateString('pt-BR'), 15, y + (e.criadoPor ? 8.5 : 4.5)); doc.setTextColor(0);
+  const np = doc.getNumberOfPages(); for(let i = 1; i <= np; i++){ doc.setPage(i); doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(110); doc.setDrawColor(180); doc.line(15, 289, 195, 289); doc.text('Envio do tratamento  ·  ' + (e.anelRotulo || 'sem realce') + '  ·  ' + dataBR, 15, 293.5); if(np > 1) doc.text(`Página ${i} de ${np}`, 195, 293.5, { align:'right' }); doc.setTextColor(0); }
+  const nome = `envio_${String(e.anelRotulo || 'sem_realce').replace(/[^\w-]+/g, '_')}_${e.data}_${String(Math.round(e.metragem * 10) / 10).replace('.', 'p')}m.pdf`;
+  await baixarOuCompartilharPDF(doc, nome, true);
+}
+async function exportarEnvioPDF(id){
+  const e = tratativaEnvios.find(x=>x.id === id); if(!e) return;
+  try{ await gerarPDFEnvio(e); showToast('PDF do envio de ' + fmtDiaEnvio(e.data) + ' gerado.', { tipo:'ok' }); }catch(x){ showToast('Não foi possível gerar o PDF: ' + (x.message || x), { tipo:'aviso' }); }
+}
+async function exportarEnviosMesPDFs(ym){
+  const es = tratativaEnvios.filter(e=> e.data.slice(0, 7) === ym).sort((a,b)=> a.data.localeCompare(b.data) || String(a.ts).localeCompare(String(b.ts)));
+  if(!es.length){ showToast('Nenhum envio neste mês.', { tipo:'aviso' }); return; }
+  showToast(`Gerando ${es.length} PDF(s)… se o navegador perguntar, permita baixar vários arquivos.`);
+  try{ for(const e of es){ await gerarPDFEnvio(e); await new Promise(r=> setTimeout(r, 700)); } showToast(`${es.length} PDF(s) gerado(s).`, { tipo:'ok' }); }
+  catch(x){ showToast('Não foi possível gerar todos: ' + (x.message || x), { tipo:'aviso' }); }
+}
