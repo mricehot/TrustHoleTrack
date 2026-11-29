@@ -230,7 +230,9 @@ async function gerarPDFEnvio(e){
 }
 async function exportarEnvioPDF(id){
   const e = tratativaEnvios.find(x=>x.id === id); if(!e) return;
-  try{ await gerarPDFEnvio(e); showToast('PDF do envio de ' + fmtDiaEnvio(e.data) + ' gerado.', { tipo:'ok' }); }catch(x){ showToast('Não foi possível gerar o PDF: ' + (x.message || x), { tipo:'aviso' }); }
+  if(!window.jspdf){ showToast('A biblioteca de PDF não carregou. Verifique a internet e recarregue a página (Ctrl+F5).', { tipo:'aviso' }); return; }
+  showToast('Gerando o PDF do envio de ' + fmtDiaEnvio(e.data) + '…');
+  try{ await gerarPDFEnvio(e); showToast('PDF do envio de ' + fmtDiaEnvio(e.data) + ' gerado. Veja a pasta Downloads.', { tipo:'ok' }); }catch(x){ console.error(x); showToast('Não foi possível gerar o PDF: ' + (x.message || x), { tipo:'aviso' }); }
 }
 async function exportarEnviosMesPDFs(ym){
   const es = tratativaEnvios.filter(e=> e.data.slice(0, 7) === ym).sort((a,b)=> a.data.localeCompare(b.data) || String(a.ts).localeCompare(String(b.ts)));

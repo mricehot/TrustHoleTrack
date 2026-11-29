@@ -3258,5 +3258,10 @@ body.area-ceu-aberto #painel-leque, body.area-ceu-aberto #leque-faixa, body.area
 .cs-vazio{color:var(--muted,#666);font-size:.8rem}
 .cs-ok{color:#1f8a3d;margin:4px 0}.cs-erro{color:#d6401c;margin:4px 0;font-size:.85rem}
 
-.env-pdf{ width:48px; background:transparent; border:0; border-left:1px solid var(--line); color:var(--steel); cursor:pointer; font-weight:700; font-size:12px; text-transform:none; letter-spacing:0; }
+.env-linha{ align-items:center; }
+.env-m{ min-width:84px; text-align:right; }
+.env-pdf{ flex:none; width:auto; min-height:34px; padding:0 12px; margin:0 6px 0 4px; border:1px solid var(--steel); border-radius:8px; background:var(--surface); color:var(--steel); cursor:pointer; font-weight:700; font-size:12px; text-transform:none; letter-spacing:0; }
+.env-del{ flex:none; height:34px; }
 .env-mes-topo{ flex-wrap:wrap; }
+.env-mes-topo .env-mes-cab{ flex:1 1 240px; }
+.env-mes-topo .env-exp{ flex:none; }
