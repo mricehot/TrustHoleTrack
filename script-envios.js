@@ -176,7 +176,7 @@ async function carregarEnviosServidor(){
 
 
 // ---------- PDF de cada envio ----------
-async function gerarPDFEnvio(e){
+async function gerarPDFEnvioSimples(e){
   const { jsPDF } = window.jspdf; const doc = new jsPDF({ unit:'mm', format:'a4' });
   const fn = (v, d) => (Math.round(Number(v) * Math.pow(10, d)) / Math.pow(10, d)).toFixed(d).replace('.', ',');
   const dataBR = e.data.slice(8, 10) + '/' + e.data.slice(5, 7) + '/' + e.data.slice(0, 4);
@@ -217,6 +217,16 @@ async function gerarPDFEnvio(e){
   const np = doc.getNumberOfPages(); for(let i = 1; i <= np; i++){ doc.setPage(i); doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(110); doc.setDrawColor(180); doc.line(15, 289, 195, 289); doc.text('Envio do tratamento  ·  ' + (e.anelRotulo || 'sem realce') + '  ·  ' + dataBR, 15, 293.5); if(np > 1) doc.text(`Página ${i} de ${np}`, 195, 293.5, { align:'right' }); doc.setTextColor(0); }
   const nome = `envio_${String(e.anelRotulo || 'sem_realce').replace(/[^\w-]+/g, '_')}_${e.data}_${String(Math.round(e.metragem * 10) / 10).replace('.', 'p')}m.pdf`;
   await baixarOuCompartilharPDF(doc, nome, true);
+}
+// PDF do envio no mesmo modelo oficial dos "Leques tratados" (identificação, resumo geral, tabela por leque e assinatura).
+async function gerarPDFEnvio(e){
+  let ids = e.lequeIds || [];
+  if(!ids.length && e.anelId) ids = checklistLeques.filter(c=> c.anelId === e.anelId && c.tratado && c.tratadoEm && dataISOLocal(new Date(c.tratadoEm)) === e.data).map(c=>c.id);
+  if(e.anelId && ids.length && typeof exportarRelatorioTratativaPDF === 'function'){
+    const nome = `leques_tratados_${String(e.anelRotulo || 'realce').replace(/[^\w-]+/g, '_')}_${e.data}_${String(Math.round(e.metragem * 10) / 10).replace('.', 'p')}m.pdf`;
+    if(await exportarRelatorioTratativaPDF([e.anelId], { lequeIds: ids, envio: e, nomeArquivo: nome, silencioso: true })) return;
+  }
+  await gerarPDFEnvioSimples(e); // envio sem realce/leques marcados: folha simples
 }
 async function exportarEnvioPDF(id){
   const e = tratativaEnvios.find(x=>x.id === id); if(!e) return;

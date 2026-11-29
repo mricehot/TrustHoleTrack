@@ -16,7 +16,7 @@ function dadosRelatorioTratativa(anelIds){
       const furosLista = fs.slice().sort((x,y)=> String(x.numero).localeCompare(String(y.numero), undefined, { numeric:true })).map(f=>({ numero: String(f.numero), obst: !!f.obstruido, metros: Number(f.metragem) > 0 ? Number(f.metragem) : Number(f.metragemEsperada || 0),
         plan: Number(f.metragemEsperada || 0), exec: Number(f.metragem) > 0 ? Number(f.metragem) : null, desvio: f.desvioCm != null && f.desvioCm !== '' ? Number(f.desvioCm) : null,
         obs: typeof r2dObsAuto === 'function' ? r2dObsAuto(f) : (f.obsTratamento || (f.obstruido ? 'Obstruído' : '')) }));
-      return { codigo: codigoLequeCk(e.c), furosLista, furos: fs.length, uteis: uteis.length, obst,
+      return { id: e.c.id, codigo: codigoLequeCk(e.c), furosLista, furos: fs.length, uteis: uteis.length, obst,
         perf: uteis.filter(f=>f.perfilado).length, topo: uteis.filter(f=>f.topografado).length, az: uteis.filter(f=>furoTemAzimute(f)).length,
         esp, real, espMed, status, tratadoEm: e.tratado ? e.c.tratadoEm : null, tratadoPor: e.tratado ? e.c.tratadoPor : '', observacao: e.c.observacao || '' };
     });
@@ -34,6 +34,13 @@ function dadosRelatorioTratativa(anelIds){
 function linhasTratados(anelIds){
   return dadosRelatorioTratativa(anelIds).realces.map(r=>({ realce: r.realce,
     leques: r.leques.filter(l=>l.status === 'Tratado').sort((x,y)=> String(x.tratadoEm).localeCompare(String(y.tratadoEm)) || x.codigo.localeCompare(y.codigo, undefined, { numeric:true })) }))
+    .filter(r=>r.leques.length);
+}
+// Leques de um envio específico (pelos ids marcados no envio), mesmo que o tratamento tenha sido em outro dia.
+function linhasDoEnvio(anelIds, lequeIds){
+  const ids = new Set(lequeIds);
+  return dadosRelatorioTratativa(anelIds).realces.map(r=>({ realce: r.realce,
+    leques: r.leques.filter(l=>ids.has(l.id)).sort((x,y)=> String(x.tratadoEm).localeCompare(String(y.tratadoEm)) || x.codigo.localeCompare(y.codigo, undefined, { numeric:true })) }))
     .filter(r=>r.leques.length);
 }
 // Metros tratados = metragem real medida; se ainda não foi preenchida, usa a esperada.
@@ -64,10 +71,11 @@ function imagemTratadosCanvas(g){
   return cv;
 }
 
-async function exportarRelatorioTratativaPDF(anelIds){
-  if(!window.jspdf){ showToast('Biblioteca de PDF ainda carregando, tente novamente em 1s.'); return; }
-  const grupos = linhasTratados(anelIds);
-  if(!grupos.length){ showToast('Nenhum leque tratado nos realces escolhidos.', { tipo:'aviso' }); return; }
+async function exportarRelatorioTratativaPDF(anelIds, opc){
+  opc = opc || {};
+  if(!window.jspdf){ showToast('Biblioteca de PDF ainda carregando, tente novamente em 1s.'); return false; }
+  const grupos = opc.lequeIds ? linhasDoEnvio(anelIds, opc.lequeIds) : linhasTratados(anelIds);
+  if(!grupos.length){ if(!opc.silencioso) showToast('Nenhum leque tratado nos realces escolhidos.', { tipo:'aviso' }); return false; }
   const doc = new window.jspdf.jsPDF(), PROJ = configApp.projetoAtivo || '';
   const hoje = new Date().toLocaleDateString('pt-BR'), quem = (typeof nomeDoUsuario === 'function' ? nomeDoUsuario() : '') || '';
   const todos = grupos.flatMap(g=>g.leques);
@@ -88,6 +96,7 @@ async function exportarRelatorioTratativaPDF(anelIds){
   // 1. Identificação
   tituloSecao('1. IDENTIFICAÇÃO');
   const ident = [['Projeto', PROJ || '—', 'Período dos tratamentos', periodo], ['Realce(s)', grupos.map(g=>g.realce.nome).join(', '), 'Elaborado por', quem || '—']];
+  if(opc.envio){ const ev = opc.envio; ident.push(['Data do envio', fmtDataBR(ev.data + 'T12:00:00'), 'Metragem enviada', fmtM(ev.metragem) + ' m']); }
   doc.setFontSize(9);
   ident.forEach(r=>{ const rh = Math.max(7, doc.splitTextToSize(r[1], 51).length * 4 + 3);
     doc.setFillColor(...CINZA); doc.rect(15, y, 28, rh, 'F'); doc.rect(98, y, 40, rh, 'F');
@@ -144,8 +153,9 @@ async function exportarRelatorioTratativaPDF(anelIds){
   // rodapé de identificação em todas as páginas
   const np = doc.getNumberOfPages();
   for(let p = 1; p <= np; p++){ doc.setPage(p); doc.setFont('helvetica','normal'); doc.setFontSize(7.5); doc.setTextColor(110); doc.setDrawColor(180); doc.line(15, 289, 195, 289); doc.text('Relatório de Tratamento de Dados — Leques tratados' + (PROJ ? '  ·  ' + PROJ : '') + '  ·  Emitido em ' + hoje, 15, 293.5); doc.setTextColor(0); }
-  await baixarOuCompartilharPDF(doc, `leques_tratados_${(configApp.projetoAtivo || 'todos').replace(/[^\w-]+/g,'_')}_${new Date().toISOString().slice(0,10)}.pdf`, true);
-  showToast('Relatório em PDF gerado.', { tipo:'ok' });
+  await baixarOuCompartilharPDF(doc, opc.nomeArquivo || `leques_tratados_${(configApp.projetoAtivo || 'todos').replace(/[^\w-]+/g,'_')}_${new Date().toISOString().slice(0,10)}.pdf`, true);
+  if(!opc.silencioso) showToast('Relatório em PDF gerado.', { tipo:'ok' });
+  return true;
 }
 
 async function exportarImagemTratados(anelIds){
