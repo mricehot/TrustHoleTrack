@@ -51,9 +51,9 @@ function renderEnvios(){
     .sort((a,b)=> (ids.has(b.id) - ids.has(a.id)) || String(a.nome).localeCompare(String(b.nome), undefined, { numeric:true }));
   const form = f ? `<form class="env-form" onsubmit="event.preventDefault();salvarEnvio()">
       <div class="grid-2"><div class="field"><label for="env-data">Data (feita e enviada)</label><input id="env-data" type="date" value="${e2(ed ? ed.data : dataISOLocal(new Date()))}" required></div>
-        <div class="field"><label for="env-met">Metragem enviada (m)</label><input id="env-met" type="text" inputmode="decimal" placeholder="ex.: 1250,5" value="${ed ? e2(String(ed.metragem).replace('.', ',')) : ''}" autocomplete="off" required></div></div>
+        <div class="field"><label for="env-met">Metragem enviada (m)</label><input id="env-met" type="text" inputmode="decimal" placeholder="ex.: 1250,5" value="${ed ? e2(String(ed.metragem).replace('.', ',')) : ''}" autocomplete="off" required><small class="hint" id="env-met-dica"></small></div></div>
       <div class="field"><label for="env-anel">Realce</label><select id="env-anel" onchange="envioTrocouRealce()"><option value="">— nenhum —</option>${realces.map(a=>`<option value="${a.id}" ${ed && ed.anelId === a.id ? 'selected' : (!ed && a.id === anelAtivoId ? 'selected' : '')}>${ids.has(a.id) ? '⭐ ' : ''}${e2(a.nome)}</option>`).join('')}</select></div>
-      <div class="field"><label>Leques enviados</label><div id="env-chips" class="env-chips"></div></div>
+      <div class="field"><label>Leques tratados</label><div id="env-chips" class="env-chips"></div></div>
       <div class="field"><label for="env-leques">Outros leques / texto livre (opcional)</label><input id="env-leques" type="text" maxlength="200" placeholder="ex.: complemento do LQ04" value="${ed ? e2((ed.lequeIds || []).length ? (ed.leques.split(' · ')[1] || '') : ed.leques) : ''}" autocomplete="off"></div>
       <div class="field"><label for="env-obs">Observação (opcional)</label><input id="env-obs" type="text" maxlength="400" value="${ed ? e2(ed.observacao) : ''}" autocomplete="off"></div>
       <div class="env-btns"><button type="submit" class="steel">${ed ? 'Salvar alterações' : 'Registrar envio'}</button><button type="button" class="ghost" onclick="envioForm=null;renderEnvios()">Cancelar</button></div></form>`
@@ -71,29 +71,41 @@ function lequesJaEnviados(anelId, ignorarId){
   tratativaEnvios.forEach(e=>{ if(e.anelId === anelId && e.id !== ignorarId) (e.lequeIds || []).forEach(id=>m.add(id)); });
   return m;
 }
+const fmtMetCampo = v => String(Math.round(Number(v) * 100) / 100).replace('.', ',');
+function metragemExecutadaLeque(id){ return checklistFuros.filter(f=>f.checklistLequeId === id).reduce((t, f)=> t + (Number(f.metragem) || 0), 0); }
+function envioSomaSelecionados(){ let t = 0; if(!envioForm) return t; envioForm.sel.forEach(id=>{ t += metragemExecutadaLeque(id); }); return Math.round(t * 100) / 100; }
+// Preenche a metragem com a soma do executado dos leques marcados — sem sobrescrever o que foi digitado à mão.
+function envioAtualizarMetragem(){
+  const campo = document.getElementById('env-met'); if(!campo || !envioForm) return;
+  const soma = envioSomaSelecionados(), txt = soma > 0 ? fmtMetCampo(soma) : '';
+  const atual = campo.value.trim();
+  if(atual === '' || atual === (envioForm.metAuto || '')){ campo.value = txt; envioForm.metAuto = txt; }
+  const dica = document.getElementById('env-met-dica');
+  if(dica) dica.textContent = envioForm.sel.size ? `Soma do executado de ${envioForm.sel.size} leque(s): ${soma > 0 ? fmtMetCampo(soma) + ' m' : '0 m'}. Pode editar.` : 'Marque os leques tratados para somar o executado automaticamente.';
+}
 function envioRenderChips(){
   const box = document.getElementById('env-chips'); if(!box || !envioForm) return;
   const anelId = document.getElementById('env-anel').value;
-  const ls = lequesDoRealceEnvio(anelId);
-  if(!anelId){ box.innerHTML = '<span class="hint">Escolha o realce para marcar os leques.</span>'; return; }
-  if(!ls.length){ box.innerHTML = '<span class="hint">Este realce não tem leques no checklist.</span>'; return; }
-  const ja = lequesJaEnviados(anelId, envioForm.id), sel = envioForm.sel;
-  const chips = ls.map(c=>{ const on = sel.has(c.id), antes = ja.has(c.id); const t = escHtml(codigoLequeCk(c));
-    return `<button type="button" class="env-chip ${on ? 'on' : ''} ${antes ? 'ja' : ''}" aria-pressed="${on}" onclick="envioAlternarLeque('${c.id}')" title="${antes ? 'já enviado em outro envio' : ''}">${on ? '✓ ' : ''}${t}${antes ? '<i>enviado</i>' : ''}</button>`; }).join('');
-  const faltam = ls.filter(c=>!ja.has(c.id) && !sel.has(c.id)).length;
-  box.innerHTML = `<div class="env-chips-acoes"><button type="button" class="ghost" onclick="envioSelecionarLeques('pendentes')">Marcar os ainda não enviados</button><button type="button" class="ghost" onclick="envioSelecionarLeques('nenhum')">Limpar</button></div><div class="env-chips-lista">${chips}</div><small class="hint">${sel.size} marcado(s) agora · ${ja.size} já enviado(s) antes · ${faltam} sem envio</small>`;
+  if(!anelId){ box.innerHTML = '<span class="hint">Escolha o realce para marcar os leques.</span>'; envioAtualizarMetragem(); return; }
+  const sel = envioForm.sel;
+  const ls = lequesDoRealceEnvio(anelId).filter(c=> c.tratado || sel.has(c.id));
+  if(!ls.length){ box.innerHTML = '<span class="hint">Nenhum leque tratado neste realce ainda.</span>'; envioAtualizarMetragem(); return; }
+  const chips = ls.map(c=>{ const on = sel.has(c.id), m = metragemExecutadaLeque(c.id); const t = escHtml(codigoLequeCk(c));
+    return `<button type="button" class="env-chip ${on ? 'on' : ''}" aria-pressed="${on}" onclick="envioAlternarLeque('${c.id}')">${on ? '✓ ' : ''}${t}<i>${m > 0 ? fmtMetCampo(m) + ' m' : 'sem metragem'}</i></button>`; }).join('');
+  box.innerHTML = `<div class="env-chips-acoes"><button type="button" class="ghost" onclick="envioSelecionarLeques('todos')">Marcar todos os tratados</button><button type="button" class="ghost" onclick="envioSelecionarLeques('nenhum')">Limpar</button></div><div class="env-chips-lista">${chips}</div>`;
+  envioAtualizarMetragem();
 }
 function envioAlternarLeque(id){ if(!envioForm) return; if(envioForm.sel.has(id)) envioForm.sel.delete(id); else envioForm.sel.add(id); envioRenderChips(); }
 function envioSelecionarLeques(modo){
   if(!envioForm) return; const anelId = document.getElementById('env-anel').value;
   if(modo === 'nenhum') envioForm.sel.clear();
-  else { const ja = lequesJaEnviados(anelId, envioForm.id); lequesDoRealceEnvio(anelId).forEach(c=>{ if(!ja.has(c.id)) envioForm.sel.add(c.id); }); }
+  else lequesDoRealceEnvio(anelId).forEach(c=>{ if(c.tratado) envioForm.sel.add(c.id); });
   envioRenderChips();
 }
 function envioTrocouRealce(){ if(envioForm) envioForm.sel.clear(); envioRenderChips(); }
 function abrirFormEnvio(id){
   const ed = id ? tratativaEnvios.find(x=>x.id === id) : null;
-  envioForm = { id: id || null, sel: new Set(ed ? (ed.lequeIds || []) : []) }; renderEnvios(); envioRenderChips();
+  envioForm = { id: id || null, sel: new Set(ed ? (ed.lequeIds || []) : []), metAuto: ed ? String(ed.metragem).replace('.', ',') : '' }; renderEnvios(); envioRenderChips();
   const m = document.getElementById('env-met'); if(m){ m.scrollIntoView({ block:'center', behavior:'smooth' }); if(!id) m.focus(); }
 }
 function alternarMesEnvio(ym){ if(enviosMesAberto.has(ym)) enviosMesAberto.delete(ym); else enviosMesAberto.add(ym); renderEnvios(); }
