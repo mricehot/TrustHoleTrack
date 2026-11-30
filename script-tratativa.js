@@ -21,12 +21,12 @@ function liberarLequeTratamento(id, valor){
   if(typeof renderAll === 'function') renderAll(); else renderChecklist();
   showToast(`${codigoLequeCk(c)} ${v ? 'liberado: entrou em Prontos para tratar' : 'saiu de Prontos para tratar'}.`, { tipo:'ok', acaoLabel:'Desfazer', onAcao: ()=> liberarLequeTratamento(id, !v) });
 }
-// Leque tratado => todos os furos úteis (não obstruídos) passam a contar como perfilados e topografados.
+// Leque tratado => os furos úteis (não obstruídos) COM metragem executada passam a contar como perfilados e topografados.
 // Devolve o estado anterior dos furos alterados, para poder desfazer.
 function completarFurosDoLequeTratado(c){
   const agora = c.tratadoEm || new Date().toISOString(), snap = [];
   checklistFurosDoLeque(c.id).forEach(f=>{
-    if(f.obstruido || (f.perfilado && f.topografado)) return;
+    if(f.obstruido || !(Number(f.metragem) > 0) || (f.perfilado && f.topografado)) return;
     snap.push({ id:f.id, perfilado:f.perfilado, perfiladoEm:f.perfiladoEm, topografado:f.topografado, topografadoEm:f.topografadoEm });
     const reg = { id:f.id };
     if(!f.perfilado){ f.perfilado = true; f.perfiladoEm = agora; reg.perfilado = true; reg.perfilado_em = agora; }
