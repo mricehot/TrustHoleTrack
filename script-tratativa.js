@@ -21,21 +21,46 @@ function liberarLequeTratamento(id, valor){
   if(typeof renderAll === 'function') renderAll(); else renderChecklist();
   showToast(`${codigoLequeCk(c)} ${v ? 'liberado: entrou em Prontos para tratar' : 'saiu de Prontos para tratar'}.`, { tipo:'ok', acaoLabel:'Desfazer', onAcao: ()=> liberarLequeTratamento(id, !v) });
 }
+// Leque tratado => todos os furos úteis (não obstruídos) passam a contar como perfilados e topografados.
+// Devolve o estado anterior dos furos alterados, para poder desfazer.
+function completarFurosDoLequeTratado(c){
+  const agora = c.tratadoEm || new Date().toISOString(), snap = [];
+  checklistFurosDoLeque(c.id).forEach(f=>{
+    if(f.obstruido || (f.perfilado && f.topografado)) return;
+    snap.push({ id:f.id, perfilado:f.perfilado, perfiladoEm:f.perfiladoEm, topografado:f.topografado, topografadoEm:f.topografadoEm });
+    const reg = { id:f.id };
+    if(!f.perfilado){ f.perfilado = true; f.perfiladoEm = agora; reg.perfilado = true; reg.perfilado_em = agora; }
+    if(!f.topografado){ f.topografado = true; f.topografadoEm = agora; reg.topografado = true; reg.topografado_em = agora; }
+    enfileirar('checklist_furos', 'update', reg);
+  });
+  if(snap.length && typeof sincronizarLequePerfilado === 'function') sincronizarLequePerfilado(c.id);
+  if(snap.length && typeof salvarChecklistFurosLocal === 'function') salvarChecklistFurosLocal();
+  return snap;
+}
+function restaurarFurosSnap(snap){
+  (snap || []).forEach(sn=>{ const f = checklistFuros.find(x=>x.id === sn.id); if(!f) return;
+    f.perfilado = sn.perfilado; f.perfiladoEm = sn.perfiladoEm; f.topografado = sn.topografado; f.topografadoEm = sn.topografadoEm;
+    enfileirar('checklist_furos', 'update', { id:f.id, perfilado:f.perfilado, perfilado_em:f.perfiladoEm, topografado:f.topografado, topografado_em:f.topografadoEm }); });
+  if(snap && snap.length){ const f0 = checklistFuros.find(x=>x.id === snap[0].id); if(f0 && typeof sincronizarLequePerfilado === 'function') sincronizarLequePerfilado(f0.checklistLequeId); }
+  if(typeof salvarChecklistFurosLocal === 'function') salvarChecklistFurosLocal();
+}
 function marcarLequeTratado(id, valor){
   const c = checklistLeques.find(x=>x.id===id); if(!c) return;
   const v = valor !== false, antes = !!c.tratado;
   c.tratado = v; c.tratadoEm = v ? new Date().toISOString() : null; c.tratadoPor = v ? nomeDoUsuario() : '';
   enfileirar('checklist_leques', 'update', { id: c.id, tratado: v, tratado_em: c.tratadoEm, tratado_por: v ? c.tratadoPor : null });
+  const snap = v ? completarFurosDoLequeTratado(c) : [];
   salvarChecklistLocal();
   if(typeof renderAll === 'function') renderAll(); else renderChecklist();
-  showToast(`${codigoLequeCk(c)} ${v ? 'marcado como tratado' : 'voltou para pendente'}.`, { tipo:'ok', acaoLabel:'Desfazer', onAcao: ()=> marcarLequeTratado(id, !v) });
+  const extra = snap.length ? ` · ${snap.length} ${snap.length === 1 ? 'furo marcado' : 'furos marcados'} como perfilado e topografado` : '';
+  showToast(`${codigoLequeCk(c)} ${v ? 'marcado como tratado' + extra : 'voltou para pendente'}.`, { tipo:'ok', acaoLabel:'Desfazer', onAcao: ()=>{ marcarLequeTratado(id, !v); if(v) { restaurarFurosSnap(snap); if(typeof renderAll === 'function') renderAll(); } } });
 }
 function marcarProntosTratados(anelId){
   const prontos = checklistLeques.filter(c=>c.anelId === anelId).map(estadoTratativaLeque).filter(e=>e.pronto);
   if(!prontos.length) return;
   if(!confirm(`Marcar ${prontos.length} ${prontos.length === 1 ? 'leque' : 'leques'} como tratado${prontos.length === 1 ? '' : 's'}?`)) return;
   prontos.forEach(e=>{ const c = e.c; c.tratado = true; c.tratadoEm = new Date().toISOString(); c.tratadoPor = nomeDoUsuario();
-    enfileirar('checklist_leques', 'update', { id: c.id, tratado: true, tratado_em: c.tratadoEm, tratado_por: c.tratadoPor }); });
+    enfileirar('checklist_leques', 'update', { id: c.id, tratado: true, tratado_em: c.tratadoEm, tratado_por: c.tratadoPor }); completarFurosDoLequeTratado(c); });
   salvarChecklistLocal(); renderAll();
   showToast(`${prontos.length} marcados como tratados.`, { tipo:'ok' });
 }

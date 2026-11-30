@@ -3308,3 +3308,4 @@ body.area-ceu-aberto #painel-leque, body.area-ceu-aberto #leque-faixa, body.area
 .env-chip.enviado{ background:#e8ecf3; border-color:#b8c2d4; color:#5b6a85; opacity:1; cursor:not-allowed; box-shadow:none; }
 .env-chip.enviado i{ color:#6c7b97; }
 .env-chip.enviado:disabled{ opacity:1; }
+.home-modo{ display:inline-flex; gap:0; margin-right:6px; } .home-modo button{ border-radius:0; } .home-modo button:first-child{ border-radius:10px 0 0 10px; } .home-modo button:last-child{ border-radius:0 10px 10px 0; margin-left:-1px; }

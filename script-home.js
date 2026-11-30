@@ -1,18 +1,33 @@
 // ---------- Início: fechamento da semana + o que fazer agora (norteamento) ----------
 let homeOffset = 0;
+let homeModo = 'semana'; // 'semana' | 'mes'
+const MESES_HOME = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
 const HOME_DIAS = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
 const ddmmHome = d => String(d.getDate()).padStart(2,'0') + '/' + String(d.getMonth()+1).padStart(2,'0');
 const varHome = (atual, ant) => !ant ? (atual ? null : 0) : Math.round((atual - ant) / ant * 100);
 
-function dadosHomeInicio(offset){
-  const ini = inicioDaSemana(new Date()); ini.setDate(ini.getDate() + offset * 7);
-  const fim = new Date(ini); fim.setDate(fim.getDate() + 6);
-  const iniAnt = new Date(ini); iniAnt.setDate(iniAnt.getDate() - 7);
-  const iniISO = dataISOLocal(ini), fimISO = dataISOLocal(fim), iniAntISO = dataISOLocal(iniAnt), fimAntISO = dataISOLocal(new Date(fim.getTime() - 7 * 86400000));
+function dadosHomeInicio(offset, modo){
+  modo = modo || homeModo; const mensal = modo === 'mes';
+  let ini, fim, iniAnt, fimAnt;
+  if(mensal){
+    const b = new Date(); ini = new Date(b.getFullYear(), b.getMonth() + offset, 1); fim = new Date(ini.getFullYear(), ini.getMonth() + 1, 0);
+    iniAnt = new Date(ini.getFullYear(), ini.getMonth() - 1, 1);
+    // mês em curso: compara com o mesmo período do mês passado (até o mesmo dia), não com o mês inteiro
+    const ultAnt = new Date(ini.getFullYear(), ini.getMonth(), 0).getDate(), hoje = new Date();
+    const diaCorte = offset === 0 ? Math.min(hoje.getDate(), ultAnt) : ultAnt;
+    fimAnt = new Date(iniAnt.getFullYear(), iniAnt.getMonth(), diaCorte);
+  } else {
+    ini = inicioDaSemana(new Date()); ini.setDate(ini.getDate() + offset * 7);
+    fim = new Date(ini); fim.setDate(fim.getDate() + 6);
+    iniAnt = new Date(ini); iniAnt.setDate(iniAnt.getDate() - 7);
+    fimAnt = new Date(fim.getTime() - 7 * 86400000);
+  }
+  const iniISO = dataISOLocal(ini), fimISO = dataISOLocal(fim), iniAntISO = dataISOLocal(iniAnt), fimAntISO = dataISOLocal(fimAnt);
+  const nDias = Math.round((fim - ini) / 86400000) + 1;
   const realcesEsc = aneisNoEscopoAtual(), idsA = new Set(realcesEsc.map(a=>a.id));
   const leques = checklistLeques.filter(c=>idsA.has(c.anelId));
   const furos = checklistFurosNoEscopoAtual();
-  const dias = []; for(let i = 0; i < 7; i++){ const d = new Date(ini); d.setDate(d.getDate() + i); dias.push({ iso: dataISOLocal(d), nome: HOME_DIAS[d.getDay()], dd: ddmmHome(d), folga: d.getDay() === 0, perf:0, topo:0, az:0, trat:0, metros:0 }); }
+  const dias = []; for(let i = 0; i < nDias; i++){ const d = new Date(ini); d.setDate(d.getDate() + i); dias.push({ iso: dataISOLocal(d), nome: HOME_DIAS[d.getDay()], dd: ddmmHome(d), folga: d.getDay() === 0, perf:0, topo:0, az:0, trat:0, metros:0 }); }
   const cur = { perf:0, topo:0, az:0, trat:0, metros:0 }, ant = { perf:0, topo:0, az:0, trat:0, metros:0 };
   const marca = (iso, k, v)=>{ v = v === undefined ? 1 : v; if(iso >= iniISO && iso <= fimISO){ cur[k] += v; const d = dias.find(x=>x.iso === iso); if(d) d[k] += v; } else if(iso >= iniAntISO && iso <= fimAntISO) ant[k] += v; };
   furos.forEach(f=>{
@@ -46,16 +61,17 @@ function dadosHomeInicio(offset){
       parado: n > 0 && trat < n ? (ult ? Math.floor((new Date(hojeISO) - new Date(ult)) / 86400000) : null) : 0 };
   }).filter(r=>r.n > 0);
   tratadosSemana.sort((x,y)=> x.iso.localeCompare(y.iso) || x.realce.localeCompare(y.realce) || x.codigo.localeCompare(y.codigo, undefined, { numeric:true }));
-  return { ini, fim, iniISO, fimISO, dias, cur, ant, tratadosSemana, metrosMes, tratMes, pipe, ritmo, porRealce, prontos: est.filter(e=>e.pronto).length,
+  return { modo, mensal, ini, fim, iniISO, fimISO, dias, cur, ant, tratadosSemana, metrosMes, tratMes, pipe, ritmo, porRealce, prontos: est.filter(e=>e.pronto).length,
     prontosSemAz: est.filter(e=>e.pronto && !e.az).length, semArquivos: porRealce.filter(r=>!r.completo && !r.a.arquivosOk).map(r=>r.a.nome), hojeISO };
 }
 
-const setaHome = v => v === null ? '<small class="home-var neutro">sem base na semana passada</small>' : v === 0 ? '<small class="home-var neutro">= semana passada</small>' : `<small class="home-var ${v > 0 ? 'sobe' : 'desce'}">${v > 0 ? '▲ +' : '▼ '}${v}% vs semana passada</small>`;
+const homePassado = () => homeModo === 'mes' ? 'mês passado' : 'semana passada';
+const setaHome = v => v === null ? `<small class="home-var neutro">sem base no ${homePassado()}</small>` : v === 0 ? `<small class="home-var neutro">= ${homePassado()}</small>` : `<small class="home-var ${v > 0 ? 'sobe' : 'desce'}">${v > 0 ? '▲ +' : '▼ '}${v}% vs ${homePassado()}</small>`;
 const fmtHM = n => (Math.round(Number(n) * 10) / 10).toLocaleString('pt-BR', { minimumFractionDigits:1, maximumFractionDigits:1 });
 
 function renderHome(){
   const view = document.getElementById('view-home'); if(!view) return;
-  const d = dadosHomeInicio(homeOffset), e2 = escHtml, p = d.pipe;
+  const d = dadosHomeInicio(homeOffset), e2 = escHtml, p = d.pipe, mensal = d.mensal;
   const atual = homeOffset === 0;
   const kpi = (rot, v, a, cor, unid)=> `<div class="home-kpi" style="--c:${cor}"><span>${rot}</span><b>${unid === 'm' ? fmtHM(v) + '<small> m</small>' : v}</b>${setaHome(varHome(v, a))}</div>`;
   const maxDia = k => Math.max(1, ...d.dias.map(x=>x[k]));
@@ -77,12 +93,13 @@ function renderHome(){
       <th>${e2(r.a.nome)}<small>${e2(r.a.nivel || '')}</small></th><td class="n">${pct(r.perf, r.nU)}%</td><td class="n">${pct(r.topo, r.nU)}%</td><td class="n">${pct(r.az, r.nU)}%</td>
       <td class="n"><b>${r.trat}</b>/${r.n}${r.prontos ? `<small class="home-pronto"> +${r.prontos} prontos</small>` : ''}</td><td class="n">${r.semana || '·'}</td><td class="n">${r.completo ? '—' : r.a.arquivosOk ? '✓' : '<span class="home-sem-arq">não</span>'}</td></tr>`).join('');
   view.innerHTML = `<div class="home-topo">
-      <div><h2>Início</h2><span class="home-sub">Semana de ${ddmmHome(d.ini)} a ${ddmmHome(d.fim)}${atual ? ' · semana atual' : ''}${configApp.projetoAtivo ? ' · ' + e2(configApp.projetoAtivo) : ''}</span></div>
-      <div class="home-nav"><button type="button" class="ghost" onclick="homeSemana(-1)" aria-label="Semana anterior">‹</button>
-        <button type="button" class="ghost" onclick="homeSemana(0)" ${atual ? 'disabled' : ''}>Esta semana</button>
-        <button type="button" class="ghost" onclick="homeSemana(1)" ${atual ? 'disabled' : ''} aria-label="Próxima semana">›</button>
-        <button type="button" class="steel" onclick="exportarFechamentoSemanalPDF(${homeOffset})" title="PDF do fechamento desta semana">⬇ Fechamento semanal (PDF)</button>
-        <button type="button" class="ghost" onclick="abrirResumoSemanal(${homeOffset})" title="resumo da semana em imagem ou mensagem de WhatsApp">Imagem / WhatsApp</button></div></div>
+      <div><h2>Início</h2><span class="home-sub">${mensal ? 'Mês de ' + MESES_HOME[d.ini.getMonth()] + ' de ' + d.ini.getFullYear() + ' · ' + ddmmHome(d.ini) + ' a ' + ddmmHome(d.fim) + (atual ? ' · mês atual' : '') : 'Semana de ' + ddmmHome(d.ini) + ' a ' + ddmmHome(d.fim) + (atual ? ' · semana atual' : '')}${configApp.projetoAtivo ? ' · ' + e2(configApp.projetoAtivo) : ''}</span></div>
+      <div class="home-nav"><div class="home-modo" role="group" aria-label="Período"><button type="button" class="${mensal ? 'ghost' : 'steel'}" aria-pressed="${!mensal}" onclick="homeTrocarModo('semana')">Semana</button><button type="button" class="${mensal ? 'steel' : 'ghost'}" aria-pressed="${mensal}" onclick="homeTrocarModo('mes')">Mês</button></div>
+        <button type="button" class="ghost" onclick="homeSemana(-1)" aria-label="${mensal ? 'Mês anterior' : 'Semana anterior'}">‹</button>
+        <button type="button" class="ghost" onclick="homeSemana(0)" ${atual ? 'disabled' : ''}>${mensal ? 'Este mês' : 'Esta semana'}</button>
+        <button type="button" class="ghost" onclick="homeSemana(1)" ${atual ? 'disabled' : ''} aria-label="${mensal ? 'Próximo mês' : 'Próxima semana'}">›</button>
+        <button type="button" class="steel" onclick="exportarFechamentoSemanalPDF(${homeOffset})" title="${mensal ? 'PDF do fechamento deste mês' : 'PDF do fechamento desta semana'}">⬇ ${mensal ? 'Fechamento mensal (PDF)' : 'Fechamento semanal (PDF)'}</button>
+        ${mensal ? '' : `<button type="button" class="ghost" onclick="abrirResumoSemanal(${homeOffset})" title="resumo da semana em imagem ou mensagem de WhatsApp">Imagem / WhatsApp</button>`}</div></div>
     <div class="home-kpis">${kpi('Furos perfilados', d.cur.perf, d.ant.perf, '#1f8a4c')}${kpi('Furos topografados', d.cur.topo, d.ant.topo, '#1f63b0')}${kpi('Furos azimutados', d.cur.az, d.ant.az, '#8a5cc2')}${kpi('Leques tratados', d.cur.trat, d.ant.trat, '#0f7d78')}${kpi('Metros tratados', d.cur.metros, d.ant.metros, '#e8441a', 'm')}
       <div class="home-kpi" style="--c:#7a7f8c"><span>Metros tratados no mês</span><b>${fmtHM(d.metrosMes)}<small> m</small></b><small class="home-var neutro">${d.tratMes} ${d.tratMes === 1 ? 'leque' : 'leques'} no mês</small></div></div>
     <div class="home-grade">
@@ -94,6 +111,7 @@ function renderHome(){
       <div class="home-pipe-leg"><span><i style="background:#8a5cc2"></i>Azimutados <b>${p.azFeito}</b></span><span><i style="background:#1f63b0"></i>Esperando azimute <b>${p.esperaAz}</b></span><span><i style="background:#1f8a4c"></i>Perfilados esperando topografia <b>${p.esperaTopo}</b></span><span><i style="background:#d6d9e2"></i>Ainda sem perfilagem <b>${p.semPerf}</b></span></div></section>
     <section class="home-card"><h3>Realces</h3>${tabelaRealces ? `<div class="home-tab-rolagem"><table class="home-realces"><thead><tr><th>Realce</th><th class="n">Perf.</th><th class="n">Topo</th><th class="n">Azim.</th><th class="n">Tratados</th><th class="n">Semana</th><th class="n">Arquivos</th></tr></thead><tbody>${tabelaRealces}</tbody></table></div>` : '<div class="trat-vazio">Nenhum realce com leques ainda.</div>'}</section>`;
 }
+function homeTrocarModo(m){ if(homeModo === m) return; homeModo = m; homeOffset = 0; renderHome(); }
 function homeSemana(n){ homeOffset = n === 0 ? 0 : Math.min(0, homeOffset + n); renderHome(); }
 aoRenderizarTudo(renderHome);
 aoRenderizarChecklist(renderHome);
@@ -102,15 +120,15 @@ aoRenderizarChecklist(renderHome);
 // PDF do fechamento da semana: números, dia a dia, realces, leques tratados e pendências.
 async function exportarFechamentoSemanalPDF(offset){
   if(!window.jspdf){ showToast('Biblioteca de PDF ainda carregando, tente novamente em 1s.'); return; }
-  const d = dadosHomeInicio(offset === undefined ? homeOffset : offset), p = d.pipe;
+  const d = dadosHomeInicio(offset === undefined ? homeOffset : offset), p = d.pipe, mensal = d.mensal, per = mensal ? 'mês' : 'semana';
   const doc = new window.jspdf.jsPDF();
-  let y = await desenharCabecalhoTurnoPDF(doc, { titulo:'FECHAMENTO SEMANAL' });
+  let y = await desenharCabecalhoTurnoPDF(doc, { titulo: mensal ? 'FECHAMENTO MENSAL' : 'FECHAMENTO SEMANAL' });
   const novaPagina = ()=>{ doc.addPage(); y = 20; };
   const garantir = h=>{ if(y + h > 282) novaPagina(); };
   const titulo = t=>{ garantir(14); doc.setFontSize(12); doc.setFont(undefined,'bold'); doc.setTextColor(0); doc.text(t, 15, y); doc.setDrawColor(200); doc.line(15, y + 1.8, 195, y + 1.8); y += 8; };
-  doc.setFontSize(13); doc.setFont(undefined,'bold'); doc.text(`Semana de ${ddmmHome(d.ini)} a ${ddmmHome(d.fim)}/${d.fim.getFullYear()}`, 15, y); y += 9;
+  doc.setFontSize(13); doc.setFont(undefined,'bold'); doc.text(mensal ? `${MESES_HOME[d.ini.getMonth()].replace(/^./, c=>c.toUpperCase())} de ${d.ini.getFullYear()} (${ddmmHome(d.ini)} a ${ddmmHome(d.fim)})` : `Semana de ${ddmmHome(d.ini)} a ${ddmmHome(d.fim)}/${d.fim.getFullYear()}`, 15, y); y += 9;
   // 1) números
-  const sv = (a, b)=>{ const v = varHome(a, b); return v === null ? 'sem base' : v === 0 ? '= sem. passada' : (v > 0 ? '+' : '') + v + '%'; };
+  const sv = (a, b)=>{ const v = varHome(a, b); return v === null ? 'sem base' : v === 0 ? (mensal ? '= mês passado' : '= sem. passada') : (v > 0 ? '+' : '') + v + '%'; };
   const cards = [['Perfilados', d.cur.perf, d.ant.perf, [31,138,76]], ['Topografados', d.cur.topo, d.ant.topo, [31,99,176]], ['Azimutados', d.cur.az, d.ant.az, [138,92,194]], ['Leques tratados', d.cur.trat, d.ant.trat, [15,125,120]], ['Metros tratados', d.cur.metros, d.ant.metros, [232,68,26]]];
   const w = 34, gap = 2.5;
   cards.forEach(([rot, v, a, cor], i)=>{ const x = 15 + i * (w + gap);
@@ -125,7 +143,7 @@ async function exportarFechamentoSemanalPDF(offset){
   const col = [15, 62, 100, 138, 176];
   doc.setFillColor(235,235,242); doc.rect(15, y - 4.5, 180, 6.5, 'F'); doc.setFontSize(9.5); doc.setFont(undefined,'bold');
   doc.text('Dia', 17, y); ['Perf.','Topo','Azim.','Trat.'].forEach((t, i)=> doc.text(t, col[i + 1] + 18, y, { align:'right' })); y += 6;
-  d.dias.forEach((x, i)=>{ if(i % 2){ doc.setFillColor(248,248,251); doc.rect(15, y - 4, 180, 5.4, 'F'); }
+  d.dias.forEach((x, i)=>{ garantir(7); if(i % 2){ doc.setFillColor(248,248,251); doc.rect(15, y - 4, 180, 5.4, 'F'); }
     doc.setFont(undefined, x.iso === d.hojeISO ? 'bold' : 'normal'); doc.setTextColor(0); doc.text(`${x.nome} ${x.dd}`, 17, y);
     if(x.folga && !x.perf && !x.topo && !x.az && !x.trat){ doc.setTextColor(130); doc.text('folga', col[1] + 18, y, { align:'right' }); }
     else [x.perf, x.topo, x.az, x.trat].forEach((v, k)=> doc.text(String(v), col[k + 1] + 18, y, { align:'right' }));
@@ -135,7 +153,7 @@ async function exportarFechamentoSemanalPDF(offset){
   // 3) realces
   titulo('Realces');
   doc.setFillColor(235,235,242); doc.rect(15, y - 4.5, 180, 6.5, 'F'); doc.setFontSize(9); doc.setFont(undefined,'bold');
-  doc.text('Realce', 17, y); doc.text('Perf.', 96, y, { align:'right' }); doc.text('Topo', 114, y, { align:'right' }); doc.text('Azim.', 132, y, { align:'right' }); doc.text('Tratados', 160, y, { align:'right' }); doc.text('Semana', 177, y, { align:'right' }); doc.text('Arq.', 192, y, { align:'right' }); y += 6;
+  doc.text('Realce', 17, y); doc.text('Perf.', 96, y, { align:'right' }); doc.text('Topo', 114, y, { align:'right' }); doc.text('Azim.', 132, y, { align:'right' }); doc.text('Tratados', 160, y, { align:'right' }); doc.text(mensal ? 'Mês' : 'Semana', 177, y, { align:'right' }); doc.text('Arq.', 192, y, { align:'right' }); y += 6;
   const pc = (v, n)=> n ? Math.round(v / n * 100) : 0;
   d.porRealce.forEach(r=>{ garantir(8); doc.setFont(undefined,'bold'); doc.setFontSize(9.5); doc.setTextColor(0); doc.text(String(r.a.nome), 17, y);
     doc.setFont(undefined,'normal'); doc.text(pc(r.perf, r.nU) + '%', 96, y, { align:'right' }); doc.text(pc(r.topo, r.nU) + '%', 114, y, { align:'right' }); doc.text(pc(r.az, r.nU) + '%', 132, y, { align:'right' });
@@ -144,15 +162,15 @@ async function exportarFechamentoSemanalPDF(offset){
     doc.setFillColor(232,232,238); doc.rect(17, y + 1.2, 78, 1.6, 'F'); doc.setFillColor(15,125,120); doc.rect(17, y + 1.2, 78 * (r.n ? r.trat / r.n : 0), 1.6, 'F'); y += 7.2; });
   y += 4;
   // 4) tratados na semana
-  titulo(`Leques tratados na semana (${d.tratadosSemana.length})`);
-  if(!d.tratadosSemana.length){ doc.setFontSize(10); doc.setFont(undefined,'normal'); doc.setTextColor(110); doc.text('Nenhum leque tratado nesta semana.', 17, y); doc.setTextColor(0); y += 8; }
+  titulo(`Leques tratados ${mensal ? 'no mês' : 'na semana'} (${d.tratadosSemana.length})`);
+  if(!d.tratadosSemana.length){ doc.setFontSize(10); doc.setFont(undefined,'normal'); doc.setTextColor(110); doc.text(mensal ? 'Nenhum leque tratado neste mês.' : 'Nenhum leque tratado nesta semana.', 17, y); doc.setTextColor(0); y += 8; }
   else {
     doc.setFillColor(235,235,242); doc.rect(15, y - 4.5, 180, 6.5, 'F'); doc.setFontSize(9.5); doc.setFont(undefined,'bold'); doc.text('Data', 17, y); doc.text('Realce', 40, y); doc.text('Leque', 120, y); doc.text('Metros', 190, y, { align:'right' }); y += 6; doc.setFont(undefined,'normal');
     d.tratadosSemana.forEach(t=>{ garantir(6); doc.text(t.iso.slice(8,10) + '/' + t.iso.slice(5,7), 17, y); doc.text(String(t.realce), 40, y); doc.text(String(t.codigo), 120, y); doc.text(fmtHM(t.metros), 190, y, { align:'right' }); y += 5.2; });
     doc.setFont(undefined,'bold'); doc.setDrawColor(150); doc.line(15, y - 3.6, 195, y - 3.6); doc.text(`Total (${d.tratadosSemana.length})`, 17, y); doc.text(fmtHM(d.cur.metros), 190, y, { align:'right' }); y += 10;
   }
   // 5) pendências
-  titulo('Pendências para a próxima semana');
+  titulo(mensal ? 'Pendências para o próximo mês' : 'Pendências para a próxima semana');
   const itens = [];
   if(d.prontos) itens.push(`${d.prontos} ${d.prontos === 1 ? 'leque pronto' : 'leques prontos'} para tratar${d.prontosSemAz ? ` (${d.prontosSemAz} ainda sem azimute completo)` : ''}`);
   if(p.esperaTopo) itens.push(`${p.esperaTopo} furos perfilados esperando topografia`);
@@ -165,6 +183,6 @@ async function exportarFechamentoSemanalPDF(offset){
   if(!itens.length) { doc.text('Nada pendente.', 17, y); y += 6; }
   itens.forEach(t=>{ const ls = doc.splitTextToSize(t, 172); garantir(ls.length * 5 + 2); doc.setFillColor(15,125,120); doc.circle(18, y - 1.2, 0.9, 'F'); doc.text(ls, 22, y); y += ls.length * 5 + 1.5; });
   adicionarMarcaDaguaPDF(doc); adicionarNumeracaoPaginas(doc);
-  await baixarOuCompartilharPDF(doc, `fechamento_semanal_${d.iniISO}.pdf`, true);
-  showToast('Fechamento semanal em PDF gerado.', { tipo:'ok' });
+  await baixarOuCompartilharPDF(doc, mensal ? `fechamento_mensal_${d.iniISO.slice(0,7)}.pdf` : `fechamento_semanal_${d.iniISO}.pdf`, true);
+  showToast(mensal ? 'Fechamento mensal em PDF gerado.' : 'Fechamento semanal em PDF gerado.', { tipo:'ok' });
 }
