@@ -2000,9 +2000,8 @@ function htmlMetragemFuroChecklist(f){
   const esp = Number(f.metragemEsperada) > 0 ? Number(f.metragemEsperada) : 0, real = Number(f.metragem) > 0 ? Number(f.metragem) : 0;
   const az = (f.azimute != null && f.azimute !== '' && !isNaN(Number(f.azimute))) ? Number(f.azimute) : null;
   const cava = (checklistLeques.find(c=>c.id===f.checklistLequeId) || {}).tipo === 'cava';
-  if(!cava && !esp && !real && az == null && !(f.perfilado || f.topografado || f.obstruido)) return '';
   const falta = metragemAMenos(real, esp);
-  const espTxt = (esp || cava) ? `<button type="button" class="ck-real ck-esp-btn ${esp ? '' : 'vazio'}" onclick="pedirMetragemEsperadaFuro('${f.id}')" title="editar a profundidade planejada do furo" aria-label="F${escHtml(String(f.numero))} profundidade planejada: toque para editar">${esp ? 'prof. ' + fmtMetCk(esp) + ' m ✎' : '+ profundidade'}</button>` : '';
+  const espTxt = true ? `<button type="button" class="ck-real ck-esp-btn ${esp ? '' : 'vazio'}" onclick="pedirMetragemEsperadaFuro('${f.id}')" title="editar a profundidade planejada do furo" aria-label="F${escHtml(String(f.numero))} profundidade planejada: toque para editar">${esp ? 'prof. ' + fmtMetCk(esp) + ' m ✎' : '+ profundidade'}</button>` : '';
   const realTxt = (f.perfilado || f.obstruido || cava)
     ? `<button type="button" class="ck-real ${falta ? 'a-menos' : ''} ${real ? '' : 'vazio'}" onclick="pedirMetragemFuro('${f.id}')" aria-label="F${escHtml(String(f.numero))} metragem real: toque para informar">${real ? 'real ' + fmtMetCk(real) + ' m' : '+ real'}</button>`
     : '';
