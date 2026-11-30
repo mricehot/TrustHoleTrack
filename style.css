@@ -3294,3 +3294,12 @@ body.area-ceu-aberto #painel-leque, body.area-ceu-aberto #leque-faixa, body.area
 .trat-tabela tr.sit-tratado .trat-cod-t{ display:inline-flex; align-items:center; white-space:nowrap; }
 .trat-tabela tr.sit-tratado .trat-cod-t::before{ flex:none; vertical-align:baseline; }
 .trat-tabela .trat-sit.tratado{ white-space:nowrap; }
+/* varredura única na linha inteira (não por célula) */
+.trat-tabela tr.sit-tratado td{ background:transparent !important; background-image:none !important; animation:none !important; }
+.trat-tabela tr.sit-tratado{
+  background-color:rgba(46,155,87,.12);
+  background-image:linear-gradient(100deg, transparent 0 42%, rgba(95,207,138,.45) 50%, transparent 58% 100%);
+  background-size:300% 100%; background-repeat:no-repeat; background-position:130% 0;
+  animation:tratVarre 8s linear infinite; animation-delay:var(--d);
+}
+@media (prefers-reduced-motion: reduce){ .trat-tabela tr.sit-tratado{ animation:none !important; background-image:none; } }
