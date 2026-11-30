@@ -3303,3 +3303,8 @@ body.area-ceu-aberto #painel-leque, body.area-ceu-aberto #leque-faixa, body.area
   animation:tratVarre 8s linear infinite; animation-delay:var(--d);
 }
 @media (prefers-reduced-motion: reduce){ .trat-tabela tr.sit-tratado{ animation:none !important; background-image:none; } }
+
+/* leques já enviados (no histórico): outra cor, travados */
+.env-chip.enviado{ background:#e8ecf3; border-color:#b8c2d4; color:#5b6a85; opacity:1; cursor:not-allowed; box-shadow:none; }
+.env-chip.enviado i{ color:#6c7b97; }
+.env-chip.enviado:disabled{ opacity:1; }

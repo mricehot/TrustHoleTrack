@@ -73,6 +73,11 @@ function lequesJaEnviados(anelId, ignorarId){
   tratativaEnvios.forEach(e=>{ if(e.anelId === anelId && e.id !== ignorarId) (e.lequeIds || []).forEach(id=>m.add(id)); });
   return m;
 }
+function enviosPorLeque(anelId, ignorarId){
+  const m = new Map();
+  tratativaEnvios.forEach(e=>{ if(e.anelId === anelId && e.id !== ignorarId) (e.lequeIds || []).forEach(id=>{ if(!m.has(id)) m.set(id, e); }); });
+  return m;
+}
 const fmtMetCampo = v => String(Math.round(Number(v) * 100) / 100).replace('.', ',');
 function metragemExecutadaLeque(id){ return checklistFuros.filter(f=>f.checklistLequeId === id).reduce((t, f)=> t + (Number(f.metragem) || 0), 0); }
 function envioSomaSelecionados(){ let t = 0; if(!envioForm) return t; envioForm.sel.forEach(id=>{ t += metragemExecutadaLeque(id); }); return Math.round(t * 100) / 100; }
@@ -89,19 +94,22 @@ function envioRenderChips(){
   const box = document.getElementById('env-chips'); if(!box || !envioForm) return;
   const anelId = document.getElementById('env-anel').value;
   if(!anelId){ box.innerHTML = '<span class="hint">Escolha o realce para marcar os leques.</span>'; envioAtualizarMetragem(); return; }
-  const sel = envioForm.sel;
-  const ls = lequesDoRealceEnvio(anelId).filter(c=> c.tratado || sel.has(c.id));
+  const sel = envioForm.sel, jaEnv = enviosPorLeque(anelId, envioForm.id);
+  jaEnv.forEach((e, id)=> sel.delete(id));
+  const ls = lequesDoRealceEnvio(anelId).filter(c=> c.tratado || sel.has(c.id) || jaEnv.has(c.id));
   if(!ls.length){ box.innerHTML = '<span class="hint">Nenhum leque tratado neste realce ainda.</span>'; envioAtualizarMetragem(); return; }
   const chips = ls.map(c=>{ const on = sel.has(c.id), m = metragemExecutadaLeque(c.id); const t = escHtml(codigoLequeCk(c));
+    const env = jaEnv.get(c.id);
+    if(env){ const d = String(env.data || '').slice(0,10).split('-').reverse().slice(0,2).join('/'); return `<button type="button" class="env-chip enviado" disabled aria-disabled="true" title="Já enviado em ${escHtml(d)} (registrado no histórico). Não pode ser alterado aqui.">🔒 ${t}<i>enviado ${escHtml(d)}${m > 0 ? ' · ' + fmtMetCampo(m) + ' m' : ''}</i></button>`; }
     return `<button type="button" class="env-chip ${on ? 'on' : ''}" aria-pressed="${on}" onclick="envioAlternarLeque('${c.id}')">${on ? '✓ ' : ''}${t}<i>${m > 0 ? fmtMetCampo(m) + ' m' : 'sem metragem'}</i></button>`; }).join('');
   box.innerHTML = `<div class="env-chips-acoes"><button type="button" class="ghost" onclick="envioSelecionarLeques('todos')">Marcar todos os tratados</button><button type="button" class="ghost" onclick="envioSelecionarLeques('nenhum')">Limpar</button></div><div class="env-chips-lista">${chips}</div>`;
   envioAtualizarMetragem();
 }
-function envioAlternarLeque(id){ if(!envioForm) return; if(envioForm.sel.has(id)) envioForm.sel.delete(id); else envioForm.sel.add(id); envioRenderChips(); }
+function envioAlternarLeque(id){ if(!envioForm) return; const aid = document.getElementById('env-anel').value; if(enviosPorLeque(aid, envioForm.id).has(id)) return; if(envioForm.sel.has(id)) envioForm.sel.delete(id); else envioForm.sel.add(id); envioRenderChips(); }
 function envioSelecionarLeques(modo){
   if(!envioForm) return; const anelId = document.getElementById('env-anel').value;
   if(modo === 'nenhum') envioForm.sel.clear();
-  else lequesDoRealceEnvio(anelId).forEach(c=>{ if(c.tratado) envioForm.sel.add(c.id); });
+  else { const jaEnv = enviosPorLeque(anelId, envioForm.id); lequesDoRealceEnvio(anelId).forEach(c=>{ if(c.tratado && !jaEnv.has(c.id)) envioForm.sel.add(c.id); }); }
   envioRenderChips();
 }
 function envioTrocouRealce(){ if(envioForm) envioForm.sel.clear(); envioRenderChips(); }
@@ -118,7 +126,8 @@ function salvarEnvio(){
   if(isNaN(met) || met < 0){ showToast('Informe a metragem enviada, ex.: 1250,5.', { tipo:'aviso' }); document.getElementById('env-met').focus(); return; }
   const anelId = document.getElementById('env-anel').value, a = anelId ? aneis.find(x=>x.id === anelId) : null;
   const livre = (document.getElementById('env-leques').value || '').trim().slice(0,100), obs = (document.getElementById('env-obs').value || '').trim().slice(0,400);
-  const lequeIds = anelId ? [...envioForm.sel] : [];
+  const jaEnvSalvar = anelId ? enviosPorLeque(anelId, envioForm.id) : new Map();
+  const lequeIds = anelId ? [...envioForm.sel].filter(id=> !jaEnvSalvar.has(id)) : [];
   const rotulos = lequesDoRealceEnvio(anelId).filter(c=>lequeIds.includes(c.id)).map(c=>codigoLequeCk(c));
   const leques = [rotulos.join(', '), livre].filter(Boolean).join(' · ').slice(0,200);
   const campos = { data, metragem: Math.round(met*100)/100, leques, lequeIds, observacao: obs, anelId, anelRotulo: a ? a.nome : '' };
