@@ -27,7 +27,7 @@ function dadosHomeInicio(offset, modo){
   const realcesEsc = aneisNoEscopoAtual(), idsA = new Set(realcesEsc.map(a=>a.id));
   const leques = checklistLeques.filter(c=>idsA.has(c.anelId));
   const furos = checklistFurosNoEscopoAtual();
-  const dias = []; for(let i = 0; i < nDias; i++){ const d = new Date(ini); d.setDate(d.getDate() + i); dias.push({ iso: dataISOLocal(d), nome: HOME_DIAS[d.getDay()], dd: ddmmHome(d), folga: d.getDay() === 0, perf:0, topo:0, az:0, trat:0, metros:0 }); }
+  const dias = []; for(let i = 0; i < nDias; i++){ const d = new Date(ini); d.setDate(d.getDate() + i); dias.push({ iso: dataISOLocal(d), nome: HOME_DIAS[d.getDay()], dd: ddmmHome(d), folga: false, perf:0, topo:0, az:0, trat:0, metros:0 }); }
   const cur = { perf:0, topo:0, az:0, trat:0, metros:0 }, ant = { perf:0, topo:0, az:0, trat:0, metros:0 };
   const marca = (iso, k, v)=>{ v = v === undefined ? 1 : v; if(iso >= iniISO && iso <= fimISO){ cur[k] += v; const d = dias.find(x=>x.iso === iso); if(d) d[k] += v; } else if(iso >= iniAntISO && iso <= fimAntISO) ant[k] += v; };
   furos.forEach(f=>{
@@ -76,7 +76,7 @@ function renderHome(){
   const kpi = (rot, v, a, cor, unid)=> `<div class="home-kpi" style="--c:${cor}"><span>${rot}</span><b>${unid === 'm' ? fmtHM(v) + '<small> m</small>' : v}</b>${setaHome(varHome(v, a))}</div>`;
   const maxDia = k => Math.max(1, ...d.dias.map(x=>x[k]));
   const celula = (x, k)=> `<td class="n" style="--p:${Math.round(x[k] / maxDia(k) * 100)}%">${x[k] || '·'}</td>`;
-  const linhasDia = d.dias.map(x=> `<tr class="${x.folga ? 'folga' : ''} ${x.iso === d.hojeISO ? 'hoje' : ''}"><th>${x.nome}<small>${x.dd}</small></th>${x.folga && !x.perf && !x.topo && !x.az && !x.trat ? '<td colspan="4" class="folga-t">folga</td>' : celula(x,'perf') + celula(x,'topo') + celula(x,'az') + celula(x,'trat')}</tr>`).join('');
+  const linhasDia = d.dias.map(x=> `<tr><th>${x.nome}<small>${x.dd}</small></th>${x.folga && !x.perf && !x.topo && !x.az && !x.trat ? '<td colspan="4" class="folga-t">folga</td>' : celula(x,'perf') + celula(x,'topo') + celula(x,'az') + celula(x,'trat')}</tr>`).join('');
   // O que fazer agora
   const acoes = [];
   if(d.prontos) acoes.push({ t:'ok', icone:'✓', txt:`<b>${d.prontos}</b> ${d.prontos === 1 ? 'leque pronto' : 'leques prontos'} para tratar${d.prontosSemAz ? ` · <b>${d.prontosSemAz}</b> ainda sem azimute completo` : ''}`, ir:"mostrarView('perfilagem')", rot:'Tratar' });
@@ -144,7 +144,7 @@ async function exportarFechamentoSemanalPDF(offset){
   doc.setFillColor(235,235,242); doc.rect(15, y - 4.5, 180, 6.5, 'F'); doc.setFontSize(9.5); doc.setFont(undefined,'bold');
   doc.text('Dia', 17, y); ['Perf.','Topo','Azim.','Trat.'].forEach((t, i)=> doc.text(t, col[i + 1] + 18, y, { align:'right' })); y += 6;
   d.dias.forEach((x, i)=>{ garantir(7); if(i % 2){ doc.setFillColor(248,248,251); doc.rect(15, y - 4, 180, 5.4, 'F'); }
-    doc.setFont(undefined, x.iso === d.hojeISO ? 'bold' : 'normal'); doc.setTextColor(0); doc.text(`${x.nome} ${x.dd}`, 17, y);
+    doc.setFont(undefined, 'normal'); doc.setTextColor(0); doc.text(`${x.nome} ${x.dd}`, 17, y);
     if(x.folga && !x.perf && !x.topo && !x.az && !x.trat){ doc.setTextColor(130); doc.text('folga', col[1] + 18, y, { align:'right' }); }
     else [x.perf, x.topo, x.az, x.trat].forEach((v, k)=> doc.text(String(v), col[k + 1] + 18, y, { align:'right' }));
     doc.setTextColor(0); y += 5.4; });

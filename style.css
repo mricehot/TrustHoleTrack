@@ -3309,3 +3309,7 @@ body.area-ceu-aberto #painel-leque, body.area-ceu-aberto #leque-faixa, body.area
 .env-chip.enviado i{ color:#6c7b97; }
 .env-chip.enviado:disabled{ opacity:1; }
 .home-modo{ display:inline-flex; gap:0; margin-right:6px; } .home-modo button{ border-radius:0; } .home-modo button:first-child{ border-radius:10px 0 0 10px; } .home-modo button:last-child{ border-radius:0 10px 10px 0; margin-left:-1px; }
+
+/* Início: dia a dia sem marcações (sem folga, sem barras de intensidade, sem destaque de hoje) */
+.home-dias td.n{ background:none !important; }
+.home-dias tr.hoje th, .home-dias tr.folga{ color:inherit; background:none; }
