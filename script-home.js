@@ -138,7 +138,8 @@ async function exportarFechamentoSemanalPDF(offset){
     doc.setFontSize(7.5); doc.setFont(undefined,'normal'); doc.setTextColor(100); doc.text(sv(v, a) + (v || a ? '' : ''), x + 3, y + 18.5); });
   doc.setTextColor(0); y += 26;
   doc.setFontSize(9); doc.setTextColor(90); doc.text(`Metros tratados no mês: ${fmtHM(d.metrosMes)} m  ·  ${d.tratMes} ${d.tratMes === 1 ? 'leque' : 'leques'}`, 15, y); doc.setTextColor(0); y += 8;
-  // 2) dia a dia
+  // 2) dia a dia (só no fechamento semanal; no mensal é uma lista longa e quase toda zerada)
+  if(!mensal){
   titulo('Dia a dia');
   const col = [15, 62, 100, 138, 176];
   doc.setFillColor(235,235,242); doc.rect(15, y - 4.5, 180, 6.5, 'F'); doc.setFontSize(9.5); doc.setFont(undefined,'bold');
@@ -150,6 +151,7 @@ async function exportarFechamentoSemanalPDF(offset){
     doc.setTextColor(0); y += 5.4; });
   doc.setFont(undefined,'bold'); doc.setDrawColor(150); doc.line(15, y - 3.6, 195, y - 3.6); doc.text('Total', 17, y);
   [d.cur.perf, d.cur.topo, d.cur.az, d.cur.trat].forEach((v, k)=> doc.text(String(v), col[k + 1] + 18, y, { align:'right' })); y += 10;
+  }
   // 3) realces
   titulo('Realces');
   doc.setFillColor(235,235,242); doc.rect(15, y - 4.5, 180, 6.5, 'F'); doc.setFontSize(9); doc.setFont(undefined,'bold');
