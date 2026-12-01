@@ -228,6 +228,19 @@ function dadosFechamentoMensal(ym){
     metrosEnviados: envios.reduce((s,e)=> s + e.metragem, 0), metrosTratados: tratados.reduce((s,l)=> s + l.metros, 0) };
 }
 
+// "SL01, SL02, SL03, SL04" -> "SL01 a SL04" (só junta sequências de 3+ com o mesmo prefixo; texto livre fica como está)
+function compactarLequesEnvio(txt){
+  const partes = String(txt || '').split(/\s*[,;]\s*/).map(t=>t.trim()).filter(Boolean);
+  if(partes.length < 3 || !partes.every(t=> /^[A-Za-z]+\d+$/.test(t))) return String(txt || '');
+  const out = []; let i = 0;
+  while(i < partes.length){
+    const m = partes[i].match(/^([A-Za-z]+)(\d+)$/); let j = i;
+    while(j + 1 < partes.length){ const a = partes[j].match(/^([A-Za-z]+)(\d+)$/), b = partes[j + 1].match(/^([A-Za-z]+)(\d+)$/); if(a[1] === b[1] && +b[2] === +a[2] + 1) j++; else break; }
+    out.push(j - i >= 2 ? `${partes[i]} a ${partes[j]}` : partes.slice(i, j + 1).join(', ')); i = j + 1;
+  }
+  return out.join(', ');
+}
+
 async function exportarFechamentoMensalPDF(ym){
   if(!window.jspdf){ showToast('Biblioteca de PDF ainda carregando, tente novamente em 1s.'); return; }
   const d = dadosFechamentoMensal(ym), doc = new window.jspdf.jsPDF();
@@ -248,17 +261,24 @@ async function exportarFechamentoMensalPDF(ym){
   }
   titulo('Envios do mês');
   if(!d.envios.length){ doc.text('Nenhum envio registrado neste mês.', 17, y); y += 8; }
-  else d.envios.forEach(e=>{
-    const ls = doc.splitTextToSize(`${fmtDiaEnvio(e.data)}   ${e.anelRotulo || 'Sem realce'}${e.leques ? '  ·  ' + e.leques : ''}${e.observacao ? '  ·  ' + e.observacao : ''}`, 140);
-    garante(ls.length * 4.6 + 2); doc.text(ls, 17, y); doc.text(fmtM(e.metragem) + ' m', 195, y, { align:'right' }); y += ls.length * 4.6 + 1.5; });
-  y += 6;
-  titulo('Leques tratados no mês');
-  if(!d.tratados.length){ doc.text('Nenhum leque marcado como tratado neste mês.', 17, y); y += 8; }
   else{
-    doc.setFont(undefined,'bold'); doc.text('Data', 17, y); doc.text('Realce', 38, y); doc.text('Leque', 120, y); doc.text('Metros', 195, y, { align:'right' }); y += 5.5; doc.setFont(undefined,'normal');
-    d.tratados.forEach(l=>{ garante(6); doc.text(fmtDataBR(l.data), 17, y); doc.text(l.realce, 38, y, { maxWidth:78 }); doc.text(l.codigo, 120, y); doc.text(fmtM(l.metros), 195, y, { align:'right' }); y += 5.5; });
-    doc.setDrawColor(150); doc.line(15, y - 3.8, 195, y - 3.8); doc.setFont(undefined,'bold');
-    doc.text(`Total (${d.tratados.length} leques)`, 17, y); doc.text(fmtM(d.metrosTratados), 195, y, { align:'right' });
+    // uma linha por ENVIO: data, realce, leques enviados, o que foi feito e a metragem
+    const X = { data:17, realce:31, leques:88, feito:124, m:195 }, LH = 4.3;
+    const cab = ()=>{ doc.setFillColor(235,235,242); doc.rect(15, y - 4.5, 180, 6.5, 'F'); doc.setFont(undefined,'bold'); doc.setFontSize(8.5);
+      doc.text('Data', X.data, y); doc.text('Realce', X.realce, y); doc.text('Leques', X.leques, y); doc.text('O que foi feito', X.feito, y); doc.text('Metros', X.m, y, { align:'right' }); doc.setFont(undefined,'normal'); y += 6; };
+    cab();
+    d.envios.forEach((e, k)=>{
+      doc.setFontSize(8.5);
+      const cR = doc.splitTextToSize(e.anelRotulo || 'Sem realce', 56), cL = doc.splitTextToSize(compactarLequesEnvio(e.leques) || '—', 33), cF = doc.splitTextToSize(e.observacao || '—', 44);
+      const n = Math.max(cR.length, cL.length, cF.length, 1), h = n * LH + 2.2;
+      if(y + h > 282){ doc.addPage(); y = 20; cab(); doc.setFontSize(8.5); }
+      if(k % 2 === 0){ doc.setFillColor(248,248,251); doc.rect(15, y - 3.9, 180, h, 'F'); }
+      doc.setTextColor(0); doc.text(fmtDiaEnvio(e.data), X.data, y); doc.text(cR, X.realce, y); doc.text(cL, X.leques, y); doc.text(cF, X.feito, y);
+      doc.setFont(undefined,'bold'); doc.text(fmtM(e.metragem), X.m, y, { align:'right' }); doc.setFont(undefined,'normal');
+      y += h;
+    });
+    garante(8); doc.setDrawColor(150); doc.line(15, y - 3.4, 195, y - 3.4); doc.setFont(undefined,'bold'); doc.setFontSize(9);
+    doc.text(`Total (${d.envios.length} ${d.envios.length === 1 ? 'envio' : 'envios'})`, X.data, y + 1); doc.text(fmtM(d.metrosEnviados), X.m, y + 1, { align:'right' }); doc.setFont(undefined,'normal'); y += 8;
   }
   adicionarMarcaDaguaPDF(doc); adicionarNumeracaoPaginas(doc);
   await baixarOuCompartilharPDF(doc, `tratamentos_${ym}.pdf`, true);
