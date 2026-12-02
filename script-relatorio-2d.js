@@ -80,17 +80,19 @@ async function r2dRender(){
   const geral = await r2dUrl('geral:' + a.id);
   const linhas = [];
   for(const e of lista){
-    const id = e.c.id, cod = codigoLequeCk(e.c), url = await r2dUrl('leque:' + id), aberto = st.aberto === id, fs = checklistFurosDoLeque(id).slice().sort((x,y)=> String(x.numero).localeCompare(String(y.numero), undefined, { numeric:true }));
+    const id = e.c.id, cava = e.c.tipo === 'cava', cod = codigoLequeCk(e.c), url = await r2dUrl('leque:' + id), urlTab = cava ? await r2dUrl('tabela:' + id) : null, aberto = st.aberto === id, fs = checklistFurosDoLeque(id).slice().sort((x,y)=> String(x.numero).localeCompare(String(y.numero), undefined, { numeric:true }));
     linhas.push(`<div class="r2d-leque ${aberto ? 'aberto' : ''}">
       <div class="r2d-l1">
         <label class="r2d-inc"><input type="checkbox" data-r2d-inc="${id}" ${st.incluir.has(id) ? 'checked' : ''}><b class="r2d-cod">${escHtml(cod)}</b></label>
         <span class="r2d-sit ok">tratado${e.c.tratadoEm ? ' ' + fmtDataBR(e.c.tratadoEm) : ''}</span>
-        <span class="r2d-img-st">${url ? '🖼 imagem ✓' : 'sem imagem'}</span>
+        <span class="r2d-img-st">${url ? '🖼 imagem ✓' : 'sem imagem'}${urlTab ? ' · 🧾 tabela ✓' : ''}</span>
         <button type="button" class="ghost" data-r2d-abrir="${id}" aria-expanded="${aberto}">${aberto ? 'Fechar ▲' : 'Imagem e tabela ▼'}</button>
       </div>
       ${aberto ? `<div class="r2d-corpo">
         <div class="r2d-img-linha">${url ? `<img src="${url}" alt="imagem do ${escHtml(cod)}">` : `<div class="r2d-img-vazia">${cava ? 'Anexe a imagem do realce' : 'Anexe a imagem deste leque'}</div>`}
           <div class="r2d-img-acoes"><button type="button" class="steel" data-r2d-anexar="leque:${id}">${url ? 'Trocar imagem' : 'Anexar imagem'}</button>${url ? `<button type="button" class="ghost" data-r2d-remover="leque:${id}">Remover</button>` : ''}</div></div>
+        ${cava ? `<div class="r2d-img-linha r2d-img-tabela"><div class="dl-img-rot">🖼 Imagem da tabela <small class="hint">(vai no fim do relatório em PDF)</small></div>${urlTab ? `<img src="${urlTab}" alt="imagem da tabela">` : '<div class="r2d-img-vazia">Anexe a imagem da tabela</div>'}
+          <div class="r2d-img-acoes"><button type="button" class="steel" data-r2d-anexar="tabela:${id}">${urlTab ? 'Trocar imagem da tabela' : 'Anexar imagem da tabela'}</button>${urlTab ? `<button type="button" class="ghost" data-r2d-remover="tabela:${id}">Remover</button>` : ''}</div></div>` : ''}
         <div class="r2d-tab-scroll"><table class="r2d-tab"><thead><tr><th>Furo</th><th>Planejado (m)</th><th>Executado (m)</th><th>Desvio (cm)</th><th>Observação</th></tr></thead><tbody>
           ${fs.map(f=>`<tr data-furo="${f.id}"><td><b>${escHtml(String(f.numero))}</b></td><td>${r2dNum(f.metragemEsperada)}</td>
             <td><input inputmode="decimal" data-r2d-campo="metragem" value="${r2dNum(f.metragem > 0 ? f.metragem : '')}" aria-label="Executado do furo ${escHtml(String(f.numero))}"></td>
