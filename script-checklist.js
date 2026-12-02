@@ -246,7 +246,8 @@ function htmlCardChecklist(c, agrupado){
         </div>
         <div class="ck-ferramentas">
           ${furos.length > 1 ? `<button type="button" class="ghost" onclick="abrirMarcarFaixa('${c.id}')">Marcar faixa de furos</button>` : ''}
-          ${c.tipo === 'cava' && furos.length ? `<button type="button" class="ghost perigo so-gestor" onclick="apagarTodosFurosCava('${c.id}')">🗑 Apagar todos os furos</button>` : ''}
+          ${c.tipo === 'cava' && checklistFurosDoLequeTodos(c.id).length ? `<button type="button" class="steel so-gestor" onclick="abrirSelecaoFurosCava('${c.id}')" title="escolher quais furos da cava aparecem para tratar">☑ Selecionar furos (${furos.length}/${checklistFurosDoLequeTodos(c.id).length})</button>` : ''}
+          ${c.tipo === 'cava' && checklistFurosDoLequeTodos(c.id).length ? `<button type="button" class="ghost perigo so-gestor" onclick="apagarTodosFurosCava('${c.id}')">🗑 Apagar todos os furos</button>` : ''}
           <button type="button" class="ghost" onclick="enviarLequeWhatsApp('${c.id}')">Enviar no WhatsApp</button>
           ${furos.some(f=> f.fotoUrl || fotosPendentes.has(f.id)) ? `<button type="button" class="ghost" onclick="enviarFotosWhatsApp(['${c.id}'])">📷 Enviar fotos</button>` : ''}
         </div>
@@ -1736,7 +1737,7 @@ function lancamentosEfetivos(){
 async function apagarTodosFurosCava(grupoId){
   if(!exigirGestor('apagar os furos')) return;
   const c = checklistLeques.find(x=>x.id===grupoId); if(!c) return;
-  const lista = checklistFurosDoLeque(grupoId).map(f=>({ ...f }));
+  const lista = checklistFurosDoLequeTodos(grupoId).map(f=>({ ...f }));
   if(!lista.length) return;
   const marcados = lista.filter(f=> f.perfilado || f.topografado || furoTemAzimute(f) || Number(f.metragem) > 0).length;
   const msg = `Apagar TODOS os ${lista.length} furos deste realce${marcados ? ` (${marcados} já têm marcações ou metragem)` : ''}? Dá para desfazer logo em seguida.`;
@@ -2140,3 +2141,62 @@ aoRenderizarChecklist(renderSeletorEquipeMarcar);
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', iniciar); else iniciar();
 })();
+
+
+// ---------- Cava: escolher quais furos aparecem para tratar (vale para toda a equipe) ----------
+let selCavaEstado = null; // { grupoId, sel:Set(numero) }
+function abrirSelecaoFurosCava(grupoId){
+  if(!exigirGestor('selecionar os furos da cava')) return;
+  const todos = checklistFurosDoLequeTodos(grupoId); if(!todos.length) return;
+  selCavaEstado = { grupoId, sel: new Set(todos.filter(f=>!f.oculto).map(f=>f.id)) };
+  desenharSelecaoFurosCava();
+}
+function desenharSelecaoFurosCava(){
+  const st = selCavaEstado; if(!st) return;
+  const root = el('modal-root'), todos = checklistFurosDoLequeTodos(st.grupoId);
+  const chips = todos.map(f=>{ const on = st.sel.has(f.id), m = Number(f.metragemEsperada) > 0 ? fmtMetCk(f.metragemEsperada) + ' m' : '';
+    return `<button type="button" class="sel-furo ${on ? 'on' : ''}" aria-pressed="${on}" onclick="selCavaAlternar('${f.id}')">F${escHtml(f.numero)}${m ? `<i>${m}</i>` : ''}</button>`; }).join('');
+  root.innerHTML = `<div class="modal-overlay" id="modal-overlay"><div class="modal-box sel-cava-box" role="dialog" aria-modal="true" aria-label="Selecionar furos da cava">
+    <p style="font-weight:800;margin:0 0 4px;font-size:1.05rem;">Furos que aparecem para tratar</p>
+    <div class="hint" style="margin-bottom:10px;">Marque os furos que serão tratados. Os desmarcados ficam escondidos do checklist e do tratamento e não entram no progresso — continuam guardados e podem voltar quando quiser. Vale para toda a equipe.</div>
+    <div class="sel-cava-acoes">
+      <button type="button" class="ghost" onclick="selCavaTodos(true)">Marcar todos</button>
+      <button type="button" class="ghost" onclick="selCavaTodos(false)">Limpar</button>
+      <button type="button" class="ghost" onclick="selCavaCom('metragem')" title="só furos que já têm metragem executada">Só com metragem</button>
+      <button type="button" class="ghost" onclick="selCavaCom('pendente')" title="só furos ainda não perfilados">Só não perfilados</button>
+    </div>
+    <div class="sel-cava-faixa"><input id="sel-cava-de" type="number" inputmode="numeric" placeholder="de (ex.: 1)" aria-label="furo inicial"><input id="sel-cava-ate" type="number" inputmode="numeric" placeholder="até (ex.: 40)" aria-label="furo final"><button type="button" class="ghost" onclick="selCavaFaixa(true)">Marcar faixa</button><button type="button" class="ghost" onclick="selCavaFaixa(false)">Desmarcar faixa</button></div>
+    <div class="sel-cava-grade" role="group" aria-label="Furos">${chips}</div>
+    <div class="sel-cava-rodape"><b id="sel-cava-n">${st.sel.size}</b> de ${todos.length} furos aparecem</div>
+    <div class="modal-actions"><button class="ghost" id="modal-cancelar">Cancelar</button><button class="steel" id="sel-cava-salvar">Salvar seleção</button></div>
+  </div></div>`;
+  el('modal-cancelar').onclick = ()=>{ root.innerHTML = ''; selCavaEstado = null; };
+  el('modal-overlay').addEventListener('click', e=>{ if(e.target.id === 'modal-overlay'){ root.innerHTML = ''; selCavaEstado = null; } });
+  el('sel-cava-salvar').onclick = selCavaSalvar;
+}
+function selCavaAtualizar(){ // atualiza só as caixas e o contador (mantém o foco e a rolagem)
+  const st = selCavaEstado; if(!st) return;
+  document.querySelectorAll('.sel-cava-grade .sel-furo').forEach(b=>{ const id = (b.getAttribute('onclick').match(/'([^']+)'/) || [])[1]; const on = st.sel.has(id); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+  const n = el('sel-cava-n'); if(n) n.textContent = st.sel.size;
+}
+function selCavaAlternar(id){ const st = selCavaEstado; if(!st) return; if(st.sel.has(id)) st.sel.delete(id); else st.sel.add(id); selCavaAtualizar(); }
+function selCavaTodos(on){ const st = selCavaEstado; if(!st) return; st.sel = new Set(on ? checklistFurosDoLequeTodos(st.grupoId).map(f=>f.id) : []); selCavaAtualizar(); }
+function selCavaCom(modo){ const st = selCavaEstado; if(!st) return;
+  st.sel = new Set(checklistFurosDoLequeTodos(st.grupoId).filter(f=> modo === 'metragem' ? Number(f.metragem) > 0 : !f.perfilado).map(f=>f.id)); selCavaAtualizar(); }
+function selCavaFaixa(on){ const st = selCavaEstado; if(!st) return;
+  const de = parseInt(el('sel-cava-de').value, 10), ate = el('sel-cava-ate').value.trim() ? parseInt(el('sel-cava-ate').value, 10) : de;
+  if(isNaN(de) || isNaN(ate) || ate < de){ showToast('Informe a faixa (de … até).'); return; }
+  checklistFurosDoLequeTodos(st.grupoId).forEach(f=>{ const n = parseInt(f.numero, 10); if(n >= de && n <= ate){ if(on) st.sel.add(f.id); else st.sel.delete(f.id); } });
+  selCavaAtualizar();
+}
+function selCavaSalvar(){
+  const st = selCavaEstado; if(!st) return;
+  const todos = checklistFurosDoLequeTodos(st.grupoId), mudou = [];
+  todos.forEach(f=>{ const novo = !st.sel.has(f.id); if(!!f.oculto !== novo) mudou.push({ f, antes: !!f.oculto }); });
+  mudou.forEach(({ f })=>{ f.oculto = !f.oculto; enfileirar('checklist_furos', 'update', { id: f.id, oculto: f.oculto }); });
+  el('modal-root').innerHTML = ''; selCavaEstado = null;
+  salvarChecklistFurosLocal(); sincronizarLequePerfilado(st.grupoId);
+  if(typeof renderAll === 'function') renderAll(); else renderChecklist();
+  const vis = todos.filter(f=>!f.oculto).length;
+  showToast(mudou.length ? `${vis} de ${todos.length} furos aparecem para tratar.` : 'Nenhuma mudança.', mudou.length ? { tipo:'ok', acaoLabel:'Desfazer', onAcao: ()=>{ mudou.forEach(({ f, antes })=>{ f.oculto = antes; enfileirar('checklist_furos', 'update', { id: f.id, oculto: antes }); }); salvarChecklistFurosLocal(); sincronizarLequePerfilado(st.grupoId); if(typeof renderAll === 'function') renderAll(); else renderChecklist(); } } : undefined);
+}

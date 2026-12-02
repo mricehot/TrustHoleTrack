@@ -23,7 +23,7 @@ function definirBuscaRealce(txt){ realceFiltro.busca = txt; renderAneisMenu(); c
 function estadoRealce(a){
   const itensA = checklistDoAnel(a.id);
   const idsA = new Set(itensA.map(c=>c.id));
-  const furosA = checklistFuros.filter(f=>idsA.has(f.checklistLequeId));
+  const furosA = checklistFuros.filter(f=>!f.oculto && idsA.has(f.checklistLequeId));
   const geralA = progressoGeralFuros(furosA), pctA = geralA.pct; // obstruído/detonado = 1; só perfilado ou só topografado = 0,5
   const est = !itensA.length ? 'ini' : geralA.completo ? 'ok' : (furosA.some(f=>f.perfilado||f.topografado||f.obstruido) ? 'and' : 'ini');
   return { itensA, furosA, pctA, est, obstruido: furosA.some(f=>f.obstruido) };
@@ -909,7 +909,7 @@ function aplicarTipoAreaNaTela(){
   const tt = document.querySelector('#view-checklist .view-card-label'); if(tt && /CHECKLIST DE|Checklist de/i.test(tt.textContent) ) tt.textContent = cava ? 'Checklist de furos' : 'Checklist de leques';
 }
 function mapChecklistLeque(row){ return { id: row.id, anelId: row.anel_id, tipo: row.tipo, numero: row.numero, perfilado: !!row.perfilado, observacao: row.observacao || '', localizacao: row.localizacao || '', perfiladoPor: row.perfilado_por || '', liberado: !!row.liberado_tratamento, liberadoEm: row.liberado_em || null, liberadoPor: row.liberado_por || '', tratado: !!row.tratado, tratadoEm: row.tratado_em || null, tratadoPor: row.tratado_por || '', ordem: row.ordem != null ? Number(row.ordem) : null, equipePerfId: row.equipe_perfilagem_id || null, equipeTopoId: row.equipe_topografia_id || null, equipePerfManual: !!row.equipe_perfilagem_manual, equipeTopoManual: !!row.equipe_topografia_manual, observacao: row.observacao || '', ts: row.criado_em }; }
-function mapChecklistFuro(row){ return { azimuteOk: !!row.azimute_ok, azimuteEm: row.azimute_em || null, obstruidoEm: row.obstruido_em || null, id: row.id, checklistLequeId: row.checklist_leque_id, numero: row.numero, perfilado: !!row.perfilado, topografado: !!row.topografado, metragem: row.metragem != null ? Number(row.metragem) : null, perfiladoEm: row.perfilado_em || null, topografadoEm: row.topografado_em || null, obstruido: row.obstruido || '', perfiladoPor: row.perfilado_por || '', topografadoPor: row.topografado_por || '', obstruidoPor: row.obstruido_por || '', equipePerfId: row.equipe_perfilagem_id || null, equipeTopoId: row.equipe_topografia_id || null, equipeObsId: row.equipe_obstrucao_id || null, metragemEsperada: row.metragem_esperada != null ? Number(row.metragem_esperada) : null, obstruidoMotivo: row.obstruido_motivo || '', azimute: row.azimute != null ? Number(row.azimute) : null, observacao: row.observacao || '', desvioCm: row.desvio_cm != null ? Number(row.desvio_cm) : null, obsTratamento: row.obs_tratamento || '', fotoUrl: row.foto_url || '', leste: row.leste != null ? Number(row.leste) : null, norte: row.norte != null ? Number(row.norte) : null, cota: row.cota != null ? Number(row.cota) : null, mergulho: row.mergulho != null ? Number(row.mergulho) : null, ts: row.criado_em }; }
+function mapChecklistFuro(row){ return { oculto: !!row.oculto, azimuteOk: !!row.azimute_ok, azimuteEm: row.azimute_em || null, obstruidoEm: row.obstruido_em || null, id: row.id, checklistLequeId: row.checklist_leque_id, numero: row.numero, perfilado: !!row.perfilado, topografado: !!row.topografado, metragem: row.metragem != null ? Number(row.metragem) : null, perfiladoEm: row.perfilado_em || null, topografadoEm: row.topografado_em || null, obstruido: row.obstruido || '', perfiladoPor: row.perfilado_por || '', topografadoPor: row.topografado_por || '', obstruidoPor: row.obstruido_por || '', equipePerfId: row.equipe_perfilagem_id || null, equipeTopoId: row.equipe_topografia_id || null, equipeObsId: row.equipe_obstrucao_id || null, metragemEsperada: row.metragem_esperada != null ? Number(row.metragem_esperada) : null, obstruidoMotivo: row.obstruido_motivo || '', azimute: row.azimute != null ? Number(row.azimute) : null, observacao: row.observacao || '', desvioCm: row.desvio_cm != null ? Number(row.desvio_cm) : null, obsTratamento: row.obs_tratamento || '', fotoUrl: row.foto_url || '', leste: row.leste != null ? Number(row.leste) : null, norte: row.norte != null ? Number(row.norte) : null, cota: row.cota != null ? Number(row.cota) : null, mergulho: row.mergulho != null ? Number(row.mergulho) : null, ts: row.criado_em }; }
 
 function carregarChecklistLocal(){
   try{
@@ -929,7 +929,13 @@ function carregarChecklistFurosLocal(){
 function salvarChecklistFurosLocal(){
   try{ localStorage.setItem(CHECKLIST_FUROS_LOCAL_KEY, JSON.stringify(checklistFuros)); }catch(e){}
 }
+// Furos que aparecem para tratar (os escondidos pela seleção da cava ficam de fora das listas e do progresso).
 function checklistFurosDoLeque(checklistLequeId){
+  return checklistFuros
+    .filter(f=>f.checklistLequeId===checklistLequeId && !f.oculto)
+    .sort((a,b)=> a.numero.localeCompare(b.numero, undefined, {numeric:true}));
+}
+function checklistFurosDoLequeTodos(checklistLequeId){
   return checklistFuros
     .filter(f=>f.checklistLequeId===checklistLequeId)
     .sort((a,b)=> a.numero.localeCompare(b.numero, undefined, {numeric:true}));
@@ -1167,7 +1173,7 @@ function aneisNoEscopoAtual(){
 function checklistFurosNoEscopoAtual(){
   const idsAneis = new Set(aneisNoEscopoAtual().map(a=>a.id));
   const idsLeques = new Set(checklistLeques.filter(c=>idsAneis.has(c.anelId)).map(c=>c.id));
-  return checklistFuros.filter(f=>idsLeques.has(f.checklistLequeId));
+  return checklistFuros.filter(f=>!f.oculto && idsLeques.has(f.checklistLequeId));
 }
 
 // Número na aba Checklist: quantos leques do realce ativo ainda têm furo (não obstruído) por
@@ -1226,13 +1232,13 @@ function renderChecklistBase(){
   const itens = checklistDoAnelAtivo();
   if(progresso){
     const feitos = itens.filter(c=>c.perfilado).length;
-    progresso.textContent = ehCeuAberto(anelAtivoId) ? `${checklistFuros.filter(f=>itens.some(c=>c.id===f.checklistLequeId) && f.perfilado).length}/${checklistFuros.filter(f=>itens.some(c=>c.id===f.checklistLequeId)).length} furos perfilados` : `${feitos}/${itens.length} perfilados`;
+    progresso.textContent = ehCeuAberto(anelAtivoId) ? `${checklistFuros.filter(f=>!f.oculto && itens.some(c=>c.id===f.checklistLequeId) && f.perfilado).length}/${checklistFuros.filter(f=>!f.oculto && itens.some(c=>c.id===f.checklistLequeId)).length} furos perfilados` : `${feitos}/${itens.length} perfilados`;
   }
 
   // Progresso geral de furos — soma os furos de TODOS os leques do checklist
   // nesse realce (não só dos que estão expandidos na tela).
   const idsLequesChecklist = new Set(itens.map(c=>c.id));
-  const todosFurosDoRealce = checklistFuros.filter(f=>idsLequesChecklist.has(f.checklistLequeId));
+  const todosFurosDoRealce = checklistFuros.filter(f=>!f.oculto && idsLequesChecklist.has(f.checklistLequeId));
 
   const nomeRealceEl = el('checklist-realce-nome');
   if(nomeRealceEl){
