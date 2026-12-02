@@ -91,7 +91,22 @@ function renderAneisMenu(){
   const fixados = visiveis.filter(a=>realcesFavoritos.has(a.id));
   if(fixados.length) visiveis = visiveis.filter(a=>!realcesFavoritos.has(a.id));
   const htmlLinha = a=> htmlLinhaAnel(a, infos.get(a.id));
-  lista.innerHTML = (fixados.length ? `<div class="anel-fixados"><div class="anel-fixados-cab"><span aria-hidden="true">⭐</span><span>Fixados</span><span class="resumo">${fixados.length} realce${fixados.length===1?'':'s'}</span></div>${fixados.map(htmlLinha).join('')}</div>` : '') + visiveis.map(htmlLinha).join('');
+  lista.innerHTML = (fixados.length ? `<div class="anel-fixados"><div class="anel-fixados-cab"><span aria-hidden="true">⭐</span><span>Fixados</span><span class="resumo">${fixados.length} realce${fixados.length===1?'':'s'}</span></div>${fixados.map(htmlLinha).join('')}</div>` : '') + htmlColunasProjetos(visiveis, infos, htmlLinha);
+}
+
+// Realces divididos por projeto, uma coluna para cada (estilo quadro). Quem não tem projeto vai para "Sem projeto", sempre por último.
+function htmlColunasProjetos(lista, infos, htmlLinha){
+  const grupos = new Map();
+  lista.forEach(a=>{ const k = a.projeto || ''; if(!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(a); });
+  const ordem = (typeof projetos !== 'undefined' ? projetos : []).map(p=>p.nome).filter(n=> grupos.has(n));
+  [...grupos.keys()].filter(k=> k && !ordem.includes(k)).sort((a, b)=> a.localeCompare(b, undefined, { numeric:true })).forEach(k=> ordem.push(k));
+  if(grupos.has('')) ordem.push('');
+  const cols = ordem.map(k=>{
+    const arr = grupos.get(k), ok = arr.filter(a=> infos.get(a.id).est === 'ok').length, ativo = configApp.projetoAtivo && configApp.projetoAtivo === k;
+    const nome = k ? escHtml(k) : 'Sem projeto';
+    return `<section class="anel-coluna${k ? '' : ' sem-projeto'}${ativo ? ' ativa' : ''}" aria-label="Projeto ${nome}"><header class="anel-coluna-cab"><span class="anel-coluna-nome" title="${nome}">${nome}</span><span class="anel-coluna-n">${arr.length}</span><span class="anel-coluna-sub">${ok} de ${arr.length} concluído${arr.length === 1 ? '' : 's'}</span></header><div class="anel-coluna-cards">${arr.map(htmlLinha).join('')}</div></section>`;
+  }).join('');
+  return `<div class="anel-colunas${ordem.length === 1 ? ' uma' : ''}" style="--nc:${ordem.length}">${cols}</div>`;
 }
 
 // Realces cujo bloco "Gerenciar" está aberto (sobrevive ao redesenho da lista).
