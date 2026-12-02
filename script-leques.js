@@ -383,12 +383,17 @@ function criarAnel(){
   gravarRealceAtivoDoUsuario(novoId);
   campoNome.value = '';
   el('anel-nivel').value = '';
-  if(tipoArea === 'ceu_aberto'){ garantirGrupoCava(aneis.find(x=>x.id === novoId)); }
+  let importados = 0, metrosImp = 0;
+  if(tipoArea === 'ceu_aberto'){
+    const g = garantirGrupoCava(aneis.find(x=>x.id === novoId));
+    if(cavaPlanilhaPendente && g){ importados = cavaImportarFuros(g.id, cavaPlanilhaPendente.furos); metrosImp = cavaPlanilhaPendente.metros; }
+  }
+  if(typeof cavaLimparPlanilha === 'function') cavaLimparPlanilha();
   const arqPlano = el('anel-plano') && el('anel-plano').files && el('anel-plano').files[0];
   if(el('anel-plano')){ el('anel-plano').value = ''; if(el('anel-plano-nome')) el('anel-plano-nome').textContent = 'Anexar plano (PDF)'; }
   salvarLocal();
   renderAll();
-  showToast('Realce criado e definido como seu realce ativo.');
+  showToast(importados ? `Realce criado com ${importados} furos importados (${fmtM(metrosImp)} m).` : 'Realce criado e definido como seu realce ativo.');
   mostrarView('perfilagem');
   // com o PDF do plano escolhido: anexa e já abre a conferência dos leques/furos
   if(arqPlano){
@@ -875,6 +880,8 @@ function aoMudarTipoAreaAnel(){
   const cava = el('anel-tipo-area') && el('anel-tipo-area').value === 'ceu_aberto';
   const o = el('anel-orientacao'); if(o) o.style.display = cava ? 'none' : '';
   const p = document.querySelector('.anel-plano-lbl'); if(p) p.style.display = cava ? 'none' : '';
+  const fl = document.querySelector('.anel-furos-lbl'); if(fl) fl.style.display = cava ? '' : 'none';
+  if(!cava && typeof cavaLimparPlanilha === 'function') cavaLimparPlanilha(); else { const rs = el('anel-furos-resumo'); if(rs) rs.style.display = cava ? '' : 'none'; }
   const n = el('anel-nivel'); if(n) n.placeholder = cava ? 'bancada / cota, ex: Bancada 420' : 'nível, ex: N-125 TR6733';
 }
 function aplicarTipoAreaNaTela(){
