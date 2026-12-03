@@ -224,9 +224,9 @@ function adicionarNumeracaoPaginas(doc){
 // mas a opacidade baixa faz o efeito de "atrás" sem precisar redesenhar tudo por página).
 function adicionarMarcaDaguaPDF(doc){
   const totalPaginas = doc.internal.getNumberOfPages();
-  const tamanho = 115; // mm — inteira dentro da página, no canto inferior direito
-  const x = 210 - tamanho - 4;
-  const y = 297 - tamanho - 4;
+  const tamanho = 130; // mm — encostada no canto inferior direito; parte dela sai da página de propósito
+  const x = 210 - tamanho * 0.62;
+  const y = 297 - tamanho * 0.62;
   for(let i = 1; i <= totalPaginas; i++){
     doc.setPage(i);
     doc.saveGraphicsState();
