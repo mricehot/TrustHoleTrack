@@ -224,13 +224,13 @@ function adicionarNumeracaoPaginas(doc){
 // mas a opacidade baixa faz o efeito de "atrás" sem precisar redesenhar tudo por página).
 function adicionarMarcaDaguaPDF(doc){
   const totalPaginas = doc.internal.getNumberOfPages();
-  const tamanho = 130; // mm
-  const x = 210 - (tamanho * 0.72);
-  const y = 297 - (tamanho * 0.72);
+  const tamanho = 115; // mm — inteira dentro da página, no canto inferior direito
+  const x = 210 - tamanho - 4;
+  const y = 297 - tamanho - 4;
   for(let i = 1; i <= totalPaginas; i++){
     doc.setPage(i);
     doc.saveGraphicsState();
-    doc.setGState(new doc.GState({ opacity: 0.10 }));
+    doc.setGState(new doc.GState({ opacity: 0.20 }));
     try{ doc.addImage('data:image/png;base64,'+LOGO_MARCA_DAGUA_B64, 'PNG', x, y, tamanho, tamanho); }catch(e){}
     doc.restoreGraphicsState();
   }
