@@ -21,6 +21,8 @@ function dadosHomeInicio(offset, modo){
     fim = new Date(ini); fim.setDate(fim.getDate() + 6);
     iniAnt = new Date(ini); iniAnt.setDate(iniAnt.getDate() - 7);
     fimAnt = new Date(fim.getTime() - 7 * 86400000);
+    // semana em curso: compara com os mesmos dias da semana passada (até o mesmo dia da semana), não com ela inteira
+    if(offset === 0){ const lim = new Date(); lim.setHours(0,0,0,0); lim.setDate(lim.getDate() - 7); if(lim < fimAnt) fimAnt = lim; }
   }
   const iniISO = dataISOLocal(ini), fimISO = dataISOLocal(fim), iniAntISO = dataISOLocal(iniAnt), fimAntISO = dataISOLocal(fimAnt);
   const nDias = Math.round((fim - ini) / 86400000) + 1;
@@ -66,6 +68,8 @@ function dadosHomeInicio(offset, modo){
 }
 
 const homePassado = () => homeModo === 'mes' ? 'mês passado' : 'semana passada';
+// semana/mês em curso compara até o mesmo dia; os dias seguintes ainda não aconteceram
+
 const setaHome = v => v === null ? `<small class="home-var neutro">sem base no ${homePassado()}</small>` : v === 0 ? `<small class="home-var neutro">= ${homePassado()}</small>` : `<small class="home-var ${v > 0 ? 'sobe' : 'desce'}">${v > 0 ? '▲ +' : '▼ '}${v}% vs ${homePassado()}</small>`;
 const fmtHM = n => (Math.round(Number(n) * 10) / 10).toLocaleString('pt-BR', { minimumFractionDigits:1, maximumFractionDigits:1 });
 

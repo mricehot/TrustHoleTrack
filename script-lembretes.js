@@ -203,4 +203,6 @@ window.addEventListener('resize', ()=>{ if(usuarioAtual) renderLembretes(); });
 window.addEventListener('online', ()=>{ setTimeout(sincronizarLembretes, 1500); });
 // Entra em cena quando a pessoa loga (usuarioAtual definido).
 let _lbPronto = false;
+// celular: o botão flutuante some ao rolar para baixo (não cobre o conteúdo) e volta ao rolar para cima
+(function(){ let ult = window.scrollY; window.addEventListener('scroll', ()=>{ const y = window.scrollY; if(Math.abs(y - ult) < 8) return; document.body.classList.toggle('fab-recolhido', y > ult && y > 120); ult = y; }, { passive:true }); })();
 setInterval(()=>{ if(usuarioAtual && !_lbPronto){ _lbPronto = true; iniciarLembretes(); } else if(!usuarioAtual && _lbPronto){ _lbPronto = false; lembretes = []; const p = document.getElementById('lembretes-painel'), f = document.getElementById('lembretes-fab'); if(p) p.hidden = true; if(f) f.hidden = true; document.body.classList.remove('com-lembretes'); } }, 500);

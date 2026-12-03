@@ -75,10 +75,10 @@ function renderCollarSurvey(){
         const pts = furoSurvey.filter(p=>p.furoId === f.id).sort((a,b)=>a.prof - b.prof);
         const aberto = csAbertos.has(f.id);
         const linha = `<tr class="${f.obstruido ? 'obs' : ''}"><td class="cs-id">${escHtml(csIdFuro(g, f))}<small>${csSituacao(f)}</small></td>
-          <td>${inp(f, 'leste', f.leste, 3, 'E')}</td><td>${inp(f, 'norte', f.norte, 3, 'N')}</td><td>${inp(f, 'cota', f.cota, 3, 'Z')}</td>
-          <td>${inp(f, 'azimute', f.azimute, 1, '—')}</td><td>${inp(f, 'mergulho', f.mergulho, 1, '—')}</td>
-          <td>${inp(f, 'profEsp', f.metragemEsperada, 2, '—')}</td><td>${inp(f, 'prof', f.metragem, 2, '—')}</td>
-          <td><button type="button" class="cs-btn" onclick="csAlternar('${f.id}')">${aberto ? '▾' : '▸'} ${pts.length} ponto${pts.length === 1 ? '' : 's'}</button></td></tr>`;
+          <td data-l="Leste (E)">${inp(f, 'leste', f.leste, 3, 'E')}</td><td data-l="Norte (N)">${inp(f, 'norte', f.norte, 3, 'N')}</td><td data-l="Cota (Z)">${inp(f, 'cota', f.cota, 3, 'Z')}</td>
+          <td data-l="Azimute °">${inp(f, 'azimute', f.azimute, 1, '—')}</td><td data-l="Mergulho °">${inp(f, 'mergulho', f.mergulho, 1, '—')}</td>
+          <td data-l="Prof. esperada">${inp(f, 'profEsp', f.metragemEsperada, 2, '—')}</td><td data-l="Prof. real">${inp(f, 'prof', f.metragem, 2, '—')}</td>
+          <td class="cs-surv"><button type="button" class="cs-btn" onclick="csAlternar('${f.id}')">${aberto ? '▾' : '▸'} ${pts.length} ponto${pts.length === 1 ? '' : 's'}</button></td></tr>`;
         if(!aberto) return linha;
         return linha + `<tr class="cs-sub"><td colspan="9"><div class="cs-pts">
           ${pts.map(p=>`<span class="cs-pt"><b>${csFmt(p.prof, 2)} m</b> · az ${p.az != null ? csFmt(p.az, 1) + '°' : '—'} · mergulho ${p.mergulho != null ? csFmt(p.mergulho, 1) + '°' : '—'}<button type="button" aria-label="Remover ponto" onclick="csApagarPonto('${p.id}')">×</button></span>`).join('') || '<span class="cs-vazio">Nenhum ponto de survey ainda.</span>'}

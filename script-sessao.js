@@ -889,22 +889,9 @@ function definirModoLeitura(on, silencioso){
   else if(!modoLeitura && !silencioso) showToast('Edição liberada.', { tipo:'ok' });
 }
 
-// O checklist abre sempre em visualização (evita marcar sem querer ao rolar com a luva/mão suja);
-// "Editar" libera. Vale só enquanto a aba Checklist está na tela.
-let checklistTravado = true;
+// Checklist sempre liberado para marcar: sem bloqueio/desbloqueio de edição (decisão de 03/12/2026).
+let checklistTravado = false;
 let leituraAutomatica = false;
-(function(){
-  const orig = window.mostrarView; if(typeof orig !== 'function') return;
-  window.mostrarView = function(viewId){
-    const r = orig.apply(this, arguments);
-    try{
-      if(viewId === 'checklist' && checklistTravado && !modoLeitura){ leituraAutomatica = true; definirModoLeitura(true, true); }
-      else if(viewId !== 'checklist' && leituraAutomatica && modoLeitura){ leituraAutomatica = false; definirModoLeitura(false, true); }
-    }catch(e){}
-    return r;
-  };
-  if(document.body.dataset.view === 'checklist' && checklistTravado){ leituraAutomatica = true; definirModoLeitura(true, true); }
-})();
 
 /* ================= Imagem do mapa dos realces favoritos ================= */
 // Desenha direto em canvas (sem biblioteca externa, funciona sem sinal): um bloco por realce favorito,

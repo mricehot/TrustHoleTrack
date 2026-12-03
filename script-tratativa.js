@@ -44,6 +44,10 @@ function restaurarFurosSnap(snap){
   if(snap && snap.length){ const f0 = checklistFuros.find(x=>x.id === snap[0].id); if(f0 && typeof sincronizarLequePerfilado === 'function') sincronizarLequePerfilado(f0.checklistLequeId); }
   if(typeof salvarChecklistFurosLocal === 'function') salvarChecklistFurosLocal();
 }
+function desfazerTratadoConfirmar(id){
+  const c = checklistLeques.find(x=>x.id === id);
+  if(confirm('Desfazer o tratado de ' + (c ? codigoLequeCk(c) : 'este leque') + '? Ele volta para a lista de pendentes.')) marcarLequeTratado(id, false);
+}
 function marcarLequeTratado(id, valor){
   const c = checklistLeques.find(x=>x.id===id); if(!c) return;
   const v = valor !== false, antes = !!c.tratado;
@@ -142,7 +146,7 @@ function renderTratativa(){
     const tabela = tabelaTratativa(a, es);
     const tratados = es.filter(e=>e.tratado);
     const dtTrat = c=> c.tratadoEm ? new Date(c.tratadoEm).toLocaleDateString('pt-BR', { day:'2-digit', month:'2-digit' }) : '';
-    const listaTratados = tratados.length ? `<section class="trat-tratados" aria-label="Leques tratados"><h4>✓ Leques tratados (${tratados.length})</h4>${tratados.map(e=>`<div class="trat-linha-tr"><b>${escHtml(codigoLequeCk(e.c))}</b><span>${dtTrat(e.c)}${e.c.tratadoPor ? ' · ' + escHtml(e.c.tratadoPor) : ''}</span><button type="button" class="ghost trat-dados-m" onclick="abrirDadosLeque('${e.c.id}')" aria-label="Dados do leque" title="dados do leque">📝</button><button type="button" class="ghost" onclick="marcarLequeTratado('${e.c.id}', false)" title="tira o leque de tratado e volta para a lista de pendentes">↩ Desfazer tratado</button></div>`).join('')}</section>` : '';
+    const listaTratados = tratados.length ? `<section class="trat-tratados" aria-label="Leques tratados"><h4>✓ Leques tratados (${tratados.length})</h4>${tratados.map(e=>`<div class="trat-linha-tr"><b>${escHtml(codigoLequeCk(e.c))}</b><span>${dtTrat(e.c)}${e.c.tratadoPor ? ' · ' + escHtml(e.c.tratadoPor) : ''}</span><button type="button" class="ghost trat-dados-m" onclick="abrirDadosLeque('${e.c.id}')" aria-label="Dados do leque" title="dados do leque">📝</button><button type="button" class="ghost trat-desfaz" onclick="desfazerTratadoConfirmar('${e.c.id}')" aria-label="Desfazer tratado" title="tira o leque de tratado e volta para a lista de pendentes">↩</button></div>`).join('')}</section>` : '';
     const chips = es.map(e=>{ const cod = codigoLequeCk(e.c); const cl = e.tratado ? 'tratado' : e.pronto ? 'pronto' : (e.perf || e.topo || e.feitos.perf || e.feitos.topo) ? 'parcial' : '';
       return `<button type="button" class="trat-chip ${cl}" onclick="abrirRealceNoChecklist('${a.id}','${e.c.id}')" title="${e.tratado ? 'tratado' : e.pronto ? 'pronto para tratar' : 'ver no checklist'}">${escHtml(cod)}${e.tratado ? ' ✓' : ''}</button>`; }).join('');
     const listaProntos = prontos.length ? `<div class="trat-prontos"><div class="trat-prontos-t"><b>Prontos para tratar (${prontos.length})</b><button type="button" class="ghost" onclick="marcarProntosTratados('${a.id}')">Marcar todos</button></div>${prontos.map(e=>`<div class="trat-pronto"><button type="button" class="trat-cod" onclick="abrirRealceNoChecklist('${a.id}','${e.c.id}')">${escHtml(codigoLequeCk(e.c))}</button><span>${e.uteis} furos<small class="${e.az ? 'az-ok' : 'az-falta'}">${e.liberado && !e.completo ? 'liberado · perf ' + e.feitos.perf + '/' + e.uteis + ' · topo ' + e.feitos.topo + '/' + e.uteis + ' · ' : ''}azimute ${e.uteis - e.semAz}/${e.uteis}</small></span><button type="button" class="ghost trat-dados-m" onclick="abrirDadosLeque('${e.c.id}')" aria-label="Dados do leque" title="dados do leque">📝</button><button type="button" class="steel" onclick="marcarLequeTratado('${e.c.id}')">Tratado</button></div>`).join('')}</div>` : '';
