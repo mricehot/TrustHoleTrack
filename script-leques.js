@@ -87,12 +87,24 @@ function renderAneisMenu(){
     if(termo && !String(a.nome||'').toLowerCase().includes(termo)) return false;
     return true;
   });
-  if(!visiveis.length){ lista.innerHTML = '<div class="hint">Nenhum realce com esse filtro. Toque em "Todos" para ver a lista completa.</div>'; return; }
+  // Detonados saem da lista e ficam numa seção própria embaixo (só a busca por nome vale para eles)
+  const detonados = aneisFiltrados.filter(a=> a.detonado && (!termo || String(a.nome||'').toLowerCase().includes(termo)));
+  visiveis = visiveis.filter(a=> !a.detonado);
+  const htmlDet = detonados.length ? htmlSecaoDetonados(detonados, infos) : '';
+  if(!visiveis.length){ lista.innerHTML = (detonados.length ? '' : '<div class="hint">Nenhum realce com esse filtro. Toque em "Todos" para ver a lista completa.</div>') + htmlDet; return; }
   const fixados = visiveis.filter(a=>realcesFavoritos.has(a.id));
   if(fixados.length) visiveis = visiveis.filter(a=>!realcesFavoritos.has(a.id));
   const htmlLinha = a=> htmlLinhaAnel(a, infos.get(a.id));
-  lista.innerHTML = (fixados.length ? `<div class="anel-fixados"><div class="anel-fixados-cab"><span aria-hidden="true">⭐</span><span>Fixados</span><span class="resumo">${fixados.length} realce${fixados.length===1?'':'s'}</span></div>${fixados.map(htmlLinha).join('')}</div>` : '') + htmlColunasProjetos(visiveis, infos, htmlLinha);
+  lista.innerHTML = (fixados.length ? `<div class="anel-fixados"><div class="anel-fixados-cab"><span aria-hidden="true">⭐</span><span>Fixados</span><span class="resumo">${fixados.length} realce${fixados.length===1?'':'s'}</span></div>${fixados.map(htmlLinha).join('')}</div>` : '') + htmlColunasProjetos(visiveis, infos, htmlLinha) + htmlDet;
 }
+
+// Seção "Detonados": realces já detonados, fora da lista de trabalho.
+function htmlSecaoDetonados(lista, infos){
+  const aberta = !realcesDetonadosFechados;
+  const faiscas = '<i></i><i></i><i></i><i></i><i></i><i></i>';
+  return `<details class="anel-detonados" ${aberta ? 'open' : ''} ontoggle="realcesDetonadosFechados=!this.open"><summary><span class="fogos" aria-hidden="true"><b class="fg a">${faiscas}</b><b class="fg b">${faiscas}</b></span><span class="det-tit">💥 Detonados</span><span class="resumo">${lista.length} realce${lista.length === 1 ? '' : 's'}</span></summary><div class="anel-detonados-cards">${lista.map(a=> htmlLinhaAnel(a, infos.get(a.id))).join('')}</div></details>`;
+}
+let realcesDetonadosFechados = false;
 
 // Realces divididos por projeto, uma coluna para cada (estilo quadro). Quem não tem projeto vai para "Sem projeto", sempre por último.
 function htmlColunasProjetos(lista, infos, htmlLinha){
@@ -126,6 +138,7 @@ function htmlLinhaAnel(a, info){
     `<span class="badge-orientacao ${a.orientacao || 'descendente'}" title="orientação do realce">${a.orientacao === 'ascendente' ? '↑ Ascendente' : '↓ Descendente'}</span>`,
     ativo ? '<span class="badge-ativo" title="o realce ativo é individual: só vale pra você">ativo p/ você</span>' : '',
     realceChecklistCompleto(a.id) ? '<span class="badge-completo" title="todos os leques do checklist estão completos">✓ 100%</span>' : '',
+    a.detonado ? '<span class="badge-detonado">💥 Detonado</span>' : '',
     a.foraEstatisticas ? '<span class="badge-fora" title="este realce não entra em estatísticas, painel nem relatórios">📦 fora das estatísticas</span>' : ''
   ].filter(Boolean).join('');
   const b = (icone, rotulo, onclick, extra, titulo)=> `<button type="button" class="ar-btn ${extra || ''}" onclick="${onclick}"${titulo ? ` title="${escHtml(titulo)}"` : ''}><span class="ar-ico" aria-hidden="true">${icone}</span><span>${rotulo}</span></button>`;
@@ -136,6 +149,7 @@ function htmlLinhaAnel(a, info){
     a.planoPath ? b('📄', 'Plano', `abrirPlano('${a.id}')`, '', 'abrir o PDF do plano de perfuração (fica guardado no aparelho)') : ''
   ].join('');
   const gerenciar = [
+    b('💥', a.detonado ? 'Voltar para a lista' : 'Marcar como detonado', `alternarDetonado('${a.id}')`, a.detonado ? 'on' : '', a.detonado ? 'tira de detonado e volta para a lista de trabalho' : 'o realce já foi detonado: sai da lista e vai para a seção Detonados'),
     a.planoPath ? b('🧩', 'Criar leques do plano', `criarLequesDoPlano('${a.id}')`, 'so-gestor', 'lê o plano anexado e cria os leques e furos no checklist, com tela de conferência') : '',
     b('📎', a.planoPath ? 'Trocar / remover plano' : 'Anexar plano', `menuPlano('${a.id}')`, 'so-gestor', 'PDF do plano de perfuração deste realce'),
     b(a.ocultoWhatsapp ? '🙈' : '👁', a.ocultoWhatsapp ? 'Mostrar no WhatsApp' : 'Ocultar do WhatsApp', `toggleOcultoWhatsapp('${a.id}')`, a.ocultoWhatsapp ? 'on' : '', a.ocultoWhatsapp ? 'oculto na lista de WhatsApp — toque para mostrar' : 'visível na lista de WhatsApp — toque para ocultar'),
@@ -149,7 +163,7 @@ function htmlLinhaAnel(a, info){
   const nums = nF ? `<span class="ar-n" title="furos perfilados">Perf <b>${nPerf}/${nF}</b></span><span class="ar-n" title="furos topografados">Topo <b>${nTopo}/${nF}</b></span><span class="ar-n" title="furos azimutados">Az <b>${nAz}/${nF}</b></span>` : '<span class="ar-n">sem furos no checklist</span>';
   const aberto = realcesMaisAbertos.has(a.id);
   return `
-    <div class="anel-row ar ar-c ${ativo ? 'ativo' : ''} ${a.foraEstatisticas ? 'fora-estat' : ''} ${aberto ? 'mais-aberto' : ''}" data-anel-id="${a.id}" data-est="${estA}">
+    <div class="anel-row ar ar-c ${ativo ? 'ativo' : ''} ${a.foraEstatisticas ? 'fora-estat' : ''} ${a.detonado ? 'detonado' : ''} ${aberto ? 'mais-aberto' : ''}" data-anel-id="${a.id}" data-est="${estA}">
       <div class="ar-l1">
         <button type="button" class="fav-estrela ${fav ? 'on' : ''}" aria-pressed="${fav}" aria-label="${fav ? 'tirar ' + nome + ' dos fixados' : 'fixar ' + nome + ' no topo'}" title="${fav ? 'fixado no topo' : 'fixar no topo'}" onclick="alternarFavoritoRealce('${a.id}')">${fav ? '★' : '☆'}</button>
         <button type="button" class="ar-nome-btn" onclick="usarAnel('${a.id}')" title="${ativo ? 'abrir o Tratamento deste realce' : 'usar este realce e abrir o Tratamento'}">
@@ -166,6 +180,7 @@ function htmlLinhaAnel(a, info){
         ${itensA.length ? `<span class="ar-n">${itensA.length} leque${itensA.length===1?'':'s'}</span>` : ''}
         ${nums}
         ${realceChecklistCompleto(a.id) ? '<span class="badge-completo" title="todos os leques do checklist estão completos">✓ 100%</span>' : ''}
+        ${a.detonado ? '<span class="badge-detonado" title="realce já detonado">💥 Detonado' + (a.detonadoEm ? ' ' + new Date(a.detonadoEm).toLocaleDateString('pt-BR', { day:'2-digit', month:'2-digit' }) : '') + '</span>' : ''}
         ${a.foraEstatisticas ? '<span class="badge-fora" title="não entra em estatísticas nem relatórios">📦 fora das estat.</span>' : ''}
       </div>
       ${itensA.length ? `<div class="lq-barra anel-barra" role="img" aria-label="${pctA}% concluído"><i style="width:${pctA}%"></i><span>${pctA}%</span></div>` : ''}
@@ -191,6 +206,36 @@ function usarAnel(id){
   renderAll();
   showToast('Realce ativo alterado.');
   mostrarView('perfilagem');
+}
+
+// Realce detonado: sai da lista de trabalho e vai para a seção "Detonados" (não apaga nada, nem mexe nas estatísticas).
+function alternarDetonado(id){
+  const a = aneis.find(x=>x.id===id); if(!a) return;
+  const marcar = !a.detonado;
+  const aplicar = (v)=>{
+    a.detonado = v; a.detonadoEm = v ? new Date().toISOString() : null; a.detonadoPor = v ? nomeDoUsuario() : '';
+    enfileirar('aneis', 'update', { id: a.id, detonado: a.detonado, detonado_em: a.detonadoEm, detonado_por: v ? a.detonadoPor : null });
+    salvarLocal(); renderAll();
+  };
+  aplicar(marcar);
+  if(marcar){ fogosDetonado(); showToast(`"${a.nome}" detonado. Foi para a seção Detonados.`, { tipo:'ok', acaoLabel:'Desfazer', onAcao:()=> aplicar(false) }); }
+  else showToast(`"${a.nome}" voltou para a lista.`, { tipo:'ok' });
+}
+// Fogos discretos: algumas faíscas sobem e se abrem na parte de baixo da tela, por menos de 1,5 s.
+function fogosDetonado(){
+  if(typeof semMovimento === 'function' && semMovimento()) return;
+  const cores = ['#f2a900', '#e8441a', '#ffd76a', '#7fd1ff'];
+  [[.3, 0], [.7, 140]].forEach(([fx, atraso], k)=>{
+    const cx = innerWidth * fx, cy = innerHeight * (k ? .42 : .5);
+    for(let i = 0; i < 12; i++){
+      const d = document.createElement('i'); d.setAttribute('aria-hidden', 'true');
+      d.style.cssText = `position:fixed;left:${cx}px;top:${cy}px;width:5px;height:5px;border-radius:50%;background:${cores[i % cores.length]};pointer-events:none;z-index:3000;opacity:0`;
+      document.body.appendChild(d);
+      const ang = i / 12 * Math.PI * 2, dist = 46 + (i % 3) * 14;
+      const an = d.animate([{ transform:'translate(0,0) scale(1)', opacity:1 }, { transform:`translate(${Math.cos(ang) * dist}px, ${Math.sin(ang) * dist + 18}px) scale(.3)`, opacity:0 }], { duration:900, delay:atraso, easing:'cubic-bezier(.15,.7,.3,1)', fill:'both' });
+      an.onfinish = ()=> d.remove();
+    }
+  });
 }
 
 function alternarForaEstatisticas(id){
@@ -865,7 +910,7 @@ function desfazerRemocaoProjeto(projetoRemovido){
   showToast('Projeto restaurado.');
 }
 
-function mapAnel(row){ return { tipoArea: row.tipo_area === 'ceu_aberto' ? 'ceu_aberto' : 'subterranea', id: row.id, nome: row.nome, ativo: row.ativo, nivel: row.nivel || '', orientacao: row.orientacao || 'descendente', projeto: row.projeto || '', empresaId: row.empresa_id || null, ocultoWhatsapp: !!row.oculto_whatsapp, foraEstatisticas: !!row.fora_estatisticas, planoPath: row.plano_path || '', planoNome: row.plano_nome || '', planoEm: row.plano_atualizado_em || '', arquivosOk: !!row.arquivos_ok, arquivosOkEm: row.arquivos_ok_em || null, arquivosOkPor: row.arquivos_ok_por || '' }; }
+function mapAnel(row){ return { tipoArea: row.tipo_area === 'ceu_aberto' ? 'ceu_aberto' : 'subterranea', id: row.id, nome: row.nome, ativo: row.ativo, nivel: row.nivel || '', orientacao: row.orientacao || 'descendente', projeto: row.projeto || '', empresaId: row.empresa_id || null, ocultoWhatsapp: !!row.oculto_whatsapp, foraEstatisticas: !!row.fora_estatisticas, planoPath: row.plano_path || '', planoNome: row.plano_nome || '', planoEm: row.plano_atualizado_em || '', arquivosOk: !!row.arquivos_ok, arquivosOkEm: row.arquivos_ok_em || null, arquivosOkPor: row.arquivos_ok_por || '', detonado: !!row.detonado, detonadoEm: row.detonado_em || null, detonadoPor: row.detonado_por || '' }; }
 function mapLeque(row){ return { id: row.id, anelId: row.anel_id, tipo: row.tipo, numero: row.numero, nome: row.nome, status: row.status, orientacao: row.orientacao || 'ascendente', turnoNumero: row.turno_numero, turnoLetra: row.turno_letra, criadoPor: row.criado_por || null, fotoUrl: row.foto_url || null }; }
 // ---------- Realce a céu aberto (cava): não tem leque, só furos ----------
 // Por baixo dos panos o realce ganha um único grupo interno (tipo 'cava', sem número) que guarda os furos;
