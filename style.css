@@ -3367,3 +3367,4 @@ body.area-ceu-aberto #painel-leque, body.area-ceu-aberto #leque-faixa, body.area
   .cs-btn{ min-height:44px; }
   .cs-acoes{ gap:6px; }
 }
+@media (min-width:701px){ .tabbar{ justify-content:safe center; } }
