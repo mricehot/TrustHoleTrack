@@ -3400,3 +3400,9 @@ body.area-ceu-aberto #painel-leque, body.area-ceu-aberto #leque-faixa, body.area
 .det-item[open] > summary{ background:rgba(232,68,26,.06); }
 .det-card{ padding:6px 8px 10px; }
 .det-card .ar-menu{ display:block !important; }
+/* Botões de opção do realce: grade que se adapta à largura do cartão (sem sair do prumo) */
+.ar-envio, .ar-grade{ grid-template-columns:repeat(auto-fit, minmax(118px, 1fr)) !important; }
+@media (min-width:640px){ .ar-envio, .ar-grade{ grid-template-columns:repeat(auto-fit, minmax(118px, 1fr)) !important; } }
+.ar-btn{ min-width:0; width:100%; box-sizing:border-box; text-align:center; overflow-wrap:anywhere; }
+.ar-btn > span:last-child{ min-width:0; }
+.ar-grade{ align-items:stretch; }
