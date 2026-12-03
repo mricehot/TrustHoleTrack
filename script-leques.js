@@ -102,7 +102,8 @@ function renderAneisMenu(){
 function htmlSecaoDetonados(lista, infos){
   const aberta = !realcesDetonadosFechados;
   const faiscas = '<i></i><i></i><i></i><i></i><i></i><i></i>';
-  return `<details class="anel-detonados" ${aberta ? 'open' : ''} ontoggle="realcesDetonadosFechados=!this.open"><summary><span class="fogos" aria-hidden="true"><b class="fg a">${faiscas}</b><b class="fg b">${faiscas}</b></span><span class="det-tit">💥 Detonados</span><span class="resumo">${lista.length} realce${lista.length === 1 ? '' : 's'}</span></summary><div class="anel-detonados-cards">${lista.map(a=> htmlLinhaAnel(a, infos.get(a.id))).join('')}</div></details>`;
+  return `<details class="anel-detonados" ${aberta ? 'open' : ''} ontoggle="realcesDetonadosFechados=!this.open"><summary><span class="fogos" aria-hidden="true"><b class="fg a">${faiscas}</b><b class="fg b">${faiscas}</b></span><span class="det-tit">💥 Detonados</span><span class="resumo">${lista.length} realce${lista.length === 1 ? '' : 's'}</span></summary><ul class="det-lista">${lista.slice().sort((x, y)=> String(y.detonadoEm || '').localeCompare(String(x.detonadoEm || ''))).map(a=>{ const i = infos.get(a.id) || {}, dt = a.detonadoEm ? new Date(a.detonadoEm).toLocaleDateString('pt-BR', { day:'2-digit', month:'2-digit' }) : '';
+    return `<li><details class="det-item"><summary><span class="det-nome">${escHtml(a.nome)}</span><span class="det-meta">${escHtml(a.projeto || 'Sem projeto')}${(i.itensA || []).length ? ' · ' + i.itensA.length + ' leque' + (i.itensA.length === 1 ? '' : 's') : ''}</span><span class="det-data">💥 ${dt}${a.detonadoPor ? ' · ' + escHtml(a.detonadoPor) : ''}</span></summary><div class="det-card">${htmlLinhaAnel(a, i)}</div></details></li>`; }).join('')}</ul></details>`;
 }
 let realcesDetonadosFechados = false;
 

@@ -3388,3 +3388,15 @@ body.area-ceu-aberto #painel-leque, body.area-ceu-aberto #leque-faixa, body.area
 .fogos .fg i:nth-child(4){ --x:0px; --y:11px; } .fogos .fg i:nth-child(5){ --x:-10px; --y:6px; } .fogos .fg i:nth-child(6){ --x:-10px; --y:-5px; }
 @keyframes fogoFaisca{ 0%{ transform:translate(0,0); opacity:0; } 8%{ opacity:1; } 35%{ transform:translate(var(--x), var(--y)); opacity:0; } 100%{ transform:translate(var(--x), var(--y)); opacity:0; } }
 @media (prefers-reduced-motion: reduce){ .fogos .fg i{ animation:none; opacity:.7; transform:translate(var(--x), var(--y)); } }
+
+/* Detonados em lista compacta */
+.det-lista{ list-style:none; margin:0; padding:0; border:1px solid var(--line); border-radius:10px; overflow:hidden; background:var(--surface); }
+.det-lista > li + li{ border-top:1px solid var(--line); }
+.det-item > summary{ list-style:none; display:grid; grid-template-columns:1fr auto; gap:0 10px; align-items:center; min-height:52px; padding:6px 12px; cursor:pointer; }
+.det-item > summary::-webkit-details-marker{ display:none; }
+.det-nome{ font-weight:700; grid-column:1; }
+.det-meta{ grid-column:1; font-size:12px; color:var(--muted); }
+.det-data{ grid-column:2; grid-row:1 / span 2; font-size:12px; font-family:var(--mono); color:#b23511; white-space:nowrap; }
+.det-item[open] > summary{ background:rgba(232,68,26,.06); }
+.det-card{ padding:6px 8px 10px; }
+.det-card .ar-menu{ display:block !important; }
