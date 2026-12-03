@@ -225,8 +225,8 @@ function adicionarNumeracaoPaginas(doc){
 function adicionarMarcaDaguaPDF(doc){
   const totalPaginas = doc.internal.getNumberOfPages();
   const tamanho = 130; // mm — encostada no canto inferior direito; parte dela sai da página de propósito
-  const x = 210 - tamanho * 0.62;
-  const y = 297 - tamanho * 0.62;
+  const x = 210 - tamanho * 0.74;
+  const y = 297 - tamanho * 0.74;
   for(let i = 1; i <= totalPaginas; i++){
     doc.setPage(i);
     doc.saveGraphicsState();
