@@ -3,14 +3,17 @@
 // estação total e mostra o desvio. Tudo roda no aparelho: nada é enviado ao servidor.
 // Precisão completa na memória; arredonda só na exibição (3 casas).
 const BC_LS = 'bocas_conferencia_v1';
-const BC_VERSAO = '8';   // aparece no rodapé da tela para confirmar qual versão está carregada
+const BC_VERSAO = '10';   // aparece no rodapé da tela para confirmar qual versão está carregada
 const BC_PADRAO = { constante:'110000', tolPlanta:'0,50', tol3d:'0,50', projeto:'', levant:'', manual:[], coordRel:false };
 const BC_EXEMPLO = {
   projeto: '990.45126523\t2943.62492397\t282.88982846\t1\t36\tLQ05\t0\t16.25\t16.25\t0\t0\t0\t287\t85.32\n'
          + '989.46886055\t2943.92527523\t282.91472908\t1\t37\tLQ05\t0\t16.65\t16.65\t0\t0\t0\t287\t74.59',
   levant: 'LQ05F1;110990.3260;112943.8128;282.5538;;;;;;;;;\nLQ05F2;110989.7406;112943.9790;282.5760;;;;;;;;;'
 };
-let bcCfg = (()=>{ try{ return Object.assign({}, BC_PADRAO, JSON.parse(localStorage.getItem(BC_LS) || '{}')); }catch(e){ return Object.assign({}, BC_PADRAO); } })();
+let bcRealceId = (()=>{ try{ return localStorage.getItem(BC_LS + ':realce') || ''; }catch(e){ return ''; } })();
+const bcChave = id => BC_LS + (id ? ':' + id : '');
+function bcLerCfg(id){ try{ return Object.assign({}, BC_PADRAO, JSON.parse(localStorage.getItem(bcChave(id)) || '{}')); }catch(e){ return Object.assign({}, BC_PADRAO); } }
+let bcCfg = bcLerCfg(bcRealceId);
 const bcNovaLinha = (leque, num)=> ({ leque: leque || '', num: num || '', px:'', py:'', pz:'', lx:'', ly:'', lz:'' });
 let bcResultado = null;   // último cálculo (usado pelos botões de exportar/copiar)
 let bcTimer = null;
@@ -131,7 +134,7 @@ function bcCalcular(){
 }
 
 // ---- tela ----
-function bcSalvar(){ try{ localStorage.setItem(BC_LS, JSON.stringify(bcCfg)); }catch(e){} }
+function bcSalvar(){ try{ localStorage.setItem(bcChave(bcRealceId), JSON.stringify(bcCfg)); localStorage.setItem(BC_LS + ':realce', bcRealceId); }catch(e){} }
 function bcLinhaHtml(l){
   const f = l.proj, info = [isFinite(f.az) ? 'Az ' + bcFmtOpc(f.az) + '°' : '', isFinite(f.mergulho) ? 'Merg ' + bcFmtOpc(f.mergulho) + '°' : '', isFinite(f.comp) ? bcFmtOpc(f.comp) + ' m' : ''].filter(Boolean).join(' · ');
   const d = (v)=> `<td class="bc-n ${v < 0 ? 'neg' : (v > 0 ? 'pos' : '')}">${bcFmt(v, true)}</td>`;
@@ -175,12 +178,20 @@ function bcRender(){
     + lista('Levantado sem projeto', r.semProj, p=> `<span class="bc-tag">${bcEsc(p.nome)}</span>`);
 }
 function bcMontar(){
-  const view = document.getElementById('view-bocas'); if(!view || view.dataset.pronto) return; view.dataset.pronto = '1';
+  const view = document.getElementById('view-bocas'); if(!view) return;
+  if(view.dataset.pronto){ const sel = document.getElementById('bc-realce'); if(sel) sel.innerHTML = bcOpcoesRealce(); return; }   // reabrir: só atualiza a lista de realces
+  view.dataset.pronto = '1';
+  if(!bcRealceId && typeof anelAtivoId !== 'undefined' && anelAtivoId && !bcCfg.projeto && !bcCfg.levant && !bcCfg.manual.some(m=> m.px || m.lx)){ bcRealceId = anelAtivoId; bcCfg = bcLerCfg(bcRealceId); }
   view.innerHTML = `
     <div class="view-card accent-steel">
       <div class="view-card-header"><span class="view-card-label">Conferência de bocas de furo</span></div>
       <div class="bc-corpo">
         <p class="bc-dica">Compara a boca do projeto (Datamine, PTN = 1) com o ponto levantado pela estação total.</p>
+        <div class="bc-realce">
+          <label>Realce<select id="bc-realce">${bcOpcoesRealce()}</select></label>
+          <button type="button" class="nota-chip" onclick="bcCarregarDoRealce()">Carregar leques e furos do realce</button>
+          <button type="button" class="nota-chip" onclick="bcGravarNoRealce()">Gravar levantado no realce</button>
+        </div>
         <div class="bc-cfg">
           <label>Constante de X/Y do levantamento (m)<input type="text" inputmode="decimal" id="bc-const" autocomplete="off"></label>
           <label>Tolerância em planta (m)<input type="text" inputmode="decimal" id="bc-tolp" autocomplete="off"></label>
@@ -219,6 +230,7 @@ function bcMontar(){
   const ligar = (id, chave)=>{ const e = document.getElementById(id); e.value = bcCfg[chave];
     e.addEventListener('input', ()=>{ bcCfg[chave] = e.value; bcSalvar(); clearTimeout(bcTimer); bcTimer = setTimeout(bcRender, 250); }); };
   ligar('bc-const', 'constante'); ligar('bc-tolp', 'tolPlanta'); ligar('bc-tol3', 'tol3d'); ligar('bc-proj', 'projeto'); ligar('bc-lev', 'levant');
+  document.getElementById('bc-realce').addEventListener('change', e=> bcMudarRealce(e.target.value));
   const chk = document.getElementById('bc-rel-coord'); chk.checked = !!bcCfg.coordRel; chk.addEventListener('change', ()=>{ bcCfg.coordRel = chk.checked; bcSalvar(); });
   document.getElementById('bc-rel-img').addEventListener('click', bcImagemRelatorio);
   document.getElementById('bc-rel-copiar').addEventListener('click', bcCopiarRelatorio);
@@ -230,7 +242,57 @@ function bcMontar(){
 }
 function bcExemplo(){ bcCfg.projeto = ''; bcCfg.levant = ''; bcCfg.constante = '110000'; bcCfg.manual = [{ leque:'LQ05', num:'1', px:'990.45126523', py:'2943.62492397', pz:'282.88982846', lx:'110990.3260', ly:'112943.8128', lz:'282.5538' }, { leque:'LQ05', num:'2', px:'989.46886055', py:'2943.92527523', pz:'282.91472908', lx:'110989.7406', ly:'112943.9790', lz:'282.5760' }]; bcMontarManual(); bcSalvar(); bcSincronizar(); bcRender(); }
 function bcLimpar(){ bcCfg.projeto = ''; bcCfg.levant = ''; bcCfg.manual = [bcNovaLinha('', '')]; bcMontarManual(); bcSalvar(); bcSincronizar(); bcRender(); }
-function bcSincronizar(){ [['bc-proj', 'projeto'], ['bc-lev', 'levant'], ['bc-const', 'constante'], ['bc-tolp', 'tolPlanta'], ['bc-tol3', 'tol3d']].forEach(([id, k])=>{ const e = document.getElementById(id); if(e) e.value = bcCfg[k]; }); }
+function bcSincronizar(){ const sr = document.getElementById('bc-realce'); if(sr) sr.value = bcRealceId; [['bc-proj', 'projeto'], ['bc-lev', 'levant'], ['bc-const', 'constante'], ['bc-tolp', 'tolPlanta'], ['bc-tol3', 'tol3d']].forEach(([id, k])=>{ const e = document.getElementById(id); if(e) e.value = bcCfg[k]; }); }
+
+// ---- ligação com o Realce ----
+const bcRealce = ()=> (typeof aneis !== 'undefined' ? aneis : []).find(a=> a.id === bcRealceId) || null;
+const bcNomeRealce = ()=> { const a = bcRealce(); return a ? a.nome : ''; };
+const bcSlug = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w-]+/g, '_').replace(/^_+|_+$/g, '');
+// leques/furos do realce escolhido (só os que têm leque; ignora furos ocultos)
+function bcFurosDoRealce(){
+  if(!bcRealceId || typeof checklistLeques === 'undefined') return [];
+  const out = [];
+  checklistLeques.filter(l=> l.anelId === bcRealceId && l.tipo !== 'cava').forEach(l=> checklistFurosDoLeque(l.id).forEach(f=> { const n = parseInt(f.numero, 10); if(!isNaN(n)) out.push({ leque: bcLeque(lequeCode(l)), num: n, f }); }));
+  return out;
+}
+function bcMudarRealce(id){
+  bcSalvar(); bcRealceId = id || ''; bcCfg = bcLerCfg(bcRealceId);
+  if(!bcCfg.manual.length) bcCfg.manual.push(bcNovaLinha('', ''));
+  try{ localStorage.setItem(BC_LS + ':realce', bcRealceId); }catch(e){}
+  bcSincronizar(); bcMontarManual(); bcRender();
+}
+function bcCarregarDoRealce(){
+  const fs = bcFurosDoRealce(); if(!bcRealceId){ showToast('Escolha um realce primeiro.', { tipo:'aviso' }); return; }
+  if(!fs.length){ showToast('Esse realce não tem leques/furos no checklist.', { tipo:'aviso' }); return; }
+  const constante = bcNum(bcCfg.constante) || 0, tem = new Set(bcCfg.manual.map(m=> bcLeque(m.leque) + '|' + parseInt(m.num, 10)));
+  bcCfg.manual = bcCfg.manual.filter(m=> m.leque || m.num || m.px || m.lx);   // tira a linha em branco do início
+  let novos = 0, preenchidos = 0;
+  fs.forEach(({ leque, num, f })=>{
+    if(tem.has(leque + '|' + num)) return;
+    const l = bcNovaLinha(leque, String(num)); novos++;
+    // coordenada levantada que já existe no furo (Collar): volta a somar a constante para ficar como a estação mostra
+    if(f.leste != null && f.norte != null && f.cota != null){ l.lx = String(Math.round((f.leste + constante) * 1e4) / 1e4); l.ly = String(Math.round((f.norte + constante) * 1e4) / 1e4); l.lz = String(f.cota); preenchidos++; }
+    bcCfg.manual.push(l);
+  });
+  bcSalvar(); bcMontarManual(); bcRender();
+  showToast(novos ? `${novos} furo(s) do realce carregado(s)${preenchidos ? ` · ${preenchidos} com levantado já salvo` : ''}.` : 'Todos os furos do realce já estão na lista.', { tipo: novos ? 'ok' : 'aviso' });
+}
+// grava no realce as coordenadas levantadas (sem a constante) dos furos que casam com leque + número
+function bcGravarNoRealce(){
+  if(!bcRealceId){ showToast('Escolha um realce primeiro.', { tipo:'aviso' }); return; }
+  const constante = bcNum(bcCfg.constante); if(isNaN(constante)){ showToast('Constante de X/Y inválida.', { tipo:'aviso' }); return; }
+  const mapa = new Map(bcFurosDoRealce().map(o=> [o.leque + '|' + o.num, o.f])), alvos = [];
+  const r4 = v=> Math.round(v * 1e4) / 1e4;   // tira o ruído de ponto flutuante (0,0001 m)
+  bcManuais(constante).lev.forEach(q=>{ const p = { leque:q.leque, num:q.num, x:r4(q.x), y:r4(q.y), z:r4(q.z) }; const f = mapa.get(p.leque + '|' + p.num); if(f && (f.leste !== p.x || f.norte !== p.y || f.cota !== p.z)) alvos.push({ f, p }); });
+  if(!alvos.length){ showToast('Nada novo para gravar: as caixas não casam com furos do realce, ou já estão iguais.', { tipo:'aviso' }); return; }
+  if(!confirm(`Gravar leste/norte/cota levantados em ${alvos.length} furo(s) do realce ${bcNomeRealce()}? Isso substitui os valores que já estão salvos neles.`)) return;
+  alvos.forEach(({ f, p })=>{ f.leste = p.x; f.norte = p.y; f.cota = p.z; enfileirar('checklist_furos', 'update', { id: f.id, leste: p.x, norte: p.y, cota: p.z }); });
+  showToast(`${alvos.length} furo(s) atualizado(s) no realce.`, { tipo:'ok' });
+}
+function bcOpcoesRealce(){
+  const lista = (typeof aneis !== 'undefined' ? aneis : []);
+  return '<option value="">— sem realce (avulso) —</option>' + lista.map(a=> `<option value="${bcEsc(a.id)}" ${a.id === bcRealceId ? 'selected' : ''}>${bcEsc(a.nome)}${a.id === (typeof anelAtivoId !== 'undefined' ? anelAtivoId : null) ? ' (ativo)' : ''}</option>`).join('');
+}
 
 // ---- caixas por furo ----
 const BC_CAMPOS = [['px', 'X'], ['py', 'Y'], ['pz', 'Z'], ['lx', 'X'], ['ly', 'Y'], ['lz', 'Z']];
@@ -323,32 +385,40 @@ document.addEventListener('keydown', e=>{
 // ---- tabela para o relatório (imagem PNG e cópia formatada) ----
 function bcHtmlRelatorio(comCoord){
   const r = bcCalcular(); bcResultado = r;
-  const INK = '#191231', MUT = '#6c6c7d', LN = '#d8d8e2', OK = '#2e9b57', BAD = '#d6453d';
-  const th = (t, a)=> `<th style="padding:7px 8px;background:${INK};color:#fff;font-size:11px;font-weight:700;text-align:${a || 'right'};white-space:nowrap;border:1px solid ${INK};">${t}</th>`;
-  const td = (t, o = {})=> `<td style="padding:6px 8px;border:1px solid ${LN};text-align:${o.a || 'right'};font-family:Consolas,'Courier New',monospace;font-size:12px;white-space:nowrap;${o.c ? 'color:' + o.c + ';' : ''}${o.b ? 'font-weight:700;' : ''}${o.bg ? 'background:' + o.bg + ';' : ''}">${t}</td>`;
-  const colunas = comCoord ? 13 : 8;
-  const cab = '<tr>' + th('Leque', 'left') + th('Furo', 'left') + (comCoord ? th('X proj.') + th('Y proj.') + th('Z proj.') + th('X lev.') + th('Y lev.') + th('Z lev.') : '') + th('ΔX') + th('ΔY') + th('ΔZ') + th('Planta') + th('3D') + th('Status', 'center') + '</tr>';
-  const corpo = r.grupos.map(g=> {
-    const topo = `<tr><td colspan="${colunas}" style="padding:7px 8px;background:#eeeef4;border:1px solid ${LN};font-size:12px;color:${INK};"><b>${bcEsc(g.nome)}</b> &nbsp;·&nbsp; ${g.n} furo(s) &nbsp;·&nbsp; <b style="color:${g.fora ? BAD : OK}">${g.fora} fora</b> &nbsp;·&nbsp; maior planta <b>${bcFmt(g.maxPlanta)} m</b> &nbsp;·&nbsp; maior 3D <b>${bcFmt(g.max3d)} m</b> &nbsp;·&nbsp; média ΔZ <b>${bcFmt(g.mediaDz, true)} m</b></td></tr>`;
-    const alerta = g.alertaZ ? `<tr><td colspan="${colunas}" style="padding:6px 8px;background:#fff4d6;border:1px solid #d9a21b;font-size:11.5px;color:#7a5200;">⚠ Possível erro sistemático de cota (altura do prisma/instrumento ou nível do piso)</td></tr>` : '';
-    const linhas = g.linhas.map(l=> '<tr>' + td(bcEsc(l.leque), { a:'left' }) + td('F' + l.num, { a:'left', b:true })
-      + (comCoord ? [l.proj.x, l.proj.y, l.proj.z, l.lev.x, l.lev.y, l.lev.z].map(v=> td(bcFmt(v))).join('') : '')
-      + [l.dx, l.dy, l.dz].map(v=> td(bcFmt(v, true))).join('') + td(bcFmt(l.planta), { b:true }) + td(bcFmt(l.d3), { b:true })
-      + td(l.ok ? '✓ OK' : '✕ FORA', { a:'center', b:true, c:'#fff', bg: l.ok ? OK : BAD }) + '</tr>').join('');
-    return topo + alerta + linhas;
+  const INK = '#191231', MUT = '#6c6c7d', LN = '#e3e3ec', OK = '#2e9b57', BAD = '#d6453d', ACC = '#ff431d';
+  const F = "'Segoe UI',Arial,sans-serif";
+  const th = (t, a)=> `<th style="padding:8px 10px;background:#f1f1f6;color:${MUT};font:700 11px ${F};text-transform:uppercase;letter-spacing:.5px;text-align:${a || 'right'};border-bottom:2px solid ${INK};white-space:nowrap;">${t}</th>`;
+  const td = (t, o = {})=> `<td style="padding:9px 10px;border-bottom:1px solid ${LN};text-align:${o.a || 'right'};font:${o.b ? '700' : '400'} 14px ${F};white-space:nowrap;color:${o.c || INK};${o.bg ? 'background:' + o.bg + ';' : ''}">${t}</td>`;
+  const cinza = v=> td(bcFmt(v), { c:MUT });
+  const kpi = (rot, val, cor)=> `<td style="padding:6px 16px 6px 0;vertical-align:top;"><div style="font:700 10.5px ${F};color:${MUT};text-transform:uppercase;letter-spacing:.5px;">${rot}</div><div style="font:800 17px ${F};color:${cor || INK};">${val}</div></td>`;
+  const blocos = r.grupos.map(g=> {
+    const cab = '<tr>' + th('Furo', 'left') + (comCoord ? th('X proj.') + th('Y proj.') + th('Z proj.') + th('X lev.') + th('Y lev.') + th('Z lev.') : '') + th('ΔX') + th('ΔY') + th('ΔZ') + th('Planta') + th('3D') + th('Status', 'center') + '</tr>';
+    const linhas = g.linhas.map((l, k)=> {
+      const bg = k % 2 ? '#fafafc' : '#ffffff', fp = l.planta > r.tolP + 1e-9, f3 = l.d3 > r.tol3 + 1e-9;
+      return '<tr>' + td('F' + l.num, { a:'left', b:true, bg })
+        + (comCoord ? [l.proj.x, l.proj.y, l.proj.z, l.lev.x, l.lev.y, l.lev.z].map(v=> td(bcFmt(v), { c:MUT, bg })).join('') : '')
+        + [l.dx, l.dy, l.dz].map(v=> td(bcFmt(v, true), { c:MUT, bg })).join('')
+        + td(bcFmt(l.planta), { b:true, c: fp ? BAD : INK, bg }) + td(bcFmt(l.d3), { b:true, c: f3 ? BAD : INK, bg })
+        + td(`<span style="display:inline-block;padding:3px 12px;border-radius:999px;background:${l.ok ? OK : BAD};color:#fff;font:700 12px ${F};">${l.ok ? 'OK' : 'FORA'}</span>`, { a:'center', bg }) + '</tr>';
+    }).join('');
+    const alerta = g.alertaZ ? `<div style="margin-top:8px;padding:8px 12px;background:#fff4d6;border-left:4px solid #d9a21b;font:600 12.5px ${F};color:#7a5200;">Atenção: todos os furos com ΔZ ${g.mediaDz > 0 ? 'positivo' : 'negativo'} (média ${bcFmt(g.mediaDz, true)} m). Possível erro sistemático de cota (altura do prisma/instrumento ou nível do piso).</div>` : '';
+    return `<div style="margin-top:18px;border:1px solid ${LN};border-radius:8px;padding:14px 16px;background:#fff;">
+      <table style="border-collapse:collapse;margin-bottom:10px;"><tr>
+        <td style="padding:0 26px 0 0;vertical-align:middle;font:800 24px ${F};color:${INK};">${bcEsc(g.nome)}</td>
+        ${kpi('Furos', g.n)}${kpi('Fora da tolerância', g.fora, g.fora ? BAD : OK)}${kpi('Maior planta', bcFmt(g.maxPlanta) + ' m')}${kpi('Maior 3D', bcFmt(g.max3d) + ' m')}
+      </tr></table>
+      <table style="border-collapse:collapse;width:100%;"><thead>${cab}</thead><tbody>${linhas}</tbody></table>${alerta}</div>`;
   }).join('');
-  const orf = (tit, arr, fn)=> arr.length ? `<div style="margin-top:8px;font-size:11.5px;color:${INK};"><b>${tit}:</b> ${arr.map(fn).join(', ')}</div>` : '';
+  const orf = (tit, arr, fn)=> arr.length ? `<div style="margin-top:12px;padding:8px 12px;background:#f1f1f6;border-radius:6px;font:400 12.5px ${F};color:${INK};"><b>${tit}:</b> ${arr.map(fn).join(', ')}</div>` : '';
   const d = new Date(), data = String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear();
-  const geral = r.total ? (r.fora ? `<b style="color:${BAD}">${r.fora} de ${r.total} furo(s) fora da tolerância</b>` : `<b style="color:${OK}">${r.total} furo(s) dentro da tolerância</b>`) : '<b>Sem furos conferidos</b>';
-  return `<div style="background:#fff;color:${INK};font-family:'Segoe UI',system-ui,sans-serif;padding:18px;display:inline-block;min-width:560px;">
-    <div style="border-left:5px solid #ff431d;padding-left:10px;margin-bottom:10px;">
-      <div style="font-size:18px;font-weight:800;">Conferência de bocas de furo</div>
-      <div style="font-size:12px;color:${MUT};">${data} · tolerância: planta ≤ ${bcFmt(r.tolP)} m · 3D ≤ ${bcFmt(r.tol3)} m</div>
-    </div>
-    <div style="font-size:13px;margin-bottom:8px;">${geral}</div>
-    <table style="border-collapse:collapse;width:100%;"><thead>${cab}</thead><tbody>${corpo}</tbody></table>
-    ${orf('Projeto sem levantamento', r.semLev, f=> bcEsc(f.leque) + 'F' + f.num)}${orf('Levantado sem projeto', r.semProj, p=> bcEsc(p.nome))}
-    <div style="margin-top:10px;font-size:10.5px;color:${MUT};display:flex;justify-content:space-between;gap:20px;"><span>ΔX, ΔY, ΔZ = levantado − projeto · valores em metros</span><span>BlastHole Manager · Trust Soluções Geológicas</span></div></div>`;
+  const banner = r.total ? `<div style="display:inline-block;padding:7px 16px;border-radius:999px;background:${r.fora ? BAD : OK};color:#fff;font:700 14px ${F};">${r.fora ? r.fora + ' de ' + r.total + ' furo(s) fora da tolerância' : 'Todos os ' + r.total + ' furo(s) dentro da tolerância'}</div>` : '';
+  return `<div style="background:#fff;color:${INK};font-family:${F};padding:22px;display:inline-block;min-width:${comCoord ? 1000 : 640}px;">
+    <table style="border-collapse:collapse;width:100%;"><tr>
+      <td style="border-left:6px solid ${ACC};padding-left:12px;"><div style="font:800 22px ${F};">Conferência de bocas de furo</div><div style="font:400 12.5px ${F};color:${MUT};margin-top:2px;">${bcNomeRealce() ? 'Realce ' + bcEsc(bcNomeRealce()) + ' · ' : ''}${data} · tolerância: planta ≤ ${bcFmt(r.tolP)} m · 3D ≤ ${bcFmt(r.tol3)} m</div></td>
+      <td style="text-align:right;vertical-align:middle;">${banner}</td></tr></table>
+    ${blocos}
+    ${orf('Projeto sem levantamento', r.semLev, f=> bcEsc(f.leque) + ' F' + f.num)}${orf('Levantado sem projeto', r.semProj, p=> bcEsc(p.nome))}
+    <div style="margin-top:14px;font:400 11px ${F};color:${MUT};display:flex;justify-content:space-between;gap:20px;"><span>Desvio = levantado − projeto, em metros. Valor em vermelho = acima da tolerância.</span><span>BlastHole Manager · Trust Soluções Geológicas</span></div></div>`;
 }
 async function bcImagemRelatorio(){
   const c = bcCalcular(); if(!c.total){ showToast('Nada para exportar: confira ao menos um furo.', { tipo:'aviso' }); return; }
@@ -360,7 +430,7 @@ async function bcImagemRelatorio(){
     const alvo = host.firstElementChild;
     const canvas = await html2canvas(alvo, { backgroundColor:'#ffffff', scale:2, useCORS:true, windowWidth: Math.max(alvo.scrollWidth + 40, 700) });
     const blob = await new Promise((ok, er)=> canvas.toBlob(b=> b ? ok(b) : er(new Error('falha ao gerar o PNG')), 'image/png'));
-    const dt = new Date(), nome = `conferencia-bocas-${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}.png`;
+    const dt = new Date(), nome = `conferencia-bocas${bcNomeRealce() ? '-' + bcSlug(bcNomeRealce()) : ''}-${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}.png`;
     if(typeof baixarBlob === 'function') baixarBlob(blob, nome); else { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nome; document.body.appendChild(a); a.click(); a.remove(); }
     showToast('Imagem baixada: ' + nome, { tipo:'ok' });
   }catch(e){ showToast('Erro ao gerar a imagem: ' + (e && e.message ? e.message : e), { tipo:'aviso' }); }
@@ -380,9 +450,9 @@ async function bcCopiarRelatorio(){
 // ---- exportação ----
 function bcTabela(){
   const r = bcResultado || bcCalcular();
-  const cab = ['Leque', 'Furo', 'X projeto', 'Y projeto', 'Z projeto', 'X levantado', 'Y levantado', 'Z levantado', 'ΔX', 'ΔY', 'ΔZ', 'Planta', '3D', 'Status', 'Azimute', 'Mergulho', 'Comprimento'];
+  const cab = ['Realce', 'Leque', 'Furo', 'X projeto', 'Y projeto', 'Z projeto', 'X levantado', 'Y levantado', 'Z levantado', 'ΔX', 'ΔY', 'ΔZ', 'Planta', '3D', 'Status', 'Azimute', 'Mergulho', 'Comprimento'];
   const linhas = [];
-  r.grupos.forEach(g=> g.linhas.forEach(l=> linhas.push([l.leque, 'F' + l.num, ...[l.proj.x, l.proj.y, l.proj.z, l.lev.x, l.lev.y, l.lev.z, l.dx, l.dy, l.dz, l.planta, l.d3].map(bcFmtExp), l.ok ? 'OK' : 'FORA', bcFmtOpc(l.proj.az), bcFmtOpc(l.proj.mergulho), bcFmtOpc(l.proj.comp)])));
+  r.grupos.forEach(g=> g.linhas.forEach(l=> linhas.push([bcNomeRealce(), l.leque, 'F' + l.num, ...[l.proj.x, l.proj.y, l.proj.z, l.lev.x, l.lev.y, l.lev.z, l.dx, l.dy, l.dz, l.planta, l.d3].map(bcFmtExp), l.ok ? 'OK' : 'FORA', bcFmtOpc(l.proj.az), bcFmtOpc(l.proj.mergulho), bcFmtOpc(l.proj.comp)])));
   return { cab, linhas };
 }
 function bcExportarCSV(){
@@ -390,7 +460,7 @@ function bcExportarCSV(){
   const t = bcTabela(); if(!t.linhas.length){ showToast('Nada para exportar: cole o projeto e o levantamento.', { tipo:'aviso' }); return; }
   const cel = v => /[;"\n]/.test(v) ? '"' + String(v).replace(/"/g, '""') + '"' : v;
   const csv = '﻿' + [t.cab, ...t.linhas].map(l=> l.map(cel).join(';')).join('\r\n');
-  const d = new Date(), nome = `conferencia-bocas-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.csv`;
+  const d = new Date(), nome = `conferencia-bocas${bcNomeRealce() ? '-' + bcSlug(bcNomeRealce()) : ''}-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.csv`;
   const blob = new Blob([csv], { type:'text/csv;charset=utf-8' });
   if(typeof baixarBlob === 'function') baixarBlob(blob, nome);
   else { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nome; document.body.appendChild(a); a.click(); a.remove(); }
