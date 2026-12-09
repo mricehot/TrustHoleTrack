@@ -3,7 +3,7 @@
 // estação total e mostra o desvio. Tudo roda no aparelho: nada é enviado ao servidor.
 // Precisão completa na memória; arredonda só na exibição (3 casas).
 const BC_LS = 'bocas_conferencia_v1';
-const BC_VERSAO = '19';   // aparece no rodapé da tela para confirmar qual versão está carregada
+const BC_VERSAO = '20';   // aparece no rodapé da tela para confirmar qual versão está carregada
 const BC_PADRAO = { constante:'110000', tolPlanta:'0,50', tol3d:'0,50', projeto:'', levant:'', manual:[], recolhidos:[], coordRel:false, relExcl:[] };
 let bcRealceId = (()=>{ try{ return localStorage.getItem(BC_LS + ':realce') || ''; }catch(e){ return ''; } })();
 const bcChave = id => BC_LS + (id ? ':' + id : '');
@@ -483,8 +483,8 @@ async function bcPdfRelatorio(){
       y += rh; });
     doc.setTextColor(PRETO);
   };
-  r.grupos.forEach(g=>{
-    if(y > 245){ doc.addPage(); y = 20; }
+  r.grupos.forEach((g, gi)=>{
+    if(gi > 0 || y > 245){ doc.addPage(); y = 20; }   // um leque por folha: diferenças e coordenadas juntas
     doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5); doc.setTextColor(PRETO);
     doc.text(`Leque ${g.nome}  —  ${g.n} ${g.n === 1 ? 'furo' : 'furos'}  ·  ${g.fora ? g.fora + ' fora da tolerância' : 'todos dentro da tolerância'}`, 15, y); y += 3.5;
     const X = [15, 35, 62, 89, 116, 143, 170, 195];   // FURO | DIF. X | DIF. Y | DIF. Z | PLANTA | 3D | STATUS
