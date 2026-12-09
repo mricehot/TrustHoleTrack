@@ -272,8 +272,8 @@ el('btn-baixar-selecionados').addEventListener('click', ()=>{
   exportarLequesPDF(Array.from(lequesSelecionados), { baixar:true });
 });
 // ---------- Barra de abas: troca entre as "páginas" do app ----------
-const VIEWS_SECUNDARIAS = ['infografico','config','tecnico','notas','lembretes'];
-const ORDEM_VIEWS = ['home','aneis','perfilagem','notas','lembretes','collar','checklist','infografico','config','tecnico'];
+const VIEWS_SECUNDARIAS = ['infografico','config','tecnico','notas','lembretes','bocas'];
+const ORDEM_VIEWS = ['home','aneis','perfilagem','notas','lembretes','collar','bocas','checklist','infografico','config','tecnico'];
 const posicaoRolagemView = {};
 function mostrarView(viewId){
   const viewAnterior = document.body.dataset.view;
