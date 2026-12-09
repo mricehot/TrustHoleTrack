@@ -3,7 +3,7 @@
 // estação total e mostra o desvio. Tudo roda no aparelho: nada é enviado ao servidor.
 // Precisão completa na memória; arredonda só na exibição (3 casas).
 const BC_LS = 'bocas_conferencia_v1';
-const BC_VERSAO = '25';   // aparece no rodapé da tela para confirmar qual versão está carregada
+const BC_VERSAO = '26';   // aparece no rodapé da tela para confirmar qual versão está carregada
 const BC_PADRAO = { constante:'110000', tolPlanta:'0,50', tol3d:'0,50', projeto:'', levant:'', manual:[], recolhidos:[], coordRel:false, relExcl:[] };
 let bcRealceId = (()=>{ try{ return localStorage.getItem(BC_LS + ':realce') || ''; }catch(e){ return ''; } })();
 const bcChave = id => BC_LS + (id ? ':' + id : '');
@@ -162,7 +162,7 @@ function bcLinhaHtml(l){
 function bcRender(){
   const out = document.getElementById('bc-saida'); if(!out) return;
   const r = bcResultado = bcCalcular();
-  const bImp = document.getElementById('bc-imp-csv'); if(bImp) bImp.style.display = bcEhCava() ? '' : 'none';
+  const bImp = document.getElementById('bc-imp-csv'); if(bImp) bImp.style.display = bcEhCava() ? '' : 'none'; const bRef = document.getElementById('bc-refazer'); if(bRef) bRef.style.display = bcEhCava() ? 'none' : '';
   bcAtualizarSelecaoRel();
   if(document.getElementById('bc-man')) bcAtualizarChips();
   if(!(bcCfg.manual || []).length){ out.innerHTML = '<div class="bc-vazio">' + (bcRealceId ? 'Esse realce ainda não tem furos na lista. Toque em “Puxar furos do checklist”.' : 'Escolha um realce acima e toque em “Puxar furos do checklist”.') + '</div>'; return; }
@@ -203,9 +203,7 @@ function bcMontar(){
         <div class="bc-realce">
           <label>Realce<select id="bc-realce">${bcOpcoesRealce()}</select></label>
           <button type="button" class="nota-chip" onclick="bcCarregarDoRealce()" title="traz do checklist todos os leques e furos do realce que ainda não estão na lista">Puxar furos do checklist</button>
-          <button type="button" class="nota-chip" onclick="bcRefazerLevantado()" title="refaz o levantado dos furos com o collar salvo no checklist, usando a constante atual">Refazer levantado do checklist</button>
-          <button type="button" class="nota-chip" id="bc-imp-csv" style="display:none" onclick="document.getElementById('bc-imp-arq').click()" title="cava: importa o projeto de um CSV com as colunas furo; Y (Norte); X (Leste); Z">Importar projeto (CSV)</button><input type="file" id="bc-imp-arq" accept=".csv,.txt,text/csv,text/plain" hidden>
-          <button type="button" class="nota-chip" onclick="bcInverterXY()" title="troca X e Y do levantado de todos os furos (clicar de novo desfaz)">Inverter X e Y</button>
+          <button type="button" class="nota-chip" id="bc-refazer" onclick="bcRefazerLevantado()" title="refaz o levantado dos furos com o collar salvo no checklist, usando a constante atual">Refazer levantado do checklist</button>
           <button type="button" class="btn-primary" onclick="bcGravarNoRealce()" title="grava o levantado e a diferença da boca nos furos do realce; aparece no Tratamento">Gravar no realce e enviar ao Tratamento</button>
         </div>
         <div class="bc-cfg">
@@ -215,6 +213,9 @@ function bcMontar(){
         </div>
         <div class="bc-man-topo bc-man-linha"><div><b>Coordenadas por furo</b><span>Preencha o projeto e o levantado de cada furo. O resultado aparece na hora. Dá para colar "X Y Z" de uma vez no primeiro campo de cada grupo.</span></div>
           <div class="bc-acoes"><button type="button" class="nota-chip" onclick="bcRecolherTodos(true)">Recolher todos</button><button type="button" class="nota-chip" onclick="bcRecolherTodos(false)">Expandir todos</button></div></div>
+        <div class="bc-lev-barra"><b>Levantado (estação)</b>
+          <button type="button" class="nota-chip" id="bc-imp-csv" style="display:none" onclick="document.getElementById('bc-imp-arq').click()" title="cava: importa o levantado de um CSV com as colunas furo; Y (Norte); X (Leste); Z">Importar levantado (CSV)</button><input type="file" id="bc-imp-arq" accept=".csv,.txt,text/csv,text/plain" hidden>
+          <button type="button" class="nota-chip" onclick="bcInverterXY()" title="troca X e Y do levantado de todos os furos (clicar de novo desfaz)">Inverter X e Y</button></div>
         <div id="bc-man"></div>
       </div>
     </div>
@@ -274,7 +275,7 @@ function bcMudarRealce(id){
   if(bcRealceId && !bcCfg.manual.length) bcCarregarDoRealce(true);
   bcSincronizar(); bcMontarManual(); bcRender();
 }
-// ---- cava: importa o projeto de um CSV "furo; Y; X; Z" (a coluna 2 é o Norte e a 3 é o Leste, como o Datamine exporta) ----
+// ---- cava: importa o levantado de um CSV "furo; Y; X; Z" (a coluna 2 é o Norte e a 3 é o Leste, como o Datamine exporta) ----
 const bcEhCava = ()=> typeof checklistLeques !== 'undefined' && !!bcRealceId && checklistLeques.some(l=> l.anelId === bcRealceId && l.tipo === 'cava');
 function bcImportarProjetoCSV(texto){
   const linhas = String(texto || '').replace(/^\uFEFF/, '').split(/\r?\n/).map(l=> l.trim()).filter(Boolean), lidos = [], ignoradas = [];
@@ -288,15 +289,15 @@ function bcImportarProjetoCSV(texto){
 }
 function bcImportarProjetoArquivo(arq){
   if(!arq) return;
-  if(!bcEhCava()){ showToast('A importação do projeto por CSV vale para realce de cava.', { tipo:'aviso' }); return; }
+  if(!bcEhCava()){ showToast('A importação do levantado por CSV vale para realce de cava.', { tipo:'aviso' }); return; }
   arq.text().then(txt=>{
     const { lidos, ignoradas } = bcImportarProjetoCSV(txt);
     if(!lidos.length){ showToast('Não achei linhas no formato furo; Y; X; Z.', { tipo:'aviso' }); return; }
     const porNum = new Map(bcCfg.manual.map(l=> [parseInt(l.num, 10), l])), fora = []; let ok = 0;
     lidos.forEach(d=>{ const l = porNum.get(d.num); if(!l){ fora.push(d.num); return; }
-      const f4 = v=> String(Math.round(v * 1e4) / 1e4); l.px = f4(d.x); l.py = f4(d.y); l.pz = f4(d.z); ok++; });
+      const f4 = v=> String(Math.round(v * 1e4) / 1e4); l.lx = f4(d.x); l.ly = f4(d.y); l.lz = f4(d.z); delete l.auto; delete l.base; ok++; });
     bcSalvar(); bcMontarManual(); bcRender();
-    showToast(`Projeto importado em ${ok} furo(s)` + (fora.length ? ` · ${fora.length} ${fora.length === 1 ? 'furo do arquivo não está' : 'furos do arquivo não estão'} no checklist (${fora.slice(0, 6).join(', ')}${fora.length > 6 ? '…' : ''})` : '') + (ignoradas.length ? ` · ${ignoradas.length} linha(s) ignorada(s)` : '') + '.', { tipo: fora.length || ignoradas.length ? 'aviso' : 'ok' });
+    showToast(`Levantado importado em ${ok} furo(s)` + (fora.length ? ` · ${fora.length} ${fora.length === 1 ? 'furo do arquivo não está' : 'furos do arquivo não estão'} no checklist (${fora.slice(0, 6).join(', ')}${fora.length > 6 ? '…' : ''})` : '') + (ignoradas.length ? ` · ${ignoradas.length} linha(s) ignorada(s)` : '') + '.', { tipo: fora.length || ignoradas.length ? 'aviso' : 'ok' });
   });
 }
 // levantado preenchido automaticamente a partir do collar do checklist acompanha a constante de X/Y
@@ -332,11 +333,12 @@ function bcCarregarDoRealce(auto){
     if(tem.has(leque + '|' + num)) return;
     const l = bcNovaLinha(leque, String(num)); novos++;
     // coordenada levantada que já existe no furo (Collar): volta a somar a constante para ficar como a estação mostra
-    if(f.leste != null && f.norte != null && f.cota != null){ l.lx = String(Math.round((f.leste + constante) * 1e4) / 1e4); l.ly = String(Math.round((f.norte + constante) * 1e4) / 1e4); l.lz = String(f.cota); l.auto = true; l.base = { x: f.leste, y: f.norte, z: f.cota }; preenchidos++; }
+    if(f.leste != null && f.norte != null && f.cota != null && bcEhCava()){ l.px = String(Math.round(f.leste * 1e4) / 1e4); l.py = String(Math.round(f.norte * 1e4) / 1e4); l.pz = String(f.cota); preenchidos++; }   // cava: o collar do checklist entra como PROJETO (Datamine)
+    else if(f.leste != null && f.norte != null && f.cota != null){ l.lx = String(Math.round((f.leste + constante) * 1e4) / 1e4); l.ly = String(Math.round((f.norte + constante) * 1e4) / 1e4); l.lz = String(f.cota); l.auto = true; l.base = { x: f.leste, y: f.norte, z: f.cota }; preenchidos++; }
     bcCfg.manual.push(l);
   });
   bcSalvar(); bcMontarManual(); bcRender();
-  if(!auto) showToast(novos ? `${novos} furo(s) do realce carregado(s)${preenchidos ? ` · ${preenchidos} com levantado já salvo` : ''}.` : 'Todos os furos do realce já estão na lista.', { tipo: novos ? 'ok' : 'aviso' });
+  if(!auto) showToast(novos ? `${novos} furo(s) do realce carregado(s)${preenchidos ? ` · ${preenchidos} com coordenada do checklist${bcEhCava() ? ' no projeto' : ' no levantado'}` : ''}.` : 'Todos os furos do realce já estão na lista.', { tipo: novos ? 'ok' : 'aviso' });
 }
 // grava no realce as coordenadas levantadas (sem a constante) dos furos que casam com leque + número
 function bcGravarNoRealce(){

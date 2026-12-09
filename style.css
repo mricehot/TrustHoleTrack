@@ -3527,3 +3527,5 @@ body.area-ceu-aberto #painel-leque, body.area-ceu-aberto #leque-faixa, body.area
 .bc-sel-lista{ display:flex; flex-wrap:wrap; gap:6px; } .bc-sel-item{ display:inline-flex; align-items:center; gap:6px; min-height:44px; padding:0 12px; border:1px solid var(--line); border-radius:8px; background:var(--surface-2); font:700 14px var(--mono); cursor:pointer; }
 .bc-sel-item input{ width:20px; height:20px; }
 .bc-sel-item{ flex-direction:row !important; align-items:center !important; }
+
+.bc-lev-barra{ display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:6px 0 10px; padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:var(--surface-2); } .bc-lev-barra b{ font:700 12px var(--sans, inherit); letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin-right:auto; }
