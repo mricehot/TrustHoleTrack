@@ -3,7 +3,7 @@
 // estação total e mostra o desvio. Tudo roda no aparelho: nada é enviado ao servidor.
 // Precisão completa na memória; arredonda só na exibição (3 casas).
 const BC_LS = 'bocas_conferencia_v1';
-const BC_VERSAO = '26';   // aparece no rodapé da tela para confirmar qual versão está carregada
+const BC_VERSAO = '27';   // aparece no rodapé da tela para confirmar qual versão está carregada
 const BC_PADRAO = { constante:'110000', tolPlanta:'0,50', tol3d:'0,50', projeto:'', levant:'', manual:[], recolhidos:[], coordRel:false, relExcl:[] };
 let bcRealceId = (()=>{ try{ return localStorage.getItem(BC_LS + ':realce') || ''; }catch(e){ return ''; } })();
 const bcChave = id => BC_LS + (id ? ':' + id : '');
@@ -328,7 +328,18 @@ function bcCarregarDoRealce(auto){
   const fs = bcFurosDoRealce(); if(!bcRealceId){ if(!auto) showToast('Escolha um realce primeiro.', { tipo:'aviso' }); return; }
   if(!fs.length){ if(!auto) showToast('Esse realce não tem leques/furos no checklist.', { tipo:'aviso' }); return; }
   const constante = bcNum(bcCfg.constante) || 0, tem = new Set(bcCfg.manual.map(m=> bcLeque(m.leque) + '|' + parseInt(m.num, 10)));
-  let novos = 0, preenchidos = 0;
+  let novos = 0, preenchidos = 0, atualizados = 0;
+  // clicar de novo atualiza também os furos que já estão na lista com o que está no checklist agora
+  if(!auto){
+    const r4 = v=> String(Math.round(v * 1e4) / 1e4), cava = bcEhCava(), mapa = new Map(bcCfg.manual.map(m=> [bcLeque(m.leque) + '|' + parseInt(m.num, 10), m]));
+    const tr = []; fs.forEach(({ leque, num, f })=>{ const l = mapa.get(leque + '|' + num); if(!l || f.leste == null || f.norte == null || f.cota == null) return;
+      const n = cava ? [r4(f.leste), r4(f.norte), String(f.cota)] : [r4(f.leste + constante), r4(f.norte + constante), String(f.cota)], at = cava ? [l.px, l.py, l.pz] : [l.lx, l.ly, l.lz];
+      if(n.some((v, i)=> String(at[i]) !== v)) tr.push({ l, f, n, difere: at.some(v=> String(v || '').trim() !== '') }); });
+    const sobre = tr.filter(t=> t.difere).length;
+    if(tr.length && (!sobre || confirm(`${tr.length} furo(s) já na lista têm coordenada diferente no checklist. Atualizar com o checklist? (${sobre} já têm ${cava ? 'projeto' : 'levantado'} preenchido, que será substituído.)`))){
+      tr.forEach(({ l, f, n })=>{ if(cava){ [l.px, l.py, l.pz] = n; } else { [l.lx, l.ly, l.lz] = n; l.auto = true; l.base = { x: f.leste, y: f.norte, z: f.cota }; } }); atualizados = tr.length;
+    }
+  }
   fs.forEach(({ leque, num, f })=>{
     if(tem.has(leque + '|' + num)) return;
     const l = bcNovaLinha(leque, String(num)); novos++;
@@ -338,7 +349,7 @@ function bcCarregarDoRealce(auto){
     bcCfg.manual.push(l);
   });
   bcSalvar(); bcMontarManual(); bcRender();
-  if(!auto) showToast(novos ? `${novos} furo(s) do realce carregado(s)${preenchidos ? ` · ${preenchidos} com coordenada do checklist${bcEhCava() ? ' no projeto' : ' no levantado'}` : ''}.` : 'Todos os furos do realce já estão na lista.', { tipo: novos ? 'ok' : 'aviso' });
+  if(!auto) showToast((novos || atualizados) ? `${novos ? novos + ' furo(s) novo(s) carregado(s)' : ''}${novos && atualizados ? ' · ' : ''}${atualizados ? atualizados + ' atualizado(s) com o checklist' : ''}${preenchidos ? ` · ${preenchidos} com coordenada do checklist${bcEhCava() ? ' no projeto' : ' no levantado'}` : ''}.` : 'Todos os furos do realce já estão na lista e iguais ao checklist.', { tipo: (novos || atualizados) ? 'ok' : 'aviso' });
 }
 // grava no realce as coordenadas levantadas (sem a constante) dos furos que casam com leque + número
 function bcGravarNoRealce(){
