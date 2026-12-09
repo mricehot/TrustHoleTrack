@@ -3,7 +3,7 @@
 // estação total e mostra o desvio. Tudo roda no aparelho: nada é enviado ao servidor.
 // Precisão completa na memória; arredonda só na exibição (3 casas).
 const BC_LS = 'bocas_conferencia_v1';
-const BC_VERSAO = '7';   // aparece no rodapé da tela para confirmar qual versão está carregada
+const BC_VERSAO = '8';   // aparece no rodapé da tela para confirmar qual versão está carregada
 const BC_PADRAO = { constante:'110000', tolPlanta:'0,50', tol3d:'0,50', projeto:'', levant:'', manual:[], coordRel:false };
 const BC_EXEMPLO = {
   projeto: '990.45126523\t2943.62492397\t282.88982846\t1\t36\tLQ05\t0\t16.25\t16.25\t0\t0\t0\t287\t85.32\n'
@@ -146,8 +146,9 @@ function bcLinhaHtml(l){
 function bcRender(){
   const out = document.getElementById('bc-saida'); if(!out) return;
   const r = bcResultado = bcCalcular();
+  if(document.getElementById('bc-man')) bcAtualizarChips();
   const temEntrada = bcCfg.projeto.trim() || bcCfg.levant.trim() || (bcCfg.manual || []).length;
-  if(document.getElementById('bc-man')) (bcCfg.manual || []).forEach((_, j)=> bcChip(j));
+
   if(!temEntrada){ out.innerHTML = '<div class="bc-vazio">Adicione um furo e digite as coordenadas, ou cole o texto do Datamine e da estação.<br><button type="button" class="nota-chip" onclick="bcExemplo()">Carregar dados de teste</button></div>'; return; }
   const geral = r.total
     ? `<div class="bc-geral ${r.fora ? 'tem-fora' : 'tudo-ok'}">${r.fora ? `✕ ${r.fora} de ${r.total} furo(s) fora da tolerância` : `✓ ${r.total} furo(s) dentro da tolerância`}</div>` : '';
@@ -187,7 +188,7 @@ function bcMontar(){
         </div>
         <div class="bc-man-topo"><b>Coordenadas por furo</b><span>Digite o leque, o número do furo e as coordenadas. O resultado aparece na hora. Dá para colar "X Y Z" de uma vez no primeiro campo de cada grupo; Enter passa para o próximo campo.</span></div>
         <div id="bc-man"></div>
-        <div class="bc-acoes"><button type="button" class="btn-primary bc-add" onclick="bcAddLinha(false)">+ Adicionar furo</button><button type="button" class="nota-chip" onclick="bcAddLinha(true)">+ Próximo furo do mesmo leque</button></div>
+        <div class="bc-acoes"><button type="button" class="btn-primary bc-add" onclick="bcAddLinha(false)">+ Novo leque</button></div>
         <details class="bc-colar"><summary>Ou colar o texto do Datamine e da estação</summary>
         <div class="bc-entradas">
           <label>1 · Projeto (Datamine, colunas com tabulação)<textarea id="bc-proj" rows="7" spellcheck="false" placeholder="XP  YP  ZP  PTN  PVALUE  BHID  FROM  TO  LENGTH  X  Y  Z  A0  B0"></textarea></label>
@@ -233,10 +234,8 @@ function bcSincronizar(){ [['bc-proj', 'projeto'], ['bc-lev', 'levant'], ['bc-co
 
 // ---- caixas por furo ----
 const BC_CAMPOS = [['px', 'X'], ['py', 'Y'], ['pz', 'Z'], ['lx', 'X'], ['ly', 'Y'], ['lz', 'Z']];
-function bcMontarManual(){
-  const box = document.getElementById('bc-man'); if(!box) return;
-  const m = bcCfg.manual;
-  box.innerHTML = m.length ? m.map((l, i)=> `
+function bcCardHtml(l, i){
+  return `
     <div class="bc-fcard" data-i="${i}">
       <div class="bc-fcab">
         <label>Leque<input type="text" data-k="leque" value="${bcEsc(l.leque)}" placeholder="LQ05" autocapitalize="characters" autocomplete="off"></label>
@@ -248,8 +247,36 @@ function bcMontarManual(){
         <fieldset><legend>Projeto (Datamine)</legend>${BC_CAMPOS.slice(0, 3).map(([k, r])=> `<label>${r}<input type="text" inputmode="decimal" data-k="${k}" value="${bcEsc(l[k])}" autocomplete="off"></label>`).join('')}</fieldset>
         <fieldset><legend>Levantado (estação)</legend>${BC_CAMPOS.slice(3).map(([k, r])=> `<label>${r}<input type="text" inputmode="decimal" data-k="${k}" value="${bcEsc(l[k])}" autocomplete="off"></label>`).join('')}</fieldset>
       </div>
-    </div>`).join('') : '<div class="bc-vazio-m">Nenhum furo digitado ainda.</div>';
-  m.forEach((_, i)=> bcChip(i));
+    </div>`;
+}
+// agrupa as caixas por leque (mesmo leque junto, na ordem em que apareceu)
+function bcMontarManual(){
+  const box = document.getElementById('bc-man'); if(!box) return;
+  const m = bcCfg.manual, grupos = new Map();
+  m.forEach((l, i)=>{ const k = bcLeque(l.leque); if(!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(i); });
+  box.innerHTML = [...grupos.entries()].map(([k, idx])=> `
+    <section class="bc-gleque" data-leque="${bcEsc(k)}">
+      <header class="bc-gcab"><b>${k ? bcEsc(k) : 'Sem leque'}</b><span class="bc-gres" id="bc-gres-${bcEsc(k)}"></span>
+        <button type="button" class="nota-chip" onclick="bcAddNoLeque(this.closest('.bc-gleque').dataset.leque)">+ Furo neste leque</button></header>
+      ${idx.map(i=> bcCardHtml(m[i], i)).join('')}
+    </section>`).join('') || '<div class="bc-vazio-m">Nenhum furo ainda.</div>';
+  bcAtualizarChips();
+}
+function bcAtualizarChips(){
+  (bcCfg.manual || []).forEach((_, i)=> bcChip(i));
+  const r = bcResultado; if(!r) return;
+  document.querySelectorAll('.bc-gres').forEach(e=>{
+    const k = e.closest('.bc-gleque').dataset.leque, g = r.grupos.find(x=> x.nome === k);
+    e.textContent = g ? `${g.n} furo(s) · ${g.fora ? g.fora + ' fora' : 'todos OK'}` : ''; e.className = 'bc-gres' + (g ? (g.fora ? ' bad' : ' good') : '');
+  });
+}
+function bcAddNoLeque(leque){
+  const m = bcCfg.manual, doLeque = m.filter(l=> bcLeque(l.leque) === leque);
+  const prox = doLeque.reduce((mx, l)=> Math.max(mx, parseInt(l.num, 10) || 0), 0) + 1;
+  m.push(bcNovaLinha(leque, String(prox))); bcSalvar(); bcMontarManual();
+  const cards = [...document.querySelectorAll('.bc-fcard')]; const nova = cards.find(c=> +c.dataset.i === m.length - 1);
+  if(nova){ nova.querySelector('[data-k="px"]').focus(); nova.scrollIntoView({ block:'nearest', behavior:'smooth' }); }
+  bcRender();
 }
 function bcChip(i){
   const c = document.getElementById('bc-chip-' + i); if(!c) return;
@@ -259,10 +286,11 @@ function bcChip(i){
 }
 function bcAddLinha(mesmoLeque){
   const m = bcCfg.manual, ult = m[m.length - 1];
-  m.push(mesmoLeque && ult ? bcNovaLinha(ult.leque, (parseInt(ult.num, 10) || 0) + 1) : bcNovaLinha('', ''));
+  if(mesmoLeque && ult){ bcAddNoLeque(bcLeque(ult.leque)); return; }
+  m.push(bcNovaLinha('', ''));
   bcSalvar(); bcMontarManual();
-  const cards = document.querySelectorAll('.bc-fcard'); const ultimo = cards[cards.length - 1];
-  if(ultimo){ const alvo = ultimo.querySelector(mesmoLeque && ult ? '[data-k="px"]' : '[data-k="leque"]'); if(alvo) alvo.focus(); ultimo.scrollIntoView({ block:'nearest', behavior:'smooth' }); }
+  const ultimo = [...document.querySelectorAll('.bc-fcard')].find(c=> +c.dataset.i === m.length - 1);
+  if(ultimo){ const alvo = ultimo.querySelector('[data-k="leque"]'); if(alvo) alvo.focus(); ultimo.scrollIntoView({ block:'nearest', behavior:'smooth' }); }
   bcRender();
 }
 function bcDelLinha(i){ bcCfg.manual.splice(i, 1); bcSalvar(); bcMontarManual(); bcRender(); }
@@ -270,7 +298,12 @@ function bcDelLinha(i){ bcCfg.manual.splice(i, 1); bcSalvar(); bcMontarManual();
 document.addEventListener('input', e=>{
   const inp = e.target.closest && e.target.closest('#bc-man input'); if(!inp) return;
   const i = +inp.closest('.bc-fcard').dataset.i; bcCfg.manual[i][inp.dataset.k] = inp.value; bcSalvar();
-  clearTimeout(bcTimer); bcTimer = setTimeout(()=>{ bcRender(); bcCfg.manual.forEach((_, j)=> bcChip(j)); }, 200);
+  clearTimeout(bcTimer); bcTimer = setTimeout(()=>{ bcRender(); }, 200);
+});
+document.addEventListener('change', e=>{
+  const inp = e.target.closest && e.target.closest('#bc-man input[data-k="leque"]'); if(!inp) return;
+  const l = bcCfg.manual[+inp.closest('.bc-fcard').dataset.i]; if(l && !String(l.num).trim() && l.leque.trim()) l.num = '1'; bcSalvar();
+  bcMontarManual(); bcRender();
 });
 document.addEventListener('paste', e=>{
   const inp = e.target.closest && e.target.closest('#bc-man input[data-k]'); if(!inp || !/^[pl][xyz]$/.test(inp.dataset.k)) return;
@@ -279,7 +312,7 @@ document.addEventListener('paste', e=>{
   e.preventDefault();
   const i = +inp.closest('.bc-fcard').dataset.i, g = inp.dataset.k[0];
   ['x', 'y', 'z'].forEach((r, n)=>{ bcCfg.manual[i][g + r] = partes[n]; const f = inp.closest('fieldset').querySelector(`[data-k="${g + r}"]`); if(f) f.value = partes[n]; });
-  bcSalvar(); bcRender(); bcCfg.manual.forEach((_, j)=> bcChip(j));
+  bcSalvar(); bcRender();
 });
 document.addEventListener('keydown', e=>{
   if(e.key !== 'Enter') return; const inp = e.target.closest && e.target.closest('#bc-man input'); if(!inp) return;
