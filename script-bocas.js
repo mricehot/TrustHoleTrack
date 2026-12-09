@@ -3,7 +3,7 @@
 // estação total e mostra o desvio. Tudo roda no aparelho: nada é enviado ao servidor.
 // Precisão completa na memória; arredonda só na exibição (3 casas).
 const BC_LS = 'bocas_conferencia_v1';
-const BC_VERSAO = '18';   // aparece no rodapé da tela para confirmar qual versão está carregada
+const BC_VERSAO = '19';   // aparece no rodapé da tela para confirmar qual versão está carregada
 const BC_PADRAO = { constante:'110000', tolPlanta:'0,50', tol3d:'0,50', projeto:'', levant:'', manual:[], recolhidos:[], coordRel:false, relExcl:[] };
 let bcRealceId = (()=>{ try{ return localStorage.getItem(BC_LS + ':realce') || ''; }catch(e){ return ''; } })();
 const bcChave = id => BC_LS + (id ? ':' + id : '');
@@ -512,7 +512,7 @@ async function bcPdfRelatorio(){
   if(y + nota.length * 3.4 + 22 > 284){ doc.addPage(); y = 20; }
   doc.text(nota, 15, y); y += nota.length * 3.4 + 12; doc.setTextColor(PRETO);
   doc.setDrawColor(0); doc.line(15, y, 85, y); doc.setFontSize(8.5); doc.setFont('helvetica', 'bold'); if(quem){ doc.text(quem, 15, y + 4.5); } doc.setFont('helvetica', 'normal'); doc.setTextColor(90); doc.text('Elaborado por  ·  ' + hoje, 15, y + (quem ? 8.5 : 4.5)); doc.setTextColor(PRETO);
-  adicionarMarcaDaguaPDF(doc);
+  adicionarMarcaDaguaPDF(doc, 0.09);   // mais clara que a dos outros relatórios: não atrapalha a leitura das tabelas
   adicionarNumeracaoPaginas(doc);
   const np = doc.getNumberOfPages();
   for(let p = 1; p <= np; p++){ doc.setPage(p); doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(110); doc.setDrawColor(180); doc.line(15, 289, 195, 289);
