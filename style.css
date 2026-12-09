@@ -3476,3 +3476,5 @@ body.area-ceu-aberto #painel-leque, body.area-ceu-aberto #leque-faixa, body.area
   .bc-grupos fieldset label{ flex-direction:row; align-items:center; gap:8px; } .bc-grupos fieldset label input{ flex:1; min-width:0; }
   .bc-fcab label:first-child{ flex:1; min-width:96px; } .bc-fcab .bc-chip{ order:5; flex-basis:100%; }
 }
+
+.bc-rel{ margin-top:14px; } .bc-chk{ flex-direction:row !important; align-items:center; gap:8px !important; font-size:13px !important; color:var(--text) !important; font-weight:500 !important; } .bc-chk input{ width:20px !important; height:20px; min-height:0 !important; flex:none; }

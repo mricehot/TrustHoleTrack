@@ -3,7 +3,7 @@
 // estação total e mostra o desvio. Tudo roda no aparelho: nada é enviado ao servidor.
 // Precisão completa na memória; arredonda só na exibição (3 casas).
 const BC_LS = 'bocas_conferencia_v1';
-const BC_PADRAO = { constante:'110000', tolPlanta:'0,50', tol3d:'0,50', projeto:'', levant:'', manual:[] };
+const BC_PADRAO = { constante:'110000', tolPlanta:'0,50', tol3d:'0,50', projeto:'', levant:'', manual:[], coordRel:false };
 const BC_EXEMPLO = {
   projeto: '990.45126523\t2943.62492397\t282.88982846\t1\t36\tLQ05\t0\t16.25\t16.25\t0\t0\t0\t287\t85.32\n'
          + '989.46886055\t2943.92527523\t282.91472908\t1\t37\tLQ05\t0\t16.65\t16.65\t0\t0\t0\t287\t74.59',
@@ -200,10 +200,24 @@ function bcMontar(){
         </div>
       </div>
     </div>
+    <div class="view-card bc-rel" id="bc-rel-card">
+      <div class="view-card-header"><span class="view-card-label">Tabela para o relatório</span></div>
+      <div class="bc-corpo">
+        <label class="bc-chk"><input type="checkbox" id="bc-rel-coord"> Incluir coordenadas de projeto e levantado (tabela mais larga)</label>
+        <div class="bc-acoes">
+          <button type="button" class="btn-primary" id="bc-rel-img">Baixar imagem (PNG)</button>
+          <button type="button" class="nota-chip" id="bc-rel-copiar">Copiar para Word/Excel</button>
+        </div>
+        <p class="bc-dica">A imagem vai com título, data, tolerâncias, resumo de cada leque e cores de status. "Copiar" cola a mesma tabela formatada no Word ou no Excel.</p>
+      </div>
+    </div>
     <div id="bc-saida"></div>`;
   const ligar = (id, chave)=>{ const e = document.getElementById(id); e.value = bcCfg[chave];
     e.addEventListener('input', ()=>{ bcCfg[chave] = e.value; bcSalvar(); clearTimeout(bcTimer); bcTimer = setTimeout(bcRender, 250); }); };
   ligar('bc-const', 'constante'); ligar('bc-tolp', 'tolPlanta'); ligar('bc-tol3', 'tol3d'); ligar('bc-proj', 'projeto'); ligar('bc-lev', 'levant');
+  const chk = document.getElementById('bc-rel-coord'); chk.checked = !!bcCfg.coordRel; chk.addEventListener('change', ()=>{ bcCfg.coordRel = chk.checked; bcSalvar(); });
+  document.getElementById('bc-rel-img').addEventListener('click', bcImagemRelatorio);
+  document.getElementById('bc-rel-copiar').addEventListener('click', bcCopiarRelatorio);
   document.getElementById('bc-csv').addEventListener('click', bcExportarCSV);
   document.getElementById('bc-copiar').addEventListener('click', bcCopiar);
   const d = document.getElementById('bc-proj').closest('details'); if(d && (bcCfg.projeto || bcCfg.levant)) d.open = true;
@@ -268,6 +282,63 @@ document.addEventListener('keydown', e=>{
   e.preventDefault(); const todos = [...document.querySelectorAll('#bc-man input')], k = todos.indexOf(inp);
   if(k < todos.length - 1) todos[k + 1].focus(); else bcAddLinha(true);
 });
+
+// ---- tabela para o relatório (imagem PNG e cópia formatada) ----
+function bcHtmlRelatorio(comCoord){
+  const r = bcCalcular(); bcResultado = r;
+  const INK = '#191231', MUT = '#6c6c7d', LN = '#d8d8e2', OK = '#2e9b57', BAD = '#d6453d';
+  const th = (t, a)=> `<th style="padding:7px 8px;background:${INK};color:#fff;font-size:11px;font-weight:700;text-align:${a || 'right'};white-space:nowrap;border:1px solid ${INK};">${t}</th>`;
+  const td = (t, o = {})=> `<td style="padding:6px 8px;border:1px solid ${LN};text-align:${o.a || 'right'};font-family:Consolas,'Courier New',monospace;font-size:12px;white-space:nowrap;${o.c ? 'color:' + o.c + ';' : ''}${o.b ? 'font-weight:700;' : ''}${o.bg ? 'background:' + o.bg + ';' : ''}">${t}</td>`;
+  const colunas = comCoord ? 13 : 8;
+  const cab = '<tr>' + th('Leque', 'left') + th('Furo', 'left') + (comCoord ? th('X proj.') + th('Y proj.') + th('Z proj.') + th('X lev.') + th('Y lev.') + th('Z lev.') : '') + th('ΔX') + th('ΔY') + th('ΔZ') + th('Planta') + th('3D') + th('Status', 'center') + '</tr>';
+  const corpo = r.grupos.map(g=> {
+    const topo = `<tr><td colspan="${colunas}" style="padding:7px 8px;background:#eeeef4;border:1px solid ${LN};font-size:12px;color:${INK};"><b>${bcEsc(g.nome)}</b> &nbsp;·&nbsp; ${g.n} furo(s) &nbsp;·&nbsp; <b style="color:${g.fora ? BAD : OK}">${g.fora} fora</b> &nbsp;·&nbsp; maior planta <b>${bcFmt(g.maxPlanta)} m</b> &nbsp;·&nbsp; maior 3D <b>${bcFmt(g.max3d)} m</b> &nbsp;·&nbsp; média ΔZ <b>${bcFmt(g.mediaDz, true)} m</b></td></tr>`;
+    const alerta = g.alertaZ ? `<tr><td colspan="${colunas}" style="padding:6px 8px;background:#fff4d6;border:1px solid #d9a21b;font-size:11.5px;color:#7a5200;">⚠ Possível erro sistemático de cota (altura do prisma/instrumento ou nível do piso)</td></tr>` : '';
+    const linhas = g.linhas.map(l=> '<tr>' + td(bcEsc(l.leque), { a:'left' }) + td('F' + l.num, { a:'left', b:true })
+      + (comCoord ? [l.proj.x, l.proj.y, l.proj.z, l.lev.x, l.lev.y, l.lev.z].map(v=> td(bcFmt(v))).join('') : '')
+      + [l.dx, l.dy, l.dz].map(v=> td(bcFmt(v, true))).join('') + td(bcFmt(l.planta), { b:true }) + td(bcFmt(l.d3), { b:true })
+      + td(l.ok ? '✓ OK' : '✕ FORA', { a:'center', b:true, c:'#fff', bg: l.ok ? OK : BAD }) + '</tr>').join('');
+    return topo + alerta + linhas;
+  }).join('');
+  const orf = (tit, arr, fn)=> arr.length ? `<div style="margin-top:8px;font-size:11.5px;color:${INK};"><b>${tit}:</b> ${arr.map(fn).join(', ')}</div>` : '';
+  const d = new Date(), data = String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear();
+  const geral = r.total ? (r.fora ? `<b style="color:${BAD}">${r.fora} de ${r.total} furo(s) fora da tolerância</b>` : `<b style="color:${OK}">${r.total} furo(s) dentro da tolerância</b>`) : '<b>Sem furos conferidos</b>';
+  return `<div style="background:#fff;color:${INK};font-family:'Segoe UI',system-ui,sans-serif;padding:18px;display:inline-block;min-width:560px;">
+    <div style="border-left:5px solid #ff431d;padding-left:10px;margin-bottom:10px;">
+      <div style="font-size:18px;font-weight:800;">Conferência de bocas de furo</div>
+      <div style="font-size:12px;color:${MUT};">${data} · tolerância: planta ≤ ${bcFmt(r.tolP)} m · 3D ≤ ${bcFmt(r.tol3)} m</div>
+    </div>
+    <div style="font-size:13px;margin-bottom:8px;">${geral}</div>
+    <table style="border-collapse:collapse;width:100%;"><thead>${cab}</thead><tbody>${corpo}</tbody></table>
+    ${orf('Projeto sem levantamento', r.semLev, f=> bcEsc(f.leque) + 'F' + f.num)}${orf('Levantado sem projeto', r.semProj, p=> bcEsc(p.nome))}
+    <div style="margin-top:10px;font-size:10.5px;color:${MUT};display:flex;justify-content:space-between;gap:20px;"><span>ΔX, ΔY, ΔZ = levantado − projeto · valores em metros</span><span>BlastHole Manager · Trust Soluções Geológicas</span></div></div>`;
+}
+async function bcImagemRelatorio(){
+  const c = bcCalcular(); if(!c.total){ showToast('Nada para exportar: confira ao menos um furo.', { tipo:'aviso' }); return; }
+  if(typeof html2canvas !== 'function'){ showToast('A biblioteca de imagem não carregou (precisa de internet na primeira vez).', { tipo:'aviso' }); return; }
+  const btn = document.getElementById('bc-rel-img'), txt = btn.textContent; btn.disabled = true; btn.textContent = 'Gerando imagem…';
+  const host = document.createElement('div'); host.style.cssText = 'position:fixed;left:-20000px;top:0;z-index:-1;';
+  host.innerHTML = bcHtmlRelatorio(!!bcCfg.coordRel); document.body.appendChild(host);
+  try{
+    const alvo = host.firstElementChild;
+    const canvas = await html2canvas(alvo, { backgroundColor:'#ffffff', scale:2, useCORS:true, windowWidth: Math.max(alvo.scrollWidth + 40, 700) });
+    const blob = await new Promise((ok, er)=> canvas.toBlob(b=> b ? ok(b) : er(new Error('falha ao gerar o PNG')), 'image/png'));
+    const dt = new Date(), nome = `conferencia-bocas-${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}.png`;
+    if(typeof baixarBlob === 'function') baixarBlob(blob, nome); else { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nome; document.body.appendChild(a); a.click(); a.remove(); }
+    showToast('Imagem baixada: ' + nome, { tipo:'ok' });
+  }catch(e){ showToast('Erro ao gerar a imagem: ' + (e && e.message ? e.message : e), { tipo:'aviso' }); }
+  finally{ host.remove(); btn.disabled = false; btn.textContent = txt; }
+}
+async function bcCopiarRelatorio(){
+  const c = bcCalcular(); if(!c.total){ showToast('Nada para copiar: confira ao menos um furo.', { tipo:'aviso' }); return; }
+  const html = bcHtmlRelatorio(!!bcCfg.coordRel);
+  const t = bcTabela(), texto = [t.cab, ...t.linhas].map(l=> l.join('\t')).join('\n');
+  try{
+    if(!window.ClipboardItem || !navigator.clipboard || !navigator.clipboard.write) throw new Error('sem ClipboardItem');
+    await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([html], { type:'text/html' }), 'text/plain': new Blob([texto], { type:'text/plain' }) })]);
+    showToast('Tabela copiada: cole no Word ou no Excel.', { tipo:'ok' });
+  }catch(e){ bcCopiar(); }
+}
 
 // ---- exportação ----
 function bcTabela(){
