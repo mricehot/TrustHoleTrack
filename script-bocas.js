@@ -3,7 +3,7 @@
 // estação total e mostra o desvio. Tudo roda no aparelho: nada é enviado ao servidor.
 // Precisão completa na memória; arredonda só na exibição (3 casas).
 const BC_LS = 'bocas_conferencia_v1';
-const BC_VERSAO = '22';   // aparece no rodapé da tela para confirmar qual versão está carregada
+const BC_VERSAO = '23';   // aparece no rodapé da tela para confirmar qual versão está carregada
 const BC_PADRAO = { constante:'110000', tolPlanta:'0,50', tol3d:'0,50', projeto:'', levant:'', manual:[], recolhidos:[], coordRel:false, relExcl:[] };
 let bcRealceId = (()=>{ try{ return localStorage.getItem(BC_LS + ':realce') || ''; }catch(e){ return ''; } })();
 const bcChave = id => BC_LS + (id ? ':' + id : '');
@@ -203,6 +203,7 @@ function bcMontar(){
           <label>Realce<select id="bc-realce">${bcOpcoesRealce()}</select></label>
           <button type="button" class="nota-chip" onclick="bcCarregarDoRealce()" title="traz do checklist todos os leques e furos do realce que ainda não estão na lista">Puxar furos do checklist</button>
           <button type="button" class="nota-chip" onclick="bcRefazerLevantado()" title="refaz o levantado dos furos com o collar salvo no checklist, usando a constante atual">Refazer levantado do checklist</button>
+          <button type="button" class="nota-chip" onclick="bcInverterXY()" title="troca X e Y do levantado de todos os furos (clicar de novo desfaz)">Inverter X e Y</button>
           <button type="button" class="btn-primary" onclick="bcGravarNoRealce()" title="grava o levantado e a diferença da boca nos furos do realce; aparece no Tratamento">Gravar no realce e enviar ao Tratamento</button>
         </div>
         <div class="bc-cfg">
@@ -276,6 +277,13 @@ function bcAtualizarAuto(){
   const r4 = v=> String(Math.round(v * 1e4) / 1e4); let n = 0;
   bcCfg.manual.forEach(l=>{ if(l.auto && l.base){ l.lx = r4(l.base.x + c); l.ly = r4(l.base.y + c); l.lz = String(l.base.z); n++; } });
   if(n){ bcSalvar(); bcMontarManual(); }
+}
+// troca X e Y do levantado de todos os furos da lista (clicar de novo desfaz)
+function bcInverterXY(){
+  const n = bcCfg.manual.filter(l=> l.lx || l.ly).length;
+  if(!n){ showToast('Não há levantado na lista para inverter.', { tipo:'aviso' }); return; }
+  bcCfg.manual.forEach(l=>{ [l.lx, l.ly] = [l.ly, l.lx]; if(l.base) l.base = { x: l.base.y, y: l.base.x, z: l.base.z }; });
+  bcSalvar(); bcMontarManual(); bcRender(); showToast(`X e Y do levantado invertidos em ${n} furo(s).`, { tipo:'ok' });
 }
 // refaz o levantado de todos os furos que têm collar salvo no checklist, com a constante atual (sobrescreve o que foi digitado nesses furos)
 function bcRefazerLevantado(){
