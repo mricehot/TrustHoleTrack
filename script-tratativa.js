@@ -88,8 +88,25 @@ const TRAT_SIT = { pendente:'Pendente', andamento:'Em andamento', pronto:'Pronto
 const situacaoLeque = e=> e.tratado ? 'tratado' : e.pronto ? 'pronto' : (e.perf || e.topo || e.feitos.perf || e.feitos.topo) ? 'andamento' : 'pendente';
 // Diferença da boca (levantado − projeto) vinda da Conferência de Bocas, resumida por leque.
 function bocaTolRealce(anelId){ let p = 0.5, t3 = 0.5; try{ if(typeof bcLerCfg === 'function'){ const c = bcLerCfg(anelId), a = bcNum(c.tolPlanta), b = bcNum(c.tol3d); if(!isNaN(a)) p = a; if(!isNaN(b)) t3 = b; } }catch(e){} return { p, t3 }; }
+// Diferença da boca por furo: usa o que foi gravado no realce; se ainda não foi gravado, usa a Conferência de Bocas preenchida neste aparelho.
+function bocaLocalMapa(c){
+  try{
+    if(typeof bcLerCfg !== 'function' || typeof bcCalcular !== 'function') return {};
+    const salvo = bcCfg; let r; try{ bcCfg = bcLerCfg(c.anelId); r = bcCalcular(); } finally { bcCfg = salvo; }
+    const g = r.grupos.find(x=> x.nome === bcLeque(codigoLequeCk(c))), m = {}; if(g) g.linhas.forEach(l=> m[l.num] = l); return m;
+  }catch(e){ return {}; }
+}
+function bocaDosFuros(c, fs){
+  let loc = null;
+  return fs.map(f=>{
+    if(f.bocaDx != null && f.bocaDy != null && f.bocaDz != null) return f;
+    if(loc === null) loc = bocaLocalMapa(c);
+    const d = loc[parseInt(f.numero, 10)];
+    return d ? Object.assign({}, f, { bocaDx: d.dx, bocaDy: d.dy, bocaDz: d.dz }) : f;
+  });
+}
 function bocaResumoLeque(c, anelId){
-  const fs = checklistFurosDoLeque(c.id), cf = fs.filter(f=> f.bocaDx != null && f.bocaDy != null && f.bocaDz != null);
+  const fs = bocaDosFuros(c, checklistFurosDoLeque(c.id)), cf = fs.filter(f=> f.bocaDx != null && f.bocaDy != null && f.bocaDz != null);
   if(!cf.length) return null;
   const { p: tp, t3 } = bocaTolRealce(anelId);
   const pl = cf.map(f=> Math.hypot(f.bocaDx, f.bocaDy)), d3 = cf.map(f=> Math.hypot(f.bocaDx, f.bocaDy, f.bocaDz));

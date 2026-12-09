@@ -263,7 +263,7 @@ async function gerarRelatorio2DPDF(){
   // Uma página por leque
   for(const e of lista){
     novaPagina(); cab(codigoLequeCk(e.c)); infoLinha();
-    const fs = checklistFurosDoLeque(e.c.id).slice().sort((x,y)=> String(x.numero).localeCompare(String(y.numero), undefined, { numeric:true }));
+    const fs = bocaDosFuros(e.c, checklistFurosDoLeque(e.c.id)).slice().sort((x,y)=> String(x.numero).localeCompare(String(y.numero), undefined, { numeric:true }));
     // A tabela fica sempre encostada no fim da página; a legenda logo acima; a imagem ocupa o espaço que sobra.
     // Diferença de collar (boca levantada - projeto) vinda da Conferência de Bocas: tabela no pé da página, abaixo da tabela de furos.
     const cb = fs.filter(f=> f.bocaDx != null && f.bocaDy != null && f.bocaDz != null), tem = cb.length > 0, hB = 5.4;
