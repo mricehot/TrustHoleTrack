@@ -427,13 +427,13 @@ async function bcPdfRelatorio(){
   const tituloSecao = t=>{ if(y > 262){ doc.addPage(); y = 20; } doc.setFont('helvetica', 'bold'); doc.setFontSize(10.5); doc.text(t, 15, y); y += 2; doc.setLineWidth(0.2); doc.setDrawColor(120); doc.line(15, y, 195, y); y += 6; };
   // 1. Identificação
   tituloSecao('1. IDENTIFICAÇÃO');
-  const ident = [['Projeto', PROJ || '—', 'Realce', realce || '—'], ['Tol. planta', 'até ' + f3(r.tolP) + ' m', 'Tol. 3D', 'até ' + f3(r.tol3) + ' m'], ['Constante X/Y', bcFmt(r.constante).replace(/,000$/, '') + ' (descontada)', 'Elaborado por', quem || '—']];
+  const ident = [['Projeto', PROJ || '—', 'Realce', realce || '—'], ['Tolerância em planta', 'até ' + f3(r.tolP) + ' m', 'Tolerância 3D', 'até ' + f3(r.tol3) + ' m'], ['Constante X/Y', bcFmt(r.constante).replace(/,000$/, '') + ' (descontada)', 'Elaborado por', quem || '—']];
   doc.setFontSize(9);
-  ident.forEach(row=>{ const rh = Math.max(7, doc.splitTextToSize(row[1], 51).length * 4 + 3);
-    doc.setFillColor(...CINZA); doc.rect(15, y, 28, rh, 'F'); doc.rect(98, y, 40, rh, 'F');
-    doc.setDrawColor(120); doc.rect(15, y, 180, rh); [43, 98, 138].forEach(x=> doc.line(x, y, x, y + rh));
+  ident.forEach(row=>{ const rh = Math.max(7, doc.splitTextToSize(row[1], 40).length * 4 + 3);
+    doc.setFillColor(...CINZA); doc.rect(15, y, 38, rh, 'F'); doc.rect(98, y, 36, rh, 'F');
+    doc.setDrawColor(120); doc.rect(15, y, 180, rh); [53, 98, 134].forEach(x=> doc.line(x, y, x, y + rh));
     doc.setFont('helvetica', 'bold'); doc.text(row[0], 17, y + 4.6); doc.text(row[2], 100, y + 4.6);
-    doc.setFont('helvetica', 'normal'); doc.text(doc.splitTextToSize(row[1], 51), 45, y + 4.6); doc.text(doc.splitTextToSize(row[3], 53), 140, y + 4.6); y += rh; });
+    doc.setFont('helvetica', 'normal'); doc.text(doc.splitTextToSize(row[1], 40), 55, y + 4.6); doc.text(doc.splitTextToSize(row[3], 57), 136, y + 4.6); y += rh; });
   y += 6;
   // 2. Resumo
   tituloSecao('2. RESUMO GERAL');
