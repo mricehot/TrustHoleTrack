@@ -3,6 +3,7 @@
 // estação total e mostra o desvio. Tudo roda no aparelho: nada é enviado ao servidor.
 // Precisão completa na memória; arredonda só na exibição (3 casas).
 const BC_LS = 'bocas_conferencia_v1';
+const BC_VERSAO = '6';   // aparece no rodapé da tela para confirmar qual versão está carregada
 const BC_PADRAO = { constante:'110000', tolPlanta:'0,50', tol3d:'0,50', projeto:'', levant:'', manual:[], coordRel:false };
 const BC_EXEMPLO = {
   projeto: '990.45126523\t2943.62492397\t282.88982846\t1\t36\tLQ05\t0\t16.25\t16.25\t0\t0\t0\t287\t85.32\n'
@@ -212,7 +213,8 @@ function bcMontar(){
         <p class="bc-dica">A imagem vai com título, data, tolerâncias, resumo de cada leque e cores de status. "Copiar" cola a mesma tabela formatada no Word ou no Excel.</p>
       </div>
     </div>
-    <div id="bc-saida"></div>`;
+    <div id="bc-saida"></div>
+    <p class="bc-versao">Conferência de Bocas · versão ${BC_VERSAO}</p>`;
   const ligar = (id, chave)=>{ const e = document.getElementById(id); e.value = bcCfg[chave];
     e.addEventListener('input', ()=>{ bcCfg[chave] = e.value; bcSalvar(); clearTimeout(bcTimer); bcTimer = setTimeout(bcRender, 250); }); };
   ligar('bc-const', 'constante'); ligar('bc-tolp', 'tolPlanta'); ligar('bc-tol3', 'tol3d'); ligar('bc-proj', 'projeto'); ligar('bc-lev', 'levant');
