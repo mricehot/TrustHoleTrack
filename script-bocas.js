@@ -3,7 +3,7 @@
 // estação total e mostra o desvio. Tudo roda no aparelho: nada é enviado ao servidor.
 // Precisão completa na memória; arredonda só na exibição (3 casas).
 const BC_LS = 'bocas_conferencia_v1';
-const BC_VERSAO = '27';   // aparece no rodapé da tela para confirmar qual versão está carregada
+const BC_VERSAO = '28';   // aparece no rodapé da tela para confirmar qual versão está carregada
 const BC_PADRAO = { constante:'110000', tolPlanta:'0,50', tol3d:'0,50', projeto:'', levant:'', manual:[], recolhidos:[], coordRel:false, relExcl:[] };
 let bcRealceId = (()=>{ try{ return localStorage.getItem(BC_LS + ':realce') || ''; }catch(e){ return ''; } })();
 const bcChave = id => BC_LS + (id ? ':' + id : '');
@@ -333,7 +333,7 @@ function bcCarregarDoRealce(auto){
   if(!auto){
     const r4 = v=> String(Math.round(v * 1e4) / 1e4), cava = bcEhCava(), mapa = new Map(bcCfg.manual.map(m=> [bcLeque(m.leque) + '|' + parseInt(m.num, 10), m]));
     const tr = []; fs.forEach(({ leque, num, f })=>{ const l = mapa.get(leque + '|' + num); if(!l || f.leste == null || f.norte == null || f.cota == null) return;
-      const n = cava ? [r4(f.leste), r4(f.norte), String(f.cota)] : [r4(f.leste + constante), r4(f.norte + constante), String(f.cota)], at = cava ? [l.px, l.py, l.pz] : [l.lx, l.ly, l.lz];
+      const n = cava ? [r4(f.norte), r4(f.leste), String(f.cota)] : [r4(f.leste + constante), r4(f.norte + constante), String(f.cota)], at = cava ? [l.px, l.py, l.pz] : [l.lx, l.ly, l.lz];
       if(n.some((v, i)=> String(at[i]) !== v)) tr.push({ l, f, n, difere: at.some(v=> String(v || '').trim() !== '') }); });
     const sobre = tr.filter(t=> t.difere).length;
     if(tr.length && (!sobre || confirm(`${tr.length} furo(s) já na lista têm coordenada diferente no checklist. Atualizar com o checklist? (${sobre} já têm ${cava ? 'projeto' : 'levantado'} preenchido, que será substituído.)`))){
@@ -344,7 +344,7 @@ function bcCarregarDoRealce(auto){
     if(tem.has(leque + '|' + num)) return;
     const l = bcNovaLinha(leque, String(num)); novos++;
     // coordenada levantada que já existe no furo (Collar): volta a somar a constante para ficar como a estação mostra
-    if(f.leste != null && f.norte != null && f.cota != null && bcEhCava()){ l.px = String(Math.round(f.leste * 1e4) / 1e4); l.py = String(Math.round(f.norte * 1e4) / 1e4); l.pz = String(f.cota); preenchidos++; }   // cava: o collar do checklist entra como PROJETO (Datamine)
+    if(f.leste != null && f.norte != null && f.cota != null && bcEhCava()){ l.px = String(Math.round(f.norte * 1e4) / 1e4); l.py = String(Math.round(f.leste * 1e4) / 1e4); l.pz = String(f.cota); preenchidos++; }   // cava: o collar do checklist entra como PROJETO (Datamine), com X e Y invertidos (X = Norte, Y = Leste)
     else if(f.leste != null && f.norte != null && f.cota != null){ l.lx = String(Math.round((f.leste + constante) * 1e4) / 1e4); l.ly = String(Math.round((f.norte + constante) * 1e4) / 1e4); l.lz = String(f.cota); l.auto = true; l.base = { x: f.leste, y: f.norte, z: f.cota }; preenchidos++; }
     bcCfg.manual.push(l);
   });
