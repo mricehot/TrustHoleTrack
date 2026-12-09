@@ -3,7 +3,7 @@
 // estação total e mostra o desvio. Tudo roda no aparelho: nada é enviado ao servidor.
 // Precisão completa na memória; arredonda só na exibição (3 casas).
 const BC_LS = 'bocas_conferencia_v1';
-const BC_VERSAO = '20';   // aparece no rodapé da tela para confirmar qual versão está carregada
+const BC_VERSAO = '21';   // aparece no rodapé da tela para confirmar qual versão está carregada
 const BC_PADRAO = { constante:'110000', tolPlanta:'0,50', tol3d:'0,50', projeto:'', levant:'', manual:[], recolhidos:[], coordRel:false, relExcl:[] };
 let bcRealceId = (()=>{ try{ return localStorage.getItem(BC_LS + ':realce') || ''; }catch(e){ return ''; } })();
 const bcChave = id => BC_LS + (id ? ':' + id : '');
@@ -252,11 +252,11 @@ function bcSincronizar(){ const sr = document.getElementById('bc-realce'); if(sr
 const bcRealce = ()=> (typeof aneis !== 'undefined' ? aneis : []).find(a=> a.id === bcRealceId) || null;
 const bcNomeRealce = ()=> { const a = bcRealce(); return a ? a.nome : ''; };
 const bcSlug = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w-]+/g, '_').replace(/^_+|_+$/g, '');
-// leques/furos do realce escolhido (só os que têm leque; ignora furos ocultos)
+// leques/furos do realce escolhido; realce de cava (sem leque) usa o grupo interno "Furos"
 function bcFurosDoRealce(){
   if(!bcRealceId || typeof checklistLeques === 'undefined') return [];
   const out = [];
-  checklistLeques.filter(l=> l.anelId === bcRealceId && l.tipo !== 'cava').forEach(l=> checklistFurosDoLeque(l.id).forEach(f=> { const n = parseInt(f.numero, 10); if(!isNaN(n)) out.push({ leque: bcLeque(lequeCode(l)), num: n, f }); }));
+  checklistLeques.filter(l=> l.anelId === bcRealceId).forEach(l=> checklistFurosDoLeque(l.id).forEach(f=> { const n = parseInt(f.numero, 10); if(!isNaN(n)) out.push({ leque: bcLeque(lequeCode(l)), num: n, f }); }));
   return out;
 }
 // leques do realce → { código: [números dos furos] }, na ordem do checklist
