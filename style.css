@@ -3501,3 +3501,13 @@ body.area-ceu-aberto #painel-leque, body.area-ceu-aberto #leque-faixa, body.area
 
 .bc-realce{ display:flex; gap:10px; align-items:flex-end; flex-wrap:wrap; padding:10px; border:1px solid var(--line); border-radius:8px; background:var(--surface-2); }
 .bc-realce label{ flex:1; min-width:200px; } .bc-realce select{ width:100%; min-height:44px; padding:8px 10px; border:1px solid var(--line); border-radius:6px; background:var(--surface); color:var(--text); font-size:14px; }
+
+/* diferença da boca no Tratamento */
+.trat-boca{ display:inline-flex; flex-direction:column; gap:1px; padding:3px 8px; border-radius:6px; line-height:1.2; border:1px solid transparent; white-space:nowrap; }
+.trat-boca b{ font:700 13px var(--mono); } .trat-boca small{ font-size:11px; color:var(--muted); }
+.trat-boca.ok{ background:#e8f5ec; border-color:#bfe3cc; } .trat-boca.ok b{ color:#1d6b3b; }
+.trat-boca.fora{ background:#fdecea; border-color:#f3c3be; } .trat-boca.fora b{ color:#a3281f; }
+.trat-boca-vazio{ color:var(--muted); } .trat-tabela td.boca{ white-space:nowrap; }
+.trat-linha-tr .trat-boca{ flex:none; }
+[data-theme="dark"] .trat-boca.ok{ background:#12301f; border-color:#1f5a38; } [data-theme="dark"] .trat-boca.ok b{ color:#7fd6a0; }
+[data-theme="dark"] .trat-boca.fora{ background:#3a1815; border-color:#6b2b26; } [data-theme="dark"] .trat-boca.fora b{ color:#ff9a92; }

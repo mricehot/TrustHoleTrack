@@ -3,7 +3,7 @@
 // estação total e mostra o desvio. Tudo roda no aparelho: nada é enviado ao servidor.
 // Precisão completa na memória; arredonda só na exibição (3 casas).
 const BC_LS = 'bocas_conferencia_v1';
-const BC_VERSAO = '11';   // aparece no rodapé da tela para confirmar qual versão está carregada
+const BC_VERSAO = '12';   // aparece no rodapé da tela para confirmar qual versão está carregada
 const BC_PADRAO = { constante:'110000', tolPlanta:'0,50', tol3d:'0,50', projeto:'', levant:'', manual:[], coordRel:false };
 const BC_EXEMPLO = {
   projeto: '990.45126523\t2943.62492397\t282.88982846\t1\t36\tLQ05\t0\t16.25\t16.25\t0\t0\t0\t287\t85.32\n'
@@ -130,7 +130,7 @@ function bcCalcular(){
   });
   semLev.sort((a, b)=> nat(a.leque, b.leque) || a.num - b.num);
   semProj.sort((a, b)=> nat(a.leque, b.leque) || a.num - b.num);
-  return { constante, tolP, tol3, grupos: lista, semLev, semProj, erros, total: linhas.length, fora: linhas.filter(l=> !l.ok).length };
+  return { constante, tolP, tol3, todas: linhas, pontosLev: [...mapaLev.values()], grupos: lista, semLev, semProj, erros, total: linhas.length, fora: linhas.filter(l=> !l.ok).length };
 }
 
 // ---- tela ----
@@ -190,7 +190,7 @@ function bcMontar(){
         <div class="bc-realce">
           <label>Realce<select id="bc-realce">${bcOpcoesRealce()}</select></label>
           <button type="button" class="nota-chip" onclick="bcCarregarDoRealce()">Carregar leques e furos do realce</button>
-          <button type="button" class="nota-chip" onclick="bcGravarNoRealce()">Gravar levantado no realce</button>
+          <button type="button" class="btn-primary" onclick="bcGravarNoRealce()" title="grava o levantado e a diferença da boca nos furos do realce; aparece no Tratamento">Gravar no realce e enviar ao Tratamento</button>
         </div>
         <div class="bc-cfg">
           <label>Constante de X/Y do levantamento (m)<input type="text" inputmode="decimal" id="bc-const" autocomplete="off"></label>
@@ -280,14 +280,29 @@ function bcCarregarDoRealce(){
 // grava no realce as coordenadas levantadas (sem a constante) dos furos que casam com leque + número
 function bcGravarNoRealce(){
   if(!bcRealceId){ showToast('Escolha um realce primeiro.', { tipo:'aviso' }); return; }
-  const constante = bcNum(bcCfg.constante); if(isNaN(constante)){ showToast('Constante de X/Y inválida.', { tipo:'aviso' }); return; }
+  const r = bcCalcular(); if(isNaN(r.constante)){ showToast('Constante de X/Y inválida.', { tipo:'aviso' }); return; }
   const mapa = new Map(bcFurosDoRealce().map(o=> [o.leque + '|' + o.num, o.f])), alvos = [];
   const r4 = v=> Math.round(v * 1e4) / 1e4;   // tira o ruído de ponto flutuante (0,0001 m)
-  bcManuais(constante).lev.forEach(q=>{ const p = { leque:q.leque, num:q.num, x:r4(q.x), y:r4(q.y), z:r4(q.z) }; const f = mapa.get(p.leque + '|' + p.num); if(f && (f.leste !== p.x || f.norte !== p.y || f.cota !== p.z)) alvos.push({ f, p }); });
+  const dif = new Map(r.todas.map(l=> [l.leque + '|' + l.num, l]));
+  r.pontosLev.forEach(q=>{
+    const k = q.leque + '|' + q.num, f = mapa.get(k); if(!f) return;
+    const reg = { leste: r4(q.x), norte: r4(q.y), cota: r4(q.z) }, l = dif.get(k);
+    if(l){ reg.boca_dx = r4(l.dx); reg.boca_dy = r4(l.dy); reg.boca_dz = r4(l.dz); }
+    const igual = f.leste === reg.leste && f.norte === reg.norte && f.cota === reg.cota && (!l || (f.bocaDx === reg.boca_dx && f.bocaDy === reg.boca_dy && f.bocaDz === reg.boca_dz));
+    if(!igual) alvos.push({ f, reg, comDif: !!l });
+  });
   if(!alvos.length){ showToast('Nada novo para gravar: as caixas não casam com furos do realce, ou já estão iguais.', { tipo:'aviso' }); return; }
-  if(!confirm(`Gravar leste/norte/cota levantados em ${alvos.length} furo(s) do realce ${bcNomeRealce()}? Isso substitui os valores que já estão salvos neles.`)) return;
-  alvos.forEach(({ f, p })=>{ f.leste = p.x; f.norte = p.y; f.cota = p.z; enfileirar('checklist_furos', 'update', { id: f.id, leste: p.x, norte: p.y, cota: p.z }); });
-  showToast(`${alvos.length} furo(s) atualizado(s) no realce.`, { tipo:'ok' });
+  const nDif = alvos.filter(a=> a.comDif).length;
+  if(!confirm(`Gravar em ${alvos.length} furo(s) do realce ${bcNomeRealce()}: leste/norte/cota levantados${nDif ? ' e a diferença da boca (aparece no Tratamento)' : ''}? Isso substitui os valores que já estão salvos neles.`)) return;
+  const agora = new Date().toISOString();
+  alvos.forEach(({ f, reg, comDif })=>{
+    f.leste = reg.leste; f.norte = reg.norte; f.cota = reg.cota;
+    const upd = { id: f.id, leste: reg.leste, norte: reg.norte, cota: reg.cota };
+    if(comDif){ f.bocaDx = reg.boca_dx; f.bocaDy = reg.boca_dy; f.bocaDz = reg.boca_dz; f.bocaEm = agora; Object.assign(upd, { boca_dx: reg.boca_dx, boca_dy: reg.boca_dy, boca_dz: reg.boca_dz, boca_em: agora }); }
+    enfileirar('checklist_furos', 'update', upd);
+  });
+  if(typeof renderAll === 'function') renderAll();
+  showToast(`${alvos.length} furo(s) atualizado(s) no realce${nDif ? ' · diferença da boca enviada ao Tratamento' : ''}.`, { tipo:'ok' });
 }
 function bcOpcoesRealce(){
   const lista = (typeof aneis !== 'undefined' ? aneis : []);

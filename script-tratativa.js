@@ -86,6 +86,23 @@ const TRAT_ETAPAS = [['perf','1','Perfilagem','#1f8a4c'], ['topo','2','Topografi
 const tratTab = { filtro:'todos', ordem:'leque', dir:1 };
 const TRAT_SIT = { pendente:'Pendente', andamento:'Em andamento', pronto:'Pronto p/ tratar', tratado:'Tratado' };
 const situacaoLeque = e=> e.tratado ? 'tratado' : e.pronto ? 'pronto' : (e.perf || e.topo || e.feitos.perf || e.feitos.topo) ? 'andamento' : 'pendente';
+// Diferença da boca (levantado − projeto) vinda da Conferência de Bocas, resumida por leque.
+function bocaTolRealce(anelId){ let p = 0.5, t3 = 0.5; try{ if(typeof bcLerCfg === 'function'){ const c = bcLerCfg(anelId), a = bcNum(c.tolPlanta), b = bcNum(c.tol3d); if(!isNaN(a)) p = a; if(!isNaN(b)) t3 = b; } }catch(e){} return { p, t3 }; }
+function bocaResumoLeque(c, anelId){
+  const fs = checklistFurosDoLeque(c.id), cf = fs.filter(f=> f.bocaDx != null && f.bocaDy != null && f.bocaDz != null);
+  if(!cf.length) return null;
+  const { p: tp, t3 } = bocaTolRealce(anelId);
+  const pl = cf.map(f=> Math.hypot(f.bocaDx, f.bocaDy)), d3 = cf.map(f=> Math.hypot(f.bocaDx, f.bocaDy, f.bocaDz));
+  const fora = cf.filter((f, i)=> pl[i] > tp + 1e-9 || d3[i] > t3 + 1e-9).length;
+  return { n: cf.length, total: fs.length, maxP: Math.max(...pl), max3: Math.max(...d3), mediaDz: cf.reduce((s, f)=> s + f.bocaDz, 0) / cf.length, fora };
+}
+const bocaFmt = v=> v.toLocaleString('pt-BR', { minimumFractionDigits:3, maximumFractionDigits:3 });
+function htmlBocaLeque(c, anelId, curto){
+  const r = bocaResumoLeque(c, anelId); if(!r) return curto ? '' : '<span class="trat-boca-vazio">—</span>';
+  const cls = r.fora ? 'fora' : 'ok', parcial = r.n < r.total ? ` · ${r.n}/${r.total} furos` : '';
+  const dz = (r.mediaDz > 0 ? '+' : r.mediaDz < 0 ? '−' : '') + bocaFmt(Math.abs(r.mediaDz));
+  return `<span class="trat-boca ${cls}" title="Diferença da boca (levantado − projeto). Planta máx ${bocaFmt(r.maxP)} m · 3D máx ${bocaFmt(r.max3)} m · ΔZ médio ${dz} m${r.fora ? ' · ' + r.fora + ' furo(s) fora da tolerância' : ''}"><b>${bocaFmt(r.maxP)} m</b><small>3D ${bocaFmt(r.max3)} · ΔZ ${dz}${parcial}</small></span>`;
+}
 function ordenarTratativa(k){ if(tratTab.ordem === k) tratTab.dir = -tratTab.dir; else { tratTab.ordem = k; tratTab.dir = 1; } renderTratativa(); }
 function filtrarTratativa(f){ tratTab.filtro = f; renderTratativa(); }
 function tabelaTratativa(a, es){
@@ -95,7 +112,7 @@ function tabelaTratativa(a, es){
   const ordemSit = { andamento:1, pendente:2, tratado:3 };
   const val = {
     leque: e=> null, uteis: e=> e.uteis, perf: e=> e.feitos.perf, topo: e=> e.feitos.topo, az: e=> e.uteis - e.semAz,
-    sit: e=> ordemSit[situacaoLeque(e)], data: e=> e.c.tratadoEm || ''
+    sit: e=> ordemSit[situacaoLeque(e)], data: e=> e.c.tratadoEm || '', boca: e=> { const r = bocaResumoLeque(e.c, a.id); return r ? r.maxP : -1; }
   }[tratTab.ordem];
   let linhas = resto.filter(e=> tratTab.filtro === 'todos' || situacaoLeque(e) === tratTab.filtro);
   if(tratTab.ordem !== 'leque') linhas = linhas.slice().sort((x,y)=>{ const p = val(x), q = val(y); return (p < q ? -1 : p > q ? 1 : 0) * tratTab.dir; });
@@ -112,15 +129,15 @@ function tabelaTratativa(a, es){
     const n = (v)=> `<td class="num ${v >= e.uteis && e.uteis ? 'cheio' : ''}">${v}<small>/${e.uteis}</small></td>`;
     return `<tr class="sit-${sit}"><td><button type="button" class="trat-cod-t" onclick="abrirRealceNoChecklist('${a.id}','${e.c.id}')" title="abrir no checklist">${cod}</button></td>
       <td class="num">${e.uteis}</td>${n(e.feitos.perf)}${n(e.feitos.topo)}${n(az)}
-      <td><span class="trat-sit ${sit}">${sit === 'pronto' ? (e.liberado && !e.completo ? 'Liberado (incompleto)' : e.az ? 'Azimute completo' : 'Falta azimute em ' + e.semAz) : TRAT_SIT[sit]}</span></td><td class="data">${dt(e.c)}</td><td class="acao">${acao}</td></tr>`; };
-  const cab = (ordenavel)=> ordenavel ? `${th('leque','Leque')}${th('uteis','Furos','num')}${th('perf','Perfilados','num')}${th('topo','Topografados','num')}${th('az','Azimutes','num')}${th('sit','Situação')}${th('data','Tratado em')}<th></th>`
-    : `<th><span>Leque</span></th><th class="num"><span>Furos</span></th><th class="num"><span>Perfilados</span></th><th class="num"><span>Topografados</span></th><th class="num"><span>Azimutes</span></th><th><span>Situação</span></th><th></th><th></th>`;
+      <td><span class="trat-sit ${sit}">${sit === 'pronto' ? (e.liberado && !e.completo ? 'Liberado (incompleto)' : e.az ? 'Azimute completo' : 'Falta azimute em ' + e.semAz) : TRAT_SIT[sit]}</span></td><td class="boca">${htmlBocaLeque(e.c, a.id)}</td><td class="data">${dt(e.c)}</td><td class="acao">${acao}</td></tr>`; };
+  const cab = (ordenavel)=> ordenavel ? `${th('leque','Leque')}${th('uteis','Furos','num')}${th('perf','Perfilados','num')}${th('topo','Topografados','num')}${th('az','Azimutes','num')}${th('sit','Situação')}${th('boca','Boca (planta)')}${th('data','Tratado em')}<th></th>`
+    : `<th><span>Leque</span></th><th class="num"><span>Furos</span></th><th class="num"><span>Perfilados</span></th><th class="num"><span>Topografados</span></th><th class="num"><span>Azimutes</span></th><th><span>Situação</span></th><th><span>Boca (planta)</span></th><th></th><th></th>`;
   const secProntos = prontos.length ? `<section class="trat-prontos-d" aria-label="Leques prontos para tratar"><div class="trat-prontos-d-topo"><h4>● Prontos para tratar <b>${prontos.length}</b></h4>
       <button type="button" class="steel" onclick="marcarProntosTratados('${a.id}')">Marcar ${prontos.length === 1 ? 'este leque como tratado' : 'os ' + prontos.length + ' como tratados'}</button></div>
       <div class="trat-tabela-rolagem"><table><thead><tr>${cab(false)}</tr></thead><tbody>${prontos.map(linha).join('')}</tbody></table></div></section>` : '';
   return `<div class="trat-tabela">${secProntos}<div class="trat-filtros" role="group" aria-label="Filtrar os demais leques"><span class="trat-filtros-t">Demais leques</span>${filtros}</div>
     <div class="trat-tabela-rolagem"><table><thead><tr>${cab(true)}</tr></thead>
-    <tbody>${linhas.map(linha).join('') || '<tr><td colspan="8" class="vazio">Nenhum leque neste filtro.</td></tr>'}</tbody></table></div></div>`;
+    <tbody>${linhas.map(linha).join('') || '<tr><td colspan="9" class="vazio">Nenhum leque neste filtro.</td></tr>'}</tbody></table></div></div>`;
 }
 function realcesDaTratativa(){
   if(typeof carregarFavoritosRealces === 'function') carregarFavoritosRealces();
@@ -146,7 +163,7 @@ function renderTratativa(){
     const tabela = tabelaTratativa(a, es);
     const tratados = es.filter(e=>e.tratado);
     const dtTrat = c=> c.tratadoEm ? new Date(c.tratadoEm).toLocaleDateString('pt-BR', { day:'2-digit', month:'2-digit' }) : '';
-    const listaTratados = tratados.length ? `<section class="trat-tratados" aria-label="Leques tratados"><h4>✓ Leques tratados (${tratados.length})</h4>${tratados.map(e=>`<div class="trat-linha-tr"><b>${escHtml(codigoLequeCk(e.c))}</b><span>${dtTrat(e.c)}${e.c.tratadoPor ? ' · ' + escHtml(e.c.tratadoPor) : ''}</span><button type="button" class="ghost trat-dados-m" onclick="abrirDadosLeque('${e.c.id}')" aria-label="Dados do leque" title="dados do leque">📝</button><button type="button" class="ghost trat-desfaz" onclick="desfazerTratadoConfirmar('${e.c.id}')" aria-label="Desfazer tratado" title="tira o leque de tratado e volta para a lista de pendentes">↩</button></div>`).join('')}</section>` : '';
+    const listaTratados = tratados.length ? `<section class="trat-tratados" aria-label="Leques tratados"><h4>✓ Leques tratados (${tratados.length})</h4>${tratados.map(e=>`<div class="trat-linha-tr"><b>${escHtml(codigoLequeCk(e.c))}</b><span>${dtTrat(e.c)}${e.c.tratadoPor ? ' · ' + escHtml(e.c.tratadoPor) : ''}</span>${htmlBocaLeque(e.c, a.id, true)}<button type="button" class="ghost trat-dados-m" onclick="abrirDadosLeque('${e.c.id}')" aria-label="Dados do leque" title="dados do leque">📝</button><button type="button" class="ghost trat-desfaz" onclick="desfazerTratadoConfirmar('${e.c.id}')" aria-label="Desfazer tratado" title="tira o leque de tratado e volta para a lista de pendentes">↩</button></div>`).join('')}</section>` : '';
     const chips = es.map(e=>{ const cod = codigoLequeCk(e.c); const cl = e.tratado ? 'tratado' : e.pronto ? 'pronto' : (e.perf || e.topo || e.feitos.perf || e.feitos.topo) ? 'parcial' : '';
       return `<button type="button" class="trat-chip ${cl}" onclick="abrirRealceNoChecklist('${a.id}','${e.c.id}')" title="${e.tratado ? 'tratado' : e.pronto ? 'pronto para tratar' : 'ver no checklist'}">${escHtml(cod)}${e.tratado ? ' ✓' : ''}</button>`; }).join('');
     const listaProntos = prontos.length ? `<div class="trat-prontos"><div class="trat-prontos-t"><b>Prontos para tratar (${prontos.length})</b><button type="button" class="ghost" onclick="marcarProntosTratados('${a.id}')">Marcar todos</button></div>${prontos.map(e=>`<div class="trat-pronto"><button type="button" class="trat-cod" onclick="abrirRealceNoChecklist('${a.id}','${e.c.id}')">${escHtml(codigoLequeCk(e.c))}</button><span>${e.uteis} furos<small class="${e.az ? 'az-ok' : 'az-falta'}">${e.liberado && !e.completo ? 'liberado · perf ' + e.feitos.perf + '/' + e.uteis + ' · topo ' + e.feitos.topo + '/' + e.uteis + ' · ' : ''}azimute ${e.uteis - e.semAz}/${e.uteis}</small></span><button type="button" class="ghost trat-dados-m" onclick="abrirDadosLeque('${e.c.id}')" aria-label="Dados do leque" title="dados do leque">📝</button><button type="button" class="steel" onclick="marcarLequeTratado('${e.c.id}')">Tratado</button></div>`).join('')}</div>` : '';
