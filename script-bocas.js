@@ -3,7 +3,7 @@
 // estação total e mostra o desvio. Tudo roda no aparelho: nada é enviado ao servidor.
 // Precisão completa na memória; arredonda só na exibição (3 casas).
 const BC_LS = 'bocas_conferencia_v1';
-const BC_VERSAO = '12';   // aparece no rodapé da tela para confirmar qual versão está carregada
+const BC_VERSAO = '13';   // aparece no rodapé da tela para confirmar qual versão está carregada
 const BC_PADRAO = { constante:'110000', tolPlanta:'0,50', tol3d:'0,50', projeto:'', levant:'', manual:[], coordRel:false };
 const BC_EXEMPLO = {
   projeto: '990.45126523\t2943.62492397\t282.88982846\t1\t36\tLQ05\t0\t16.25\t16.25\t0\t0\t0\t287\t85.32\n'
@@ -106,7 +106,7 @@ function bcCalcular(){
   const mapaLev = new Map(); let repetidos = 0;
   lev.pontos.forEach(p=>{ const k = p.leque + '|' + p.num; if(mapaLev.has(k)) repetidos++; mapaLev.set(k, p); });
   if(repetidos) erros.push(`${repetidos} ponto(s) levantado(s) repetido(s): valeu o último de cada furo.`);
-  const usados = new Set(), linhas = [], semLev = [];
+  const usados = new Set(), linhas = [], semLev = [], LIM_ABSURDO = 100;   // acima de 100 m quase sempre é constante errada
   proj.furos.forEach(f=>{
     const k = f.leque + '|' + f.num, p = mapaLev.get(k);
     if(!p){ semLev.push(f); return; }
@@ -116,6 +116,8 @@ function bcCalcular(){
     const ok = !isNaN(tolP) && !isNaN(tol3) && planta <= tolP + 1e-9 && d3 <= tol3 + 1e-9;
     linhas.push({ leque: f.leque, num: f.num, proj: f, lev: p, dx, dy, dz, planta, d3, ok });
   });
+  const absurdos = linhas.filter(l=> l.planta > LIM_ABSURDO);
+  if(absurdos.length) erros.push(`${absurdos.length} furo(s) com desvio acima de ${LIM_ABSURDO} m (ex.: ${absurdos[0].leque}F${absurdos[0].num}: ${bcFmt(absurdos[0].planta)} m). Confira a constante: ${bcFmt(constante).replace(/,000$/, '')} é descontada do X/Y levantado. Digite o levantado como a estação mostra, ou deixe a constante em 0 se já estiver sem ela.`);
   const semProj = [...mapaLev.entries()].filter(([k])=> !usados.has(k)).map(([, p])=> p);
   const nat = (a, b)=> String(a).localeCompare(String(b), 'pt-BR', { numeric:true });
   const grupos = {};
@@ -359,7 +361,8 @@ function bcChip(i){
   const c = document.getElementById('bc-chip-' + i); if(!c) return;
   const r = bcResultado; const l = r && r.grupos.flatMap(g=> g.linhas).find(x=> x.proj.manual && x.lev.manual && x.leque === bcLeque(bcCfg.manual[i].leque) && x.num === parseInt(bcCfg.manual[i].num, 10));
   c.className = 'bc-chip' + (l ? (l.ok ? ' ok' : ' fora') : '');
-  c.textContent = l ? `${l.ok ? '✓' : '✕'} ${bcFmt(l.planta)} · 3D ${bcFmt(l.d3)}` : '';
+  c.textContent = l ? (l.planta > 100 ? '✕ confira a constante de X/Y' : `${l.ok ? '✓' : '✕'} ${bcFmt(l.planta)} · 3D ${bcFmt(l.d3)}`) : '';
+  c.title = l && l.planta > 100 ? 'Desvio de ' + bcFmt(l.planta) + ' m: a constante é descontada do X/Y levantado. Digite o levantado como a estação mostra, ou ponha a constante em 0 se já estiver sem ela.' : '';
 }
 function bcAddLinha(mesmoLeque){
   const m = bcCfg.manual, ult = m[m.length - 1];
