@@ -3,7 +3,7 @@
 // estação total e mostra o desvio. Tudo roda no aparelho: nada é enviado ao servidor.
 // Precisão completa na memória; arredonda só na exibição (3 casas).
 const BC_LS = 'bocas_conferencia_v1';
-const BC_VERSAO = '21';   // aparece no rodapé da tela para confirmar qual versão está carregada
+const BC_VERSAO = '22';   // aparece no rodapé da tela para confirmar qual versão está carregada
 const BC_PADRAO = { constante:'110000', tolPlanta:'0,50', tol3d:'0,50', projeto:'', levant:'', manual:[], recolhidos:[], coordRel:false, relExcl:[] };
 let bcRealceId = (()=>{ try{ return localStorage.getItem(BC_LS + ':realce') || ''; }catch(e){ return ''; } })();
 const bcChave = id => BC_LS + (id ? ':' + id : '');
@@ -202,6 +202,7 @@ function bcMontar(){
         <div class="bc-realce">
           <label>Realce<select id="bc-realce">${bcOpcoesRealce()}</select></label>
           <button type="button" class="nota-chip" onclick="bcCarregarDoRealce()" title="traz do checklist todos os leques e furos do realce que ainda não estão na lista">Puxar furos do checklist</button>
+          <button type="button" class="nota-chip" onclick="bcRefazerLevantado()" title="refaz o levantado dos furos com o collar salvo no checklist, usando a constante atual">Refazer levantado do checklist</button>
           <button type="button" class="btn-primary" onclick="bcGravarNoRealce()" title="grava o levantado e a diferença da boca nos furos do realce; aparece no Tratamento">Gravar no realce e enviar ao Tratamento</button>
         </div>
         <div class="bc-cfg">
@@ -233,6 +234,7 @@ function bcMontar(){
   const ligar = (id, chave)=>{ const e = document.getElementById(id); e.value = bcCfg[chave];
     e.addEventListener('input', ()=>{ bcCfg[chave] = e.value; bcSalvar(); clearTimeout(bcTimer); bcTimer = setTimeout(bcRender, 250); }); };
   ligar('bc-const', 'constante'); ligar('bc-tolp', 'tolPlanta'); ligar('bc-tol3', 'tol3d');
+  document.getElementById('bc-const').addEventListener('input', bcAtualizarAuto);
   document.getElementById('bc-realce').addEventListener('change', e=> bcMudarRealce(e.target.value));
   const chk = document.getElementById('bc-rel-coord'); chk.checked = !!bcCfg.coordRel; chk.addEventListener('change', ()=>{ bcCfg.coordRel = chk.checked; bcSalvar(); });
   document.getElementById('bc-rel-leques').addEventListener('click', e=>{ const b = e.target.closest('[data-sel]'); if(!b || !bcResultado) return;
@@ -268,6 +270,23 @@ function bcMudarRealce(id){
   if(bcRealceId && !bcCfg.manual.length) bcCarregarDoRealce(true);
   bcSincronizar(); bcMontarManual(); bcRender();
 }
+// levantado preenchido automaticamente a partir do collar do checklist acompanha a constante de X/Y
+function bcAtualizarAuto(){
+  const c = bcNum(bcCfg.constante); if(isNaN(c)) return;
+  const r4 = v=> String(Math.round(v * 1e4) / 1e4); let n = 0;
+  bcCfg.manual.forEach(l=>{ if(l.auto && l.base){ l.lx = r4(l.base.x + c); l.ly = r4(l.base.y + c); l.lz = String(l.base.z); n++; } });
+  if(n){ bcSalvar(); bcMontarManual(); }
+}
+// refaz o levantado de todos os furos que têm collar salvo no checklist, com a constante atual (sobrescreve o que foi digitado nesses furos)
+function bcRefazerLevantado(){
+  const mapa = new Map(bcFurosDoRealce().map(o=> [o.leque + '|' + o.num, o.f])), c = bcNum(bcCfg.constante);
+  if(isNaN(c)){ showToast('Constante de X/Y inválida.', { tipo:'aviso' }); return; }
+  const alvos = bcCfg.manual.filter(l=>{ const f = mapa.get(bcLeque(l.leque) + '|' + parseInt(l.num, 10)); return f && f.leste != null && f.norte != null && f.cota != null; });
+  if(!alvos.length){ showToast('Nenhum furo da lista tem collar salvo no checklist.', { tipo:'aviso' }); return; }
+  if(!confirm(`Refazer o levantado de ${alvos.length} furo(s) com o collar do checklist + constante ${bcCfg.constante}? O que você digitou nesses furos será substituído.`)) return;
+  alvos.forEach(l=>{ const f = mapa.get(bcLeque(l.leque) + '|' + parseInt(l.num, 10)); l.base = { x: f.leste, y: f.norte, z: f.cota }; l.auto = true; });
+  bcAtualizarAuto(); bcRender(); showToast(`Levantado refeito em ${alvos.length} furo(s).`, { tipo:'ok' });
+}
 function bcCarregarDoRealce(auto){
   const fs = bcFurosDoRealce(); if(!bcRealceId){ if(!auto) showToast('Escolha um realce primeiro.', { tipo:'aviso' }); return; }
   if(!fs.length){ if(!auto) showToast('Esse realce não tem leques/furos no checklist.', { tipo:'aviso' }); return; }
@@ -277,7 +296,7 @@ function bcCarregarDoRealce(auto){
     if(tem.has(leque + '|' + num)) return;
     const l = bcNovaLinha(leque, String(num)); novos++;
     // coordenada levantada que já existe no furo (Collar): volta a somar a constante para ficar como a estação mostra
-    if(f.leste != null && f.norte != null && f.cota != null){ l.lx = String(Math.round((f.leste + constante) * 1e4) / 1e4); l.ly = String(Math.round((f.norte + constante) * 1e4) / 1e4); l.lz = String(f.cota); preenchidos++; }
+    if(f.leste != null && f.norte != null && f.cota != null){ l.lx = String(Math.round((f.leste + constante) * 1e4) / 1e4); l.ly = String(Math.round((f.norte + constante) * 1e4) / 1e4); l.lz = String(f.cota); l.auto = true; l.base = { x: f.leste, y: f.norte, z: f.cota }; preenchidos++; }
     bcCfg.manual.push(l);
   });
   bcSalvar(); bcMontarManual(); bcRender();
@@ -372,7 +391,7 @@ function bcDelLinha(i){ bcCfg.manual.splice(i, 1); bcSalvar(); bcMontarManual();
 // digitar e colar "X Y Z" de uma vez; Enter passa para o próximo campo
 document.addEventListener('input', e=>{
   const inp = e.target.closest && e.target.closest('#bc-man input'); if(!inp || inp.readOnly) return;
-  const i = +inp.closest('.bc-fcard').dataset.i; bcCfg.manual[i][inp.dataset.k] = inp.value; bcSalvar();
+  const i = +inp.closest('.bc-fcard').dataset.i; bcCfg.manual[i][inp.dataset.k] = inp.value; if(/^l[xyz]$/.test(inp.dataset.k)) delete bcCfg.manual[i].auto; bcSalvar();
   clearTimeout(bcTimer); bcTimer = setTimeout(()=>{ bcRender(); }, 200);
 });
 document.addEventListener('paste', e=>{
@@ -382,6 +401,7 @@ document.addEventListener('paste', e=>{
   e.preventDefault();
   const i = +inp.closest('.bc-fcard').dataset.i, g = inp.dataset.k[0];
   ['x', 'y', 'z'].forEach((r, n)=>{ bcCfg.manual[i][g + r] = partes[n]; const f = inp.closest('fieldset').querySelector(`[data-k="${g + r}"]`); if(f) f.value = partes[n]; });
+  if(g === 'l') delete bcCfg.manual[i].auto;
   bcSalvar(); bcRender();
 });
 document.addEventListener('keydown', e=>{
