@@ -3,7 +3,7 @@
 // estação total e mostra o desvio. Tudo roda no aparelho: nada é enviado ao servidor.
 // Precisão completa na memória; arredonda só na exibição (3 casas).
 const BC_LS = 'bocas_conferencia_v1';
-const BC_VERSAO = '23';   // aparece no rodapé da tela para confirmar qual versão está carregada
+const BC_VERSAO = '24';   // aparece no rodapé da tela para confirmar qual versão está carregada
 const BC_PADRAO = { constante:'110000', tolPlanta:'0,50', tol3d:'0,50', projeto:'', levant:'', manual:[], recolhidos:[], coordRel:false, relExcl:[] };
 let bcRealceId = (()=>{ try{ return localStorage.getItem(BC_LS + ':realce') || ''; }catch(e){ return ''; } })();
 const bcChave = id => BC_LS + (id ? ':' + id : '');
@@ -112,7 +112,7 @@ function bcCalcular(){
     linhas.push({ leque: f.leque, num: f.num, proj: f, lev: p, dx, dy, dz, planta, d3, ok });
   });
   const absurdos = linhas.filter(l=> l.planta > LIM_ABSURDO);
-  if(absurdos.length) erros.push(`${absurdos.length} furo(s) com desvio acima de ${LIM_ABSURDO} m (ex.: ${absurdos[0].leque}F${absurdos[0].num}: ${bcFmt(absurdos[0].planta)} m). Confira a constante: ${bcFmt(constante).replace(/,000$/, '')} é descontada do X/Y levantado. Digite o levantado como a estação mostra, ou deixe a constante em 0 se já estiver sem ela.`);
+  if(absurdos.length){ const trocados = absurdos.filter(l=> Math.hypot(l.lev.y - l.proj.x, l.lev.x - l.proj.y) < LIM_ABSURDO).length; if(trocados === absurdos.length) erros.push(`${trocados} furo(s) ficam coerentes se X e Y do levantado forem trocados: use o botão Inverter X e Y.`); else erros.push(`${absurdos.length} furo(s) com desvio acima de ${LIM_ABSURDO} m (ex.: ${absurdos[0].leque}F${absurdos[0].num}: ${bcFmt(absurdos[0].planta)} m). Confira a constante: ${bcFmt(constante).replace(/,000$/, '')} é descontada do X/Y levantado. Digite o levantado como a estação mostra, ou deixe a constante em 0 se já estiver sem ela.`); }
   const semProj = [...mapaLev.entries()].filter(([k])=> !usados.has(k)).map(([, p])=> p);
   const nat = (a, b)=> String(a).localeCompare(String(b), 'pt-BR', { numeric:true });
   const grupos = {};
@@ -392,7 +392,7 @@ function bcChip(i){
   const c = document.getElementById('bc-chip-' + i); if(!c) return;
   const r = bcResultado; const l = r && r.grupos.flatMap(g=> g.linhas).find(x=> x.proj.manual && x.lev.manual && x.leque === bcLeque(bcCfg.manual[i].leque) && x.num === parseInt(bcCfg.manual[i].num, 10));
   c.className = 'bc-chip' + (l ? (l.ok ? ' ok' : ' fora') : '');
-  c.textContent = l ? (l.planta > 100 ? '✕ confira a constante de X/Y' : `${l.ok ? '✓' : '✕'} 2D ${bcFmt(l.planta)} · 3D ${bcFmt(l.d3)}`) : '';
+  c.textContent = l ? (l.planta > 100 ? (Math.hypot(l.lev.y - l.proj.x, l.lev.x - l.proj.y) < 100 ? '✕ X e Y parecem invertidos (botão Inverter X e Y)' : '✕ confira a constante de X/Y') : `${l.ok ? '✓' : '✕'} 2D ${bcFmt(l.planta)} · 3D ${bcFmt(l.d3)}`) : '';
   c.title = l && l.planta > 100 ? 'Desvio de ' + bcFmt(l.planta) + ' m: a constante é descontada do X/Y levantado. Digite o levantado como a estação mostra, ou ponha a constante em 0 se já estiver sem ela.' : '';
 }
 function bcDelLinha(i){ bcCfg.manual.splice(i, 1); bcSalvar(); bcMontarManual(); bcRender(); }
