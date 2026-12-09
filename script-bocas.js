@@ -3,8 +3,8 @@
 // estação total e mostra o desvio. Tudo roda no aparelho: nada é enviado ao servidor.
 // Precisão completa na memória; arredonda só na exibição (3 casas).
 const BC_LS = 'bocas_conferencia_v1';
-const BC_VERSAO = '15';   // aparece no rodapé da tela para confirmar qual versão está carregada
-const BC_PADRAO = { constante:'110000', tolPlanta:'0,50', tol3d:'0,50', projeto:'', levant:'', manual:[], recolhidos:[], coordRel:false };
+const BC_VERSAO = '17';   // aparece no rodapé da tela para confirmar qual versão está carregada
+const BC_PADRAO = { constante:'110000', tolPlanta:'0,50', tol3d:'0,50', projeto:'', levant:'', manual:[], recolhidos:[], coordRel:false, relExcl:[] };
 let bcRealceId = (()=>{ try{ return localStorage.getItem(BC_LS + ':realce') || ''; }catch(e){ return ''; } })();
 const bcChave = id => BC_LS + (id ? ':' + id : '');
 function bcLerCfg(id){ let c; try{ c = Object.assign({}, BC_PADRAO, JSON.parse(localStorage.getItem(bcChave(id)) || '{}')); }catch(e){ c = Object.assign({}, BC_PADRAO); } c.projeto = ''; c.levant = ''; if(!Array.isArray(c.manual)) c.manual = []; if(!Array.isArray(c.recolhidos)) c.recolhidos = []; return c; }
@@ -130,6 +130,22 @@ function bcCalcular(){
   return { constante, tolP, tol3, todas: linhas, pontosLev: [...mapaLev.values()], grupos: lista, semLev, semProj, erros, total: linhas.length, fora: linhas.filter(l=> !l.ok).length };
 }
 
+// Resultado só com os leques escolhidos para o relatório (PDF, PNG, copiar e CSV)
+function bcCalcularRel(){
+  const r = bcCalcular(), ex = bcCfg.relExcl || [], ok = n=> !ex.includes(n);
+  const grupos = r.grupos.filter(g=> ok(g.nome)), todas = r.todas.filter(l=> ok(l.leque));
+  return Object.assign({}, r, { grupos, todas, total: todas.length, fora: todas.filter(l=> !l.ok).length,
+    semLev: r.semLev.filter(f=> ok(f.leque)), semProj: r.semProj.filter(p=> p.leque == null || ok(p.leque)) });
+}
+function bcAtualizarSelecaoRel(){
+  const box = document.getElementById('bc-rel-leques'); if(!box) return;
+  const nomes = (bcResultado ? bcResultado.grupos : []).map(g=> g.nome);
+  if(!nomes.length){ box.innerHTML = '<span class="bc-dica">Preencha ao menos um furo para escolher os leques.</span>'; return; }
+  const ex = bcCfg.relExcl || [], n = nomes.filter(x=> !ex.includes(x)).length;
+  box.innerHTML = `<div class="bc-sel-cab"><b>Leques no relatório</b> <small>${n} de ${nomes.length}</small>
+      <button type="button" class="nota-chip" data-sel="todos">Todos</button><button type="button" class="nota-chip" data-sel="nenhum">Nenhum</button></div>
+    <div class="bc-sel-lista">${nomes.map(x=> `<label class="bc-sel-item"><input type="checkbox" data-lq="${bcEsc(x)}" ${ex.includes(x) ? '' : 'checked'}> ${bcEsc(x)}</label>`).join('')}</div>`;
+}
 // ---- tela ----
 function bcSalvar(){ try{ localStorage.setItem(bcChave(bcRealceId), JSON.stringify(bcCfg)); localStorage.setItem(BC_LS + ':realce', bcRealceId); }catch(e){} }
 function bcLinhaHtml(l){
@@ -146,6 +162,7 @@ function bcLinhaHtml(l){
 function bcRender(){
   const out = document.getElementById('bc-saida'); if(!out) return;
   const r = bcResultado = bcCalcular();
+  bcAtualizarSelecaoRel();
   if(document.getElementById('bc-man')) bcAtualizarChips();
   if(!(bcCfg.manual || []).length){ out.innerHTML = '<div class="bc-vazio">' + (bcRealceId ? 'Esse realce ainda não tem furos na lista. Toque em “Puxar furos do checklist”.' : 'Escolha um realce acima e toque em “Puxar furos do checklist”.') + '</div>'; return; }
   const geral = r.total
@@ -200,6 +217,7 @@ function bcMontar(){
     <div class="view-card bc-rel" id="bc-rel-card">
       <div class="view-card-header"><span class="view-card-label">Relatório</span></div>
       <div class="bc-corpo">
+        <div id="bc-rel-leques" class="bc-sel"></div>
         <label class="bc-chk"><input type="checkbox" id="bc-rel-coord"> Incluir coordenadas de projeto e levantado</label>
         <div class="bc-acoes">
           <button type="button" class="btn-primary" id="bc-rel-pdf">Baixar PDF</button>
@@ -207,7 +225,7 @@ function bcMontar(){
           <button type="button" class="nota-chip" id="bc-rel-copiar">Copiar para Word/Excel</button>
           <button type="button" class="nota-chip" id="bc-csv">Exportar CSV</button>
         </div>
-        <p class="bc-dica">O PDF segue o mesmo modelo do relatório de Tratamento, com marca d'água, identificação, resumo e uma tabela por leque.</p>
+        <p class="bc-dica">Vale para PDF, imagem, cópia e CSV: só os leques marcados entram. O PDF segue o modelo do relatório de Tratamento, com marca d'água.</p>
       </div>
     </div>
     <div id="bc-saida"></div>
@@ -217,6 +235,10 @@ function bcMontar(){
   ligar('bc-const', 'constante'); ligar('bc-tolp', 'tolPlanta'); ligar('bc-tol3', 'tol3d');
   document.getElementById('bc-realce').addEventListener('change', e=> bcMudarRealce(e.target.value));
   const chk = document.getElementById('bc-rel-coord'); chk.checked = !!bcCfg.coordRel; chk.addEventListener('change', ()=>{ bcCfg.coordRel = chk.checked; bcSalvar(); });
+  document.getElementById('bc-rel-leques').addEventListener('click', e=>{ const b = e.target.closest('[data-sel]'); if(!b || !bcResultado) return;
+    bcCfg.relExcl = b.dataset.sel === 'nenhum' ? bcResultado.grupos.map(g=> g.nome) : []; bcSalvar(); bcAtualizarSelecaoRel(); });
+  document.getElementById('bc-rel-leques').addEventListener('change', e=>{ const c = e.target.closest('[data-lq]'); if(!c) return;
+    const ex = new Set(bcCfg.relExcl || []); if(c.checked) ex.delete(c.dataset.lq); else ex.add(c.dataset.lq); bcCfg.relExcl = [...ex]; bcSalvar(); bcAtualizarSelecaoRel(); });
   document.getElementById('bc-rel-pdf').addEventListener('click', bcPdfRelatorio);
   document.getElementById('bc-rel-img').addEventListener('click', bcImagemRelatorio);
   document.getElementById('bc-rel-copiar').addEventListener('click', bcCopiarRelatorio);
@@ -370,7 +392,7 @@ document.addEventListener('keydown', e=>{
 
 // ---- tabela para o relatório (imagem PNG e cópia formatada) ----
 function bcHtmlRelatorio(comCoord){
-  const r = bcCalcular(); bcResultado = r;
+  const r = bcCalcularRel();
   const INK = '#191231', MUT = '#6c6c7d', LN = '#e3e3ec', OK = '#2e9b57', BAD = '#d6453d', ACC = '#ff431d';
   const F = "'Segoe UI',Arial,sans-serif";
   const th = (t, a)=> `<th style="padding:8px 10px;background:#f1f1f6;color:${MUT};font:700 11px ${F};text-transform:uppercase;letter-spacing:.5px;text-align:${a || 'right'};border-bottom:2px solid ${INK};white-space:nowrap;">${t}</th>`;
@@ -408,8 +430,8 @@ function bcHtmlRelatorio(comCoord){
 }
 // ---- PDF no mesmo modelo do relatório de Tratamento (cabeçalho oficial, seções numeradas, marca d'água) ----
 async function bcPdfRelatorio(){
-  const r = bcResultado = bcCalcular();
-  if(!r.total){ showToast('Nada para exportar: confira ao menos um furo (preencha projeto e levantado).', { tipo:'aviso' }); return; }
+  const r = bcCalcularRel();
+  if(!r.total){ showToast('Nada para exportar: confira ao menos um furo e marque ao menos um leque (preencha projeto e levantado).', { tipo:'aviso' }); return; }
   if(!window.jspdf){ showToast('Biblioteca de PDF ainda carregando, tente novamente em 1s.', { tipo:'aviso' }); return; }
   const doc = new window.jspdf.jsPDF(), PROJ = (typeof configApp !== 'undefined' && configApp.projetoAtivo) || '';
   const hoje = new Date().toLocaleDateString('pt-BR'), quem = (typeof nomeDoUsuario === 'function' ? nomeDoUsuario() : '') || '';
@@ -501,7 +523,7 @@ async function bcPdfRelatorio(){
 }
 
 async function bcImagemRelatorio(){
-  const c = bcCalcular(); if(!c.total){ showToast('Nada para exportar: confira ao menos um furo.', { tipo:'aviso' }); return; }
+  const c = bcCalcularRel(); if(!c.total){ showToast('Nada para exportar: marque ao menos um leque com furos conferidos.', { tipo:'aviso' }); return; }
   if(typeof html2canvas !== 'function'){ showToast('A biblioteca de imagem não carregou (precisa de internet na primeira vez).', { tipo:'aviso' }); return; }
   const btn = document.getElementById('bc-rel-img'), txt = btn.textContent; btn.disabled = true; btn.textContent = 'Gerando imagem…';
   const host = document.createElement('div'); host.style.cssText = 'position:fixed;left:-20000px;top:0;z-index:-1;';
@@ -517,7 +539,7 @@ async function bcImagemRelatorio(){
   finally{ host.remove(); btn.disabled = false; btn.textContent = txt; }
 }
 async function bcCopiarRelatorio(){
-  const c = bcCalcular(); if(!c.total){ showToast('Nada para copiar: confira ao menos um furo.', { tipo:'aviso' }); return; }
+  const c = bcCalcularRel(); if(!c.total){ showToast('Nada para copiar: marque ao menos um leque com furos conferidos.', { tipo:'aviso' }); return; }
   const html = bcHtmlRelatorio(!!bcCfg.coordRel);
   const t = bcTabela(), texto = [t.cab, ...t.linhas].map(l=> l.join('\t')).join('\n');
   try{
@@ -529,7 +551,7 @@ async function bcCopiarRelatorio(){
 
 // ---- exportação ----
 function bcTabela(){
-  const r = bcResultado || bcCalcular();
+  const r = bcCalcularRel();
   const cab = ['Realce', 'Leque', 'Furo', 'X projeto', 'Y projeto', 'Z projeto', 'X levantado', 'Y levantado', 'Z levantado', 'ΔX', 'ΔY', 'ΔZ', 'Planta', '3D', 'Status', 'Azimute', 'Mergulho', 'Comprimento'];
   const linhas = [];
   r.grupos.forEach(g=> g.linhas.forEach(l=> linhas.push([bcNomeRealce(), l.leque, 'F' + l.num, ...[l.proj.x, l.proj.y, l.proj.z, l.lev.x, l.lev.y, l.lev.z, l.dx, l.dy, l.dz, l.planta, l.d3].map(bcFmtExp), l.ok ? 'OK' : 'FORA', bcFmtOpc(l.proj.az), bcFmtOpc(l.proj.mergulho), bcFmtOpc(l.proj.comp)])));

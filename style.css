@@ -3522,3 +3522,8 @@ body.area-ceu-aberto #painel-leque, body.area-ceu-aberto #leque-faixa, body.area
 .bc-gleque.recolhido{ gap:0; }
 
 .bc-gleque.recolhido .bc-gcab{ border-bottom:0 !important; padding:0 2px !important; margin:0 !important; } .bc-gleque.recolhido{ padding:2px 8px !important; }
+
+.bc-sel{ display:flex; flex-direction:column; gap:6px; margin-bottom:10px; } .bc-sel-cab{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; } .bc-sel-cab small{ color:var(--muted); margin-right:auto; }
+.bc-sel-lista{ display:flex; flex-wrap:wrap; gap:6px; } .bc-sel-item{ display:inline-flex; align-items:center; gap:6px; min-height:44px; padding:0 12px; border:1px solid var(--line); border-radius:8px; background:var(--surface-2); font:700 14px var(--mono); cursor:pointer; }
+.bc-sel-item input{ width:20px; height:20px; }
+.bc-sel-item{ flex-direction:row !important; align-items:center !important; }
