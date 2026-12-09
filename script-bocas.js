@@ -3,7 +3,7 @@
 // estação total e mostra o desvio. Tudo roda no aparelho: nada é enviado ao servidor.
 // Precisão completa na memória; arredonda só na exibição (3 casas).
 const BC_LS = 'bocas_conferencia_v1';
-const BC_VERSAO = '13';   // aparece no rodapé da tela para confirmar qual versão está carregada
+const BC_VERSAO = '14';   // aparece no rodapé da tela para confirmar qual versão está carregada
 const BC_PADRAO = { constante:'110000', tolPlanta:'0,50', tol3d:'0,50', projeto:'', levant:'', manual:[], coordRel:false };
 const BC_EXEMPLO = {
   projeto: '990.45126523\t2943.62492397\t282.88982846\t1\t36\tLQ05\t0\t16.25\t16.25\t0\t0\t0\t287\t85.32\n'
@@ -191,7 +191,7 @@ function bcMontar(){
         <p class="bc-dica">Compara a boca do projeto (Datamine, PTN = 1) com o ponto levantado pela estação total.</p>
         <div class="bc-realce">
           <label>Realce<select id="bc-realce">${bcOpcoesRealce()}</select></label>
-          <button type="button" class="nota-chip" onclick="bcCarregarDoRealce()">Carregar leques e furos do realce</button>
+          <button type="button" class="nota-chip" onclick="bcCarregarDoRealce()" title="traz do checklist todos os leques e furos do realce que ainda não estão na lista">Puxar furos do checklist</button>
           <button type="button" class="btn-primary" onclick="bcGravarNoRealce()" title="grava o levantado e a diferença da boca nos furos do realce; aparece no Tratamento">Gravar no realce e enviar ao Tratamento</button>
         </div>
         <div class="bc-cfg">
@@ -239,6 +239,7 @@ function bcMontar(){
   document.getElementById('bc-csv').addEventListener('click', bcExportarCSV);
   document.getElementById('bc-copiar').addEventListener('click', bcCopiar);
   const d = document.getElementById('bc-proj').closest('details'); if(d && (bcCfg.projeto || bcCfg.levant)) d.open = true;
+  if(bcRealceId && !bcCfg.manual.some(m=> m.px || m.lx || m.num)){ bcCfg.manual = []; bcCarregarDoRealce(true); }
   if(!bcCfg.manual.length) bcCfg.manual.push(bcNovaLinha('', ''));
   bcMontarManual(); bcRender();
 }
@@ -257,15 +258,19 @@ function bcFurosDoRealce(){
   checklistLeques.filter(l=> l.anelId === bcRealceId && l.tipo !== 'cava').forEach(l=> checklistFurosDoLeque(l.id).forEach(f=> { const n = parseInt(f.numero, 10); if(!isNaN(n)) out.push({ leque: bcLeque(lequeCode(l)), num: n, f }); }));
   return out;
 }
+// leques do realce → { código: [números dos furos] }, na ordem do checklist
+function bcMapaChecklist(){ const m = new Map(); bcFurosDoRealce().forEach(o=>{ if(!m.has(o.leque)) m.set(o.leque, []); m.get(o.leque).push(o.num); }); m.forEach(v=> v.sort((a, b)=> a - b)); return m; }
 function bcMudarRealce(id){
   bcSalvar(); bcRealceId = id || ''; bcCfg = bcLerCfg(bcRealceId);
-  if(!bcCfg.manual.length) bcCfg.manual.push(bcNovaLinha('', ''));
   try{ localStorage.setItem(BC_LS + ':realce', bcRealceId); }catch(e){}
+  if(bcRealceId && !bcCfg.manual.some(m=> m.px || m.lx || m.num)) bcCfg.manual = [];
+  if(bcRealceId && !bcCfg.manual.length) bcCarregarDoRealce(true);
+  if(!bcCfg.manual.length) bcCfg.manual.push(bcNovaLinha('', ''));
   bcSincronizar(); bcMontarManual(); bcRender();
 }
-function bcCarregarDoRealce(){
-  const fs = bcFurosDoRealce(); if(!bcRealceId){ showToast('Escolha um realce primeiro.', { tipo:'aviso' }); return; }
-  if(!fs.length){ showToast('Esse realce não tem leques/furos no checklist.', { tipo:'aviso' }); return; }
+function bcCarregarDoRealce(auto){
+  const fs = bcFurosDoRealce(); if(!bcRealceId){ if(!auto) showToast('Escolha um realce primeiro.', { tipo:'aviso' }); return; }
+  if(!fs.length){ if(!auto) showToast('Esse realce não tem leques/furos no checklist.', { tipo:'aviso' }); return; }
   const constante = bcNum(bcCfg.constante) || 0, tem = new Set(bcCfg.manual.map(m=> bcLeque(m.leque) + '|' + parseInt(m.num, 10)));
   bcCfg.manual = bcCfg.manual.filter(m=> m.leque || m.num || m.px || m.lx);   // tira a linha em branco do início
   let novos = 0, preenchidos = 0;
@@ -277,7 +282,7 @@ function bcCarregarDoRealce(){
     bcCfg.manual.push(l);
   });
   bcSalvar(); bcMontarManual(); bcRender();
-  showToast(novos ? `${novos} furo(s) do realce carregado(s)${preenchidos ? ` · ${preenchidos} com levantado já salvo` : ''}.` : 'Todos os furos do realce já estão na lista.', { tipo: novos ? 'ok' : 'aviso' });
+  if(!auto) showToast(novos ? `${novos} furo(s) do realce carregado(s)${preenchidos ? ` · ${preenchidos} com levantado já salvo` : ''}.` : 'Todos os furos do realce já estão na lista.', { tipo: novos ? 'ok' : 'aviso' });
 }
 // grava no realce as coordenadas levantadas (sem a constante) dos furos que casam com leque + número
 function bcGravarNoRealce(){
@@ -317,8 +322,8 @@ function bcCardHtml(l, i){
   return `
     <div class="bc-fcard" data-i="${i}">
       <div class="bc-fcab">
-        <label>Leque<input type="text" data-k="leque" value="${bcEsc(l.leque)}" placeholder="LQ05" autocapitalize="characters" autocomplete="off"></label>
-        <label>Furo<input type="text" inputmode="numeric" data-k="num" value="${bcEsc(l.num)}" placeholder="1" autocomplete="off"></label>
+        <label>Leque<input type="text" data-k="leque" list="bc-dl-leques" value="${bcEsc(l.leque)}" placeholder="LQ05" autocapitalize="characters" autocomplete="off"></label>
+        <label>Furo<input type="text" inputmode="numeric" data-k="num" list="bc-dl-f-${i}" value="${bcEsc(l.num)}" placeholder="1" autocomplete="off"></label>
         <span class="bc-chip" id="bc-chip-${i}"></span>
         <button type="button" class="bc-del" title="remover este furo" onclick="bcDelLinha(${i})">✕</button>
       </div>
@@ -333,7 +338,9 @@ function bcMontarManual(){
   const box = document.getElementById('bc-man'); if(!box) return;
   const m = bcCfg.manual, grupos = new Map();
   m.forEach((l, i)=>{ const k = bcLeque(l.leque); if(!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(i); });
-  box.innerHTML = [...grupos.entries()].map(([k, idx])=> `
+  const mapa = bcMapaChecklist();
+  const dl = `<datalist id="bc-dl-leques">${[...mapa.keys()].map(k=> `<option value="${bcEsc(k)}">`).join('')}</datalist>` + m.map((l, i)=> `<datalist id="bc-dl-f-${i}">${(mapa.get(bcLeque(l.leque)) || []).map(n=> `<option value="${n}">`).join('')}</datalist>`).join('');
+  box.innerHTML = dl + [...grupos.entries()].map(([k, idx])=> `
     <section class="bc-gleque" data-leque="${bcEsc(k)}">
       <header class="bc-gcab"><b>${k ? bcEsc(k) : 'Sem leque'}</b><span class="bc-gres" id="bc-gres-${bcEsc(k)}"></span>
         <button type="button" class="nota-chip" onclick="bcAddNoLeque(this.closest('.bc-gleque').dataset.leque)">+ Furo neste leque</button></header>
@@ -351,7 +358,8 @@ function bcAtualizarChips(){
 }
 function bcAddNoLeque(leque){
   const m = bcCfg.manual, doLeque = m.filter(l=> bcLeque(l.leque) === leque);
-  const prox = doLeque.reduce((mx, l)=> Math.max(mx, parseInt(l.num, 10) || 0), 0) + 1;
+  const usados = new Set(doLeque.map(l=> parseInt(l.num, 10))), doCk = (bcMapaChecklist().get(leque) || []).find(n=> !usados.has(n));
+  const prox = doCk != null ? doCk : doLeque.reduce((mx, l)=> Math.max(mx, parseInt(l.num, 10) || 0), 0) + 1;
   m.push(bcNovaLinha(leque, String(prox))); bcSalvar(); bcMontarManual();
   const cards = [...document.querySelectorAll('.bc-fcard')]; const nova = cards.find(c=> +c.dataset.i === m.length - 1);
   if(nova){ nova.querySelector('[data-k="px"]').focus(); nova.scrollIntoView({ block:'nearest', behavior:'smooth' }); }
