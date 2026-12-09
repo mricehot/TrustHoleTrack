@@ -3480,3 +3480,16 @@ body.area-ceu-aberto #painel-leque, body.area-ceu-aberto #leque-faixa, body.area
 .bc-rel{ margin-top:14px; } .bc-chk{ flex-direction:row !important; align-items:center; gap:8px !important; font-size:13px !important; color:var(--text) !important; font-weight:500 !important; } .bc-chk input{ width:20px !important; height:20px; min-height:0 !important; flex:none; }
 
 .bc-versao{ text-align:center; font-size:11px; color:var(--muted); margin:18px 0 8px; }
+
+/* computador: cada furo vira uma linha só (leque | furo | projeto X Y Z | levantado X Y Z | resultado | remover) */
+@media (min-width:900px){
+  #bc-man{ gap:6px; }
+  .bc-fcard{ flex-direction:row; align-items:flex-end; gap:10px; padding:8px 10px; }
+  .bc-fcab{ display:contents; }
+  .bc-fcab label:first-child{ width:84px; } .bc-fcab label:nth-child(2){ width:56px; }
+  .bc-grupos{ display:contents; }
+  .bc-grupos fieldset{ flex:1; min-width:0; grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .bc-fcab .bc-chip{ order:8; flex:0 0 190px; min-width:0; align-self:center; } .bc-fcab .bc-del{ order:9; align-self:center; }
+  .bc-fcard > .bc-grupos fieldset:first-child{ order:3; } .bc-fcard > .bc-grupos fieldset:last-child{ order:4; }
+  .bc-fcab label{ order:1; }
+}

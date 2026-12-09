@@ -3,7 +3,7 @@
 // estação total e mostra o desvio. Tudo roda no aparelho: nada é enviado ao servidor.
 // Precisão completa na memória; arredonda só na exibição (3 casas).
 const BC_LS = 'bocas_conferencia_v1';
-const BC_VERSAO = '6';   // aparece no rodapé da tela para confirmar qual versão está carregada
+const BC_VERSAO = '7';   // aparece no rodapé da tela para confirmar qual versão está carregada
 const BC_PADRAO = { constante:'110000', tolPlanta:'0,50', tol3d:'0,50', projeto:'', levant:'', manual:[], coordRel:false };
 const BC_EXEMPLO = {
   projeto: '990.45126523\t2943.62492397\t282.88982846\t1\t36\tLQ05\t0\t16.25\t16.25\t0\t0\t0\t287\t85.32\n'
@@ -185,7 +185,7 @@ function bcMontar(){
           <label>Tolerância em planta (m)<input type="text" inputmode="decimal" id="bc-tolp" autocomplete="off"></label>
           <label>Tolerância 3D (m)<input type="text" inputmode="decimal" id="bc-tol3" autocomplete="off"></label>
         </div>
-        <div class="bc-man-topo"><b>Furos digitados</b><span>Projeto e levantado lado a lado. Dá para colar "X Y Z" de uma vez no primeiro campo do grupo.</span></div>
+        <div class="bc-man-topo"><b>Coordenadas por furo</b><span>Digite o leque, o número do furo e as coordenadas. O resultado aparece na hora. Dá para colar "X Y Z" de uma vez no primeiro campo de cada grupo; Enter passa para o próximo campo.</span></div>
         <div id="bc-man"></div>
         <div class="bc-acoes"><button type="button" class="btn-primary bc-add" onclick="bcAddLinha(false)">+ Adicionar furo</button><button type="button" class="nota-chip" onclick="bcAddLinha(true)">+ Próximo furo do mesmo leque</button></div>
         <details class="bc-colar"><summary>Ou colar o texto do Datamine e da estação</summary>
@@ -224,10 +224,11 @@ function bcMontar(){
   document.getElementById('bc-csv').addEventListener('click', bcExportarCSV);
   document.getElementById('bc-copiar').addEventListener('click', bcCopiar);
   const d = document.getElementById('bc-proj').closest('details'); if(d && (bcCfg.projeto || bcCfg.levant)) d.open = true;
+  if(!bcCfg.manual.length) bcCfg.manual.push(bcNovaLinha('', ''));
   bcMontarManual(); bcRender();
 }
-function bcExemplo(){ const d = document.getElementById('bc-proj').closest('details'); if(d) d.open = true; bcCfg.projeto = BC_EXEMPLO.projeto; bcCfg.levant = BC_EXEMPLO.levant; bcSalvar(); bcSincronizar(); bcRender(); }
-function bcLimpar(){ bcCfg.projeto = ''; bcCfg.levant = ''; bcCfg.manual = []; bcMontarManual(); bcSalvar(); bcSincronizar(); bcRender(); }
+function bcExemplo(){ bcCfg.projeto = ''; bcCfg.levant = ''; bcCfg.constante = '110000'; bcCfg.manual = [{ leque:'LQ05', num:'1', px:'990.45126523', py:'2943.62492397', pz:'282.88982846', lx:'110990.3260', ly:'112943.8128', lz:'282.5538' }, { leque:'LQ05', num:'2', px:'989.46886055', py:'2943.92527523', pz:'282.91472908', lx:'110989.7406', ly:'112943.9790', lz:'282.5760' }]; bcMontarManual(); bcSalvar(); bcSincronizar(); bcRender(); }
+function bcLimpar(){ bcCfg.projeto = ''; bcCfg.levant = ''; bcCfg.manual = [bcNovaLinha('', '')]; bcMontarManual(); bcSalvar(); bcSincronizar(); bcRender(); }
 function bcSincronizar(){ [['bc-proj', 'projeto'], ['bc-lev', 'levant'], ['bc-const', 'constante'], ['bc-tolp', 'tolPlanta'], ['bc-tol3', 'tol3d']].forEach(([id, k])=>{ const e = document.getElementById(id); if(e) e.value = bcCfg[k]; }); }
 
 // ---- caixas por furo ----
