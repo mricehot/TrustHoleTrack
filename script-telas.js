@@ -273,7 +273,7 @@ el('btn-baixar-selecionados').addEventListener('click', ()=>{
 });
 // ---------- Barra de abas: troca entre as "páginas" do app ----------
 const VIEWS_SECUNDARIAS = ['infografico','config','tecnico','notas','lembretes','bocas'];
-const ORDEM_VIEWS = ['home','aneis','perfilagem','notas','lembretes','collar','bocas','checklist','infografico','config','tecnico'];
+const ORDEM_VIEWS = ['home','aneis','checklist','bocas','perfilagem','notas','lembretes','collar','infografico','tecnico','config'];
 const posicaoRolagemView = {};
 function mostrarView(viewId){
   const viewAnterior = document.body.dataset.view;
