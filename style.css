@@ -3511,3 +3511,14 @@ body.area-ceu-aberto #painel-leque, body.area-ceu-aberto #leque-faixa, body.area
 .trat-linha-tr .trat-boca{ flex:none; }
 [data-theme="dark"] .trat-boca.ok{ background:#12301f; border-color:#1f5a38; } [data-theme="dark"] .trat-boca.ok b{ color:#7fd6a0; }
 [data-theme="dark"] .trat-boca.fora{ background:#3a1815; border-color:#6b2b26; } [data-theme="dark"] .trat-boca.fora b{ color:#ff9a92; }
+
+/* conferência de bocas: leque recolhível, campos fixos, cabeçalho de seção */
+.bc-ro{ background:var(--surface-2) !important; color:var(--muted) !important; cursor:default; font-weight:700; }
+.bc-man-linha{ flex-direction:row !important; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:8px 12px; }
+.bc-man-linha > div:first-child{ display:flex; flex-direction:column; gap:2px; flex:1; min-width:240px; }
+.bc-tog{ display:inline-flex; align-items:center; gap:8px; min-height:44px; padding:4px 10px 4px 6px; border:0; background:transparent; color:var(--text); cursor:pointer; border-radius:6px; font:inherit; }
+.bc-tog:hover{ background:var(--surface-2); } .bc-tog i{ font-style:normal; font-size:15px; width:18px; text-align:center; transition:transform .15s; } .bc-tog b{ font:700 16px var(--mono); }
+.bc-gleque.recolhido .bc-fcard{ display:none; } .bc-gleque.recolhido .bc-tog i{ transform:rotate(-90deg); } .bc-gleque.recolhido .bc-gcab{ padding-bottom:2px; }
+.bc-gleque.recolhido{ gap:0; }
+
+.bc-gleque.recolhido .bc-gcab{ border-bottom:0 !important; padding:0 2px !important; margin:0 !important; } .bc-gleque.recolhido{ padding:2px 8px !important; }

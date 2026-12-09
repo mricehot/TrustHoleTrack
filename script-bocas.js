@@ -3,16 +3,11 @@
 // estação total e mostra o desvio. Tudo roda no aparelho: nada é enviado ao servidor.
 // Precisão completa na memória; arredonda só na exibição (3 casas).
 const BC_LS = 'bocas_conferencia_v1';
-const BC_VERSAO = '14';   // aparece no rodapé da tela para confirmar qual versão está carregada
-const BC_PADRAO = { constante:'110000', tolPlanta:'0,50', tol3d:'0,50', projeto:'', levant:'', manual:[], coordRel:false };
-const BC_EXEMPLO = {
-  projeto: '990.45126523\t2943.62492397\t282.88982846\t1\t36\tLQ05\t0\t16.25\t16.25\t0\t0\t0\t287\t85.32\n'
-         + '989.46886055\t2943.92527523\t282.91472908\t1\t37\tLQ05\t0\t16.65\t16.65\t0\t0\t0\t287\t74.59',
-  levant: 'LQ05F1;110990.3260;112943.8128;282.5538;;;;;;;;;\nLQ05F2;110989.7406;112943.9790;282.5760;;;;;;;;;'
-};
+const BC_VERSAO = '15';   // aparece no rodapé da tela para confirmar qual versão está carregada
+const BC_PADRAO = { constante:'110000', tolPlanta:'0,50', tol3d:'0,50', projeto:'', levant:'', manual:[], recolhidos:[], coordRel:false };
 let bcRealceId = (()=>{ try{ return localStorage.getItem(BC_LS + ':realce') || ''; }catch(e){ return ''; } })();
 const bcChave = id => BC_LS + (id ? ':' + id : '');
-function bcLerCfg(id){ try{ return Object.assign({}, BC_PADRAO, JSON.parse(localStorage.getItem(bcChave(id)) || '{}')); }catch(e){ return Object.assign({}, BC_PADRAO); } }
+function bcLerCfg(id){ let c; try{ c = Object.assign({}, BC_PADRAO, JSON.parse(localStorage.getItem(bcChave(id)) || '{}')); }catch(e){ c = Object.assign({}, BC_PADRAO); } c.projeto = ''; c.levant = ''; if(!Array.isArray(c.manual)) c.manual = []; if(!Array.isArray(c.recolhidos)) c.recolhidos = []; return c; }
 let bcCfg = bcLerCfg(bcRealceId);
 const bcNovaLinha = (leque, num)=> ({ leque: leque || '', num: num || '', px:'', py:'', pz:'', lx:'', ly:'', lz:'' });
 let bcResultado = null;   // último cálculo (usado pelos botões de exportar/copiar)
@@ -152,9 +147,7 @@ function bcRender(){
   const out = document.getElementById('bc-saida'); if(!out) return;
   const r = bcResultado = bcCalcular();
   if(document.getElementById('bc-man')) bcAtualizarChips();
-  const temEntrada = bcCfg.projeto.trim() || bcCfg.levant.trim() || (bcCfg.manual || []).length;
-
-  if(!temEntrada){ out.innerHTML = '<div class="bc-vazio">Adicione um furo e digite as coordenadas, ou cole o texto do Datamine e da estação.<br><button type="button" class="nota-chip" onclick="bcExemplo()">Carregar dados de teste</button></div>'; return; }
+  if(!(bcCfg.manual || []).length){ out.innerHTML = '<div class="bc-vazio">' + (bcRealceId ? 'Esse realce ainda não tem furos na lista. Toque em “Puxar furos do checklist”.' : 'Escolha um realce acima e toque em “Puxar furos do checklist”.') + '</div>'; return; }
   const geral = r.total
     ? `<div class="bc-geral ${r.fora ? 'tem-fora' : 'tudo-ok'}">${r.fora ? `✕ ${r.fora} de ${r.total} furo(s) fora da tolerância` : `✓ ${r.total} furo(s) dentro da tolerância`}</div>` : '';
   const erros = r.erros.length ? `<details class="bc-erros" open><summary>${r.erros.length} aviso(s) de leitura</summary><ul>${r.erros.slice(0, 40).map(e=> `<li>${bcEsc(e)}</li>`).join('')}</ul>${r.erros.length > 40 ? '<p>…</p>' : ''}</details>` : '';
@@ -183,12 +176,12 @@ function bcMontar(){
   const view = document.getElementById('view-bocas'); if(!view) return;
   if(view.dataset.pronto){ const sel = document.getElementById('bc-realce'); if(sel) sel.innerHTML = bcOpcoesRealce(); return; }   // reabrir: só atualiza a lista de realces
   view.dataset.pronto = '1';
-  if(!bcRealceId && typeof anelAtivoId !== 'undefined' && anelAtivoId && !bcCfg.projeto && !bcCfg.levant && !bcCfg.manual.some(m=> m.px || m.lx)){ bcRealceId = anelAtivoId; bcCfg = bcLerCfg(bcRealceId); }
+  if(!bcRealceId && typeof anelAtivoId !== 'undefined' && anelAtivoId && !bcCfg.manual.some(m=> m.px || m.lx)){ bcRealceId = anelAtivoId; bcCfg = bcLerCfg(bcRealceId); }
   view.innerHTML = `
     <div class="view-card accent-steel">
       <div class="view-card-header"><span class="view-card-label">Conferência de bocas de furo</span></div>
       <div class="bc-corpo">
-        <p class="bc-dica">Compara a boca do projeto (Datamine, PTN = 1) com o ponto levantado pela estação total.</p>
+        <p class="bc-dica">Compara a boca do projeto (Datamine) com o ponto levantado pela estação total. Os furos vêm do checklist do realce.</p>
         <div class="bc-realce">
           <label>Realce<select id="bc-realce">${bcOpcoesRealce()}</select></label>
           <button type="button" class="nota-chip" onclick="bcCarregarDoRealce()" title="traz do checklist todos os leques e furos do realce que ainda não estão na lista">Puxar furos do checklist</button>
@@ -199,53 +192,39 @@ function bcMontar(){
           <label>Tolerância em planta (m)<input type="text" inputmode="decimal" id="bc-tolp" autocomplete="off"></label>
           <label>Tolerância 3D (m)<input type="text" inputmode="decimal" id="bc-tol3" autocomplete="off"></label>
         </div>
-        <div class="bc-man-topo"><b>Coordenadas por furo</b><span>Digite o leque, o número do furo e as coordenadas. O resultado aparece na hora. Dá para colar "X Y Z" de uma vez no primeiro campo de cada grupo; Enter passa para o próximo campo.</span></div>
+        <div class="bc-man-topo bc-man-linha"><div><b>Coordenadas por furo</b><span>Preencha o projeto e o levantado de cada furo. O resultado aparece na hora. Dá para colar "X Y Z" de uma vez no primeiro campo de cada grupo.</span></div>
+          <div class="bc-acoes"><button type="button" class="nota-chip" onclick="bcRecolherTodos(true)">Recolher todos</button><button type="button" class="nota-chip" onclick="bcRecolherTodos(false)">Expandir todos</button></div></div>
         <div id="bc-man"></div>
-        <div class="bc-acoes"><button type="button" class="btn-primary bc-add" onclick="bcAddLinha(false)">+ Novo leque</button></div>
-        <details class="bc-colar"><summary>Ou colar o texto do Datamine e da estação</summary>
-        <div class="bc-entradas">
-          <label>1 · Projeto (Datamine, colunas com tabulação)<textarea id="bc-proj" rows="7" spellcheck="false" placeholder="XP  YP  ZP  PTN  PVALUE  BHID  FROM  TO  LENGTH  X  Y  Z  A0  B0"></textarea></label>
-          <label>2 · Levantamento (estação: separado por ; ou por tabulação/espaço)<textarea id="bc-lev" rows="7" spellcheck="false" placeholder="LQ05F1;110990.3260;112943.8128;282.5538;;;;;;;;;"></textarea></label>
-        </div></details>
-        <div class="bc-acoes">
-          <button type="button" class="btn-primary" onclick="bcRender()">Conferir</button>
-          <button type="button" class="nota-chip" id="bc-csv">Exportar CSV</button>
-          <button type="button" class="nota-chip" id="bc-copiar">Copiar tabela</button>
-          <button type="button" class="nota-chip" onclick="bcExemplo()">Dados de teste</button>
-          <button type="button" class="nota-chip" onclick="bcLimpar()">Limpar</button>
-        </div>
       </div>
     </div>
     <div class="view-card bc-rel" id="bc-rel-card">
-      <div class="view-card-header"><span class="view-card-label">Tabela para o relatório</span></div>
+      <div class="view-card-header"><span class="view-card-label">Relatório</span></div>
       <div class="bc-corpo">
-        <label class="bc-chk"><input type="checkbox" id="bc-rel-coord"> Incluir coordenadas de projeto e levantado (tabela mais larga)</label>
+        <label class="bc-chk"><input type="checkbox" id="bc-rel-coord"> Incluir coordenadas de projeto e levantado</label>
         <div class="bc-acoes">
-          <button type="button" class="btn-primary" id="bc-rel-img">Baixar imagem (PNG)</button>
+          <button type="button" class="btn-primary" id="bc-rel-pdf">Baixar PDF</button>
+          <button type="button" class="nota-chip" id="bc-rel-img">Imagem (PNG)</button>
           <button type="button" class="nota-chip" id="bc-rel-copiar">Copiar para Word/Excel</button>
+          <button type="button" class="nota-chip" id="bc-csv">Exportar CSV</button>
         </div>
-        <p class="bc-dica">A imagem vai com título, data, tolerâncias, resumo de cada leque e cores de status. "Copiar" cola a mesma tabela formatada no Word ou no Excel.</p>
+        <p class="bc-dica">O PDF segue o mesmo modelo do relatório de Tratamento, com marca d'água, identificação, resumo e uma tabela por leque.</p>
       </div>
     </div>
     <div id="bc-saida"></div>
     <p class="bc-versao">Conferência de Bocas · versão ${BC_VERSAO}</p>`;
   const ligar = (id, chave)=>{ const e = document.getElementById(id); e.value = bcCfg[chave];
     e.addEventListener('input', ()=>{ bcCfg[chave] = e.value; bcSalvar(); clearTimeout(bcTimer); bcTimer = setTimeout(bcRender, 250); }); };
-  ligar('bc-const', 'constante'); ligar('bc-tolp', 'tolPlanta'); ligar('bc-tol3', 'tol3d'); ligar('bc-proj', 'projeto'); ligar('bc-lev', 'levant');
+  ligar('bc-const', 'constante'); ligar('bc-tolp', 'tolPlanta'); ligar('bc-tol3', 'tol3d');
   document.getElementById('bc-realce').addEventListener('change', e=> bcMudarRealce(e.target.value));
   const chk = document.getElementById('bc-rel-coord'); chk.checked = !!bcCfg.coordRel; chk.addEventListener('change', ()=>{ bcCfg.coordRel = chk.checked; bcSalvar(); });
+  document.getElementById('bc-rel-pdf').addEventListener('click', bcPdfRelatorio);
   document.getElementById('bc-rel-img').addEventListener('click', bcImagemRelatorio);
   document.getElementById('bc-rel-copiar').addEventListener('click', bcCopiarRelatorio);
   document.getElementById('bc-csv').addEventListener('click', bcExportarCSV);
-  document.getElementById('bc-copiar').addEventListener('click', bcCopiar);
-  const d = document.getElementById('bc-proj').closest('details'); if(d && (bcCfg.projeto || bcCfg.levant)) d.open = true;
-  if(bcRealceId && !bcCfg.manual.some(m=> m.px || m.lx || m.num)){ bcCfg.manual = []; bcCarregarDoRealce(true); }
-  if(!bcCfg.manual.length) bcCfg.manual.push(bcNovaLinha('', ''));
+  if(bcRealceId && !bcCfg.manual.some(m=> m.px || m.lx)){ bcCfg.manual = []; bcCarregarDoRealce(true); }
   bcMontarManual(); bcRender();
 }
-function bcExemplo(){ bcCfg.projeto = ''; bcCfg.levant = ''; bcCfg.constante = '110000'; bcCfg.manual = [{ leque:'LQ05', num:'1', px:'990.45126523', py:'2943.62492397', pz:'282.88982846', lx:'110990.3260', ly:'112943.8128', lz:'282.5538' }, { leque:'LQ05', num:'2', px:'989.46886055', py:'2943.92527523', pz:'282.91472908', lx:'110989.7406', ly:'112943.9790', lz:'282.5760' }]; bcMontarManual(); bcSalvar(); bcSincronizar(); bcRender(); }
-function bcLimpar(){ bcCfg.projeto = ''; bcCfg.levant = ''; bcCfg.manual = [bcNovaLinha('', '')]; bcMontarManual(); bcSalvar(); bcSincronizar(); bcRender(); }
-function bcSincronizar(){ const sr = document.getElementById('bc-realce'); if(sr) sr.value = bcRealceId; [['bc-proj', 'projeto'], ['bc-lev', 'levant'], ['bc-const', 'constante'], ['bc-tolp', 'tolPlanta'], ['bc-tol3', 'tol3d']].forEach(([id, k])=>{ const e = document.getElementById(id); if(e) e.value = bcCfg[k]; }); }
+function bcSincronizar(){ const sr = document.getElementById('bc-realce'); if(sr) sr.value = bcRealceId; [['bc-const', 'constante'], ['bc-tolp', 'tolPlanta'], ['bc-tol3', 'tol3d']].forEach(([id, k])=>{ const e = document.getElementById(id); if(e) e.value = bcCfg[k]; }); }
 
 // ---- ligação com o Realce ----
 const bcRealce = ()=> (typeof aneis !== 'undefined' ? aneis : []).find(a=> a.id === bcRealceId) || null;
@@ -263,16 +242,14 @@ function bcMapaChecklist(){ const m = new Map(); bcFurosDoRealce().forEach(o=>{ 
 function bcMudarRealce(id){
   bcSalvar(); bcRealceId = id || ''; bcCfg = bcLerCfg(bcRealceId);
   try{ localStorage.setItem(BC_LS + ':realce', bcRealceId); }catch(e){}
-  if(bcRealceId && !bcCfg.manual.some(m=> m.px || m.lx || m.num)) bcCfg.manual = [];
+  if(bcRealceId && !bcCfg.manual.some(m=> m.px || m.lx)) bcCfg.manual = [];
   if(bcRealceId && !bcCfg.manual.length) bcCarregarDoRealce(true);
-  if(!bcCfg.manual.length) bcCfg.manual.push(bcNovaLinha('', ''));
   bcSincronizar(); bcMontarManual(); bcRender();
 }
 function bcCarregarDoRealce(auto){
   const fs = bcFurosDoRealce(); if(!bcRealceId){ if(!auto) showToast('Escolha um realce primeiro.', { tipo:'aviso' }); return; }
   if(!fs.length){ if(!auto) showToast('Esse realce não tem leques/furos no checklist.', { tipo:'aviso' }); return; }
   const constante = bcNum(bcCfg.constante) || 0, tem = new Set(bcCfg.manual.map(m=> bcLeque(m.leque) + '|' + parseInt(m.num, 10)));
-  bcCfg.manual = bcCfg.manual.filter(m=> m.leque || m.num || m.px || m.lx);   // tira a linha em branco do início
   let novos = 0, preenchidos = 0;
   fs.forEach(({ leque, num, f })=>{
     if(tem.has(leque + '|' + num)) return;
@@ -322,10 +299,10 @@ function bcCardHtml(l, i){
   return `
     <div class="bc-fcard" data-i="${i}">
       <div class="bc-fcab">
-        <label>Leque<input type="text" data-k="leque" list="bc-dl-leques" value="${bcEsc(l.leque)}" placeholder="LQ05" autocapitalize="characters" autocomplete="off"></label>
-        <label>Furo<input type="text" inputmode="numeric" data-k="num" list="bc-dl-f-${i}" value="${bcEsc(l.num)}" placeholder="1" autocomplete="off"></label>
+        <label>Leque<input type="text" data-k="leque" value="${bcEsc(l.leque)}" readonly tabindex="-1" class="bc-ro"></label>
+        <label>Furo<input type="text" data-k="num" value="${bcEsc(l.num)}" readonly tabindex="-1" class="bc-ro"></label>
         <span class="bc-chip" id="bc-chip-${i}"></span>
-        <button type="button" class="bc-del" title="remover este furo" onclick="bcDelLinha(${i})">✕</button>
+        <button type="button" class="bc-del" title="tirar este furo da conferência (ex.: não foi realizado)" onclick="bcDelLinha(${i})">✕</button>
       </div>
       <div class="bc-grupos">
         <fieldset><legend>Projeto (Datamine)</legend>${BC_CAMPOS.slice(0, 3).map(([k, r])=> `<label>${r}<input type="text" inputmode="decimal" data-k="${k}" value="${bcEsc(l[k])}" autocomplete="off"></label>`).join('')}</fieldset>
@@ -333,37 +310,34 @@ function bcCardHtml(l, i){
       </div>
     </div>`;
 }
-// agrupa as caixas por leque (mesmo leque junto, na ordem em que apareceu)
+// agrupa as caixas por leque; cada leque pode ser recolhido para aproveitar a tela
 function bcMontarManual(){
   const box = document.getElementById('bc-man'); if(!box) return;
   const m = bcCfg.manual, grupos = new Map();
   m.forEach((l, i)=>{ const k = bcLeque(l.leque); if(!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(i); });
-  const mapa = bcMapaChecklist();
-  const dl = `<datalist id="bc-dl-leques">${[...mapa.keys()].map(k=> `<option value="${bcEsc(k)}">`).join('')}</datalist>` + m.map((l, i)=> `<datalist id="bc-dl-f-${i}">${(mapa.get(bcLeque(l.leque)) || []).map(n=> `<option value="${n}">`).join('')}</datalist>`).join('');
-  box.innerHTML = dl + [...grupos.entries()].map(([k, idx])=> `
-    <section class="bc-gleque" data-leque="${bcEsc(k)}">
-      <header class="bc-gcab"><b>${k ? bcEsc(k) : 'Sem leque'}</b><span class="bc-gres" id="bc-gres-${bcEsc(k)}"></span>
-        <button type="button" class="nota-chip" onclick="bcAddNoLeque(this.closest('.bc-gleque').dataset.leque)">+ Furo neste leque</button></header>
+  box.innerHTML = [...grupos.entries()].map(([k, idx])=> `
+    <section class="bc-gleque ${bcCfg.recolhidos.includes(k) ? 'recolhido' : ''}" data-leque="${bcEsc(k)}">
+      <header class="bc-gcab"><button type="button" class="bc-tog" aria-expanded="${bcCfg.recolhidos.includes(k) ? 'false' : 'true'}" onclick="bcAlternarLeque(this.closest('.bc-gleque').dataset.leque)" title="recolher / expandir este leque"><i>▾</i><b>${k ? bcEsc(k) : 'Sem leque'}</b></button><span class="bc-gres" id="bc-gres-${bcEsc(k)}"></span></header>
       ${idx.map(i=> bcCardHtml(m[i], i)).join('')}
-    </section>`).join('') || '<div class="bc-vazio-m">Nenhum furo ainda.</div>';
+    </section>`).join('') || '<div class="bc-vazio-m">Nenhum furo na lista.</div>';
   bcAtualizarChips();
+}
+function bcAlternarLeque(k){
+  const r = bcCfg.recolhidos, i = r.indexOf(k); if(i >= 0) r.splice(i, 1); else r.push(k);
+  bcSalvar(); const sec = [...document.querySelectorAll('.bc-gleque')].find(e=> e.dataset.leque === k);
+  if(sec){ const fechado = r.includes(k); sec.classList.toggle('recolhido', fechado); sec.querySelector('.bc-tog').setAttribute('aria-expanded', String(!fechado)); }
+}
+function bcRecolherTodos(recolher){
+  bcCfg.recolhidos = recolher ? [...new Set(bcCfg.manual.map(l=> bcLeque(l.leque)))] : []; bcSalvar(); bcMontarManual();
 }
 function bcAtualizarChips(){
   (bcCfg.manual || []).forEach((_, i)=> bcChip(i));
   const r = bcResultado; if(!r) return;
   document.querySelectorAll('.bc-gres').forEach(e=>{
-    const k = e.closest('.bc-gleque').dataset.leque, g = r.grupos.find(x=> x.nome === k);
-    e.textContent = g ? `${g.n} furo(s) · ${g.fora ? g.fora + ' fora' : 'todos OK'}` : ''; e.className = 'bc-gres' + (g ? (g.fora ? ' bad' : ' good') : '');
+    const k = e.closest('.bc-gleque').dataset.leque, g = r.grupos.find(x=> x.nome === k), tot = bcCfg.manual.filter(l=> bcLeque(l.leque) === k).length;
+    e.textContent = g ? `${g.n}/${tot} conferidos · ${g.fora ? g.fora + ' fora' : 'todos OK'}` : `${tot} furo(s) · nada conferido`;
+    e.className = 'bc-gres' + (g ? (g.fora ? ' bad' : ' good') : '');
   });
-}
-function bcAddNoLeque(leque){
-  const m = bcCfg.manual, doLeque = m.filter(l=> bcLeque(l.leque) === leque);
-  const usados = new Set(doLeque.map(l=> parseInt(l.num, 10))), doCk = (bcMapaChecklist().get(leque) || []).find(n=> !usados.has(n));
-  const prox = doCk != null ? doCk : doLeque.reduce((mx, l)=> Math.max(mx, parseInt(l.num, 10) || 0), 0) + 1;
-  m.push(bcNovaLinha(leque, String(prox))); bcSalvar(); bcMontarManual();
-  const cards = [...document.querySelectorAll('.bc-fcard')]; const nova = cards.find(c=> +c.dataset.i === m.length - 1);
-  if(nova){ nova.querySelector('[data-k="px"]').focus(); nova.scrollIntoView({ block:'nearest', behavior:'smooth' }); }
-  bcRender();
 }
 function bcChip(i){
   const c = document.getElementById('bc-chip-' + i); if(!c) return;
@@ -372,26 +346,12 @@ function bcChip(i){
   c.textContent = l ? (l.planta > 100 ? '✕ confira a constante de X/Y' : `${l.ok ? '✓' : '✕'} ${bcFmt(l.planta)} · 3D ${bcFmt(l.d3)}`) : '';
   c.title = l && l.planta > 100 ? 'Desvio de ' + bcFmt(l.planta) + ' m: a constante é descontada do X/Y levantado. Digite o levantado como a estação mostra, ou ponha a constante em 0 se já estiver sem ela.' : '';
 }
-function bcAddLinha(mesmoLeque){
-  const m = bcCfg.manual, ult = m[m.length - 1];
-  if(mesmoLeque && ult){ bcAddNoLeque(bcLeque(ult.leque)); return; }
-  m.push(bcNovaLinha('', ''));
-  bcSalvar(); bcMontarManual();
-  const ultimo = [...document.querySelectorAll('.bc-fcard')].find(c=> +c.dataset.i === m.length - 1);
-  if(ultimo){ const alvo = ultimo.querySelector('[data-k="leque"]'); if(alvo) alvo.focus(); ultimo.scrollIntoView({ block:'nearest', behavior:'smooth' }); }
-  bcRender();
-}
 function bcDelLinha(i){ bcCfg.manual.splice(i, 1); bcSalvar(); bcMontarManual(); bcRender(); }
-// digitar, colar "X Y Z" de uma vez e Enter para o próximo campo
+// digitar e colar "X Y Z" de uma vez; Enter passa para o próximo campo
 document.addEventListener('input', e=>{
-  const inp = e.target.closest && e.target.closest('#bc-man input'); if(!inp) return;
+  const inp = e.target.closest && e.target.closest('#bc-man input'); if(!inp || inp.readOnly) return;
   const i = +inp.closest('.bc-fcard').dataset.i; bcCfg.manual[i][inp.dataset.k] = inp.value; bcSalvar();
   clearTimeout(bcTimer); bcTimer = setTimeout(()=>{ bcRender(); }, 200);
-});
-document.addEventListener('change', e=>{
-  const inp = e.target.closest && e.target.closest('#bc-man input[data-k="leque"]'); if(!inp) return;
-  const l = bcCfg.manual[+inp.closest('.bc-fcard').dataset.i]; if(l && !String(l.num).trim() && l.leque.trim()) l.num = '1'; bcSalvar();
-  bcMontarManual(); bcRender();
 });
 document.addEventListener('paste', e=>{
   const inp = e.target.closest && e.target.closest('#bc-man input[data-k]'); if(!inp || !/^[pl][xyz]$/.test(inp.dataset.k)) return;
@@ -404,8 +364,8 @@ document.addEventListener('paste', e=>{
 });
 document.addEventListener('keydown', e=>{
   if(e.key !== 'Enter') return; const inp = e.target.closest && e.target.closest('#bc-man input'); if(!inp) return;
-  e.preventDefault(); const todos = [...document.querySelectorAll('#bc-man input')], k = todos.indexOf(inp);
-  if(k < todos.length - 1) todos[k + 1].focus(); else bcAddLinha(true);
+  e.preventDefault(); const todos = [...document.querySelectorAll('#bc-man input:not([readonly])')].filter(x=> x.offsetParent), k = todos.indexOf(inp);
+  if(k < todos.length - 1) todos[k + 1].focus(); else inp.blur();
 });
 
 // ---- tabela para o relatório (imagem PNG e cópia formatada) ----
@@ -446,6 +406,100 @@ function bcHtmlRelatorio(comCoord){
     ${orf('Projeto sem levantamento', r.semLev, f=> bcEsc(f.leque) + ' F' + f.num)}${orf('Levantado sem projeto', r.semProj, p=> bcEsc(p.nome))}
     <div style="margin-top:14px;font:400 11px ${F};color:${MUT};display:flex;justify-content:space-between;gap:20px;"><span>Desvio = levantado − projeto, em metros. Valor em vermelho = acima da tolerância.</span><span>BlastHole Manager · Trust Soluções Geológicas</span></div></div>`;
 }
+// ---- PDF no mesmo modelo do relatório de Tratamento (cabeçalho oficial, seções numeradas, marca d'água) ----
+async function bcPdfRelatorio(){
+  const r = bcResultado = bcCalcular();
+  if(!r.total){ showToast('Nada para exportar: confira ao menos um furo (preencha projeto e levantado).', { tipo:'aviso' }); return; }
+  if(!window.jspdf){ showToast('Biblioteca de PDF ainda carregando, tente novamente em 1s.', { tipo:'aviso' }); return; }
+  const doc = new window.jspdf.jsPDF(), PROJ = (typeof configApp !== 'undefined' && configApp.projetoAtivo) || '';
+  const hoje = new Date().toLocaleDateString('pt-BR'), quem = (typeof nomeDoUsuario === 'function' ? nomeDoUsuario() : '') || '';
+  const PRETO = 20, CINZA = [235, 235, 235], CINZA2 = [217, 217, 217], VERM = [163, 40, 31], VERDE = [29, 107, 59];
+  const comCoord = !!bcCfg.coordRel, realce = bcNomeRealce();
+  const asc = t=> String(t).replace(/\u2212/g, '-');   // a fonte do PDF não tem o sinal de menos tipográfico
+  const f3 = v=> asc(bcFmt(v)), fs3 = v=> asc(bcFmt(v, true));
+  let y = 0;
+  const linhaH = yy=>{ doc.setDrawColor(0); doc.setLineWidth(0.35); doc.line(15, yy, 195, yy); doc.setLineWidth(0.2); };
+  try{ doc.addImage('data:image/png;base64,' + R2D_LOGO_B64, 'PNG', 15, 11, 54, 54 * 216 / 943); }catch(e){}
+  doc.setTextColor(PRETO); doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.text('RELATÓRIO DE CONFERÊNCIA DE BOCAS DE FURO', 195, 17, { align:'right' });
+  doc.setFontSize(10.5); doc.setFont('helvetica', 'normal'); doc.text('Boca de projeto × ponto levantado — perfilagem de furos de lavra', 195, 23, { align:'right' });
+  doc.setFontSize(9); doc.setTextColor(90); doc.text('Emitido em ' + hoje, 195, 28.5, { align:'right' }); doc.setTextColor(PRETO);
+  linhaH(33); y = 40;
+  const tituloSecao = t=>{ if(y > 262){ doc.addPage(); y = 20; } doc.setFont('helvetica', 'bold'); doc.setFontSize(10.5); doc.text(t, 15, y); y += 2; doc.setLineWidth(0.2); doc.setDrawColor(120); doc.line(15, y, 195, y); y += 6; };
+  // 1. Identificação
+  tituloSecao('1. IDENTIFICAÇÃO');
+  const ident = [['Projeto', PROJ || '—', 'Realce', realce || '—'], ['Tol. planta', 'até ' + f3(r.tolP) + ' m', 'Tol. 3D', 'até ' + f3(r.tol3) + ' m'], ['Constante X/Y', bcFmt(r.constante).replace(/,000$/, '') + ' (descontada)', 'Elaborado por', quem || '—']];
+  doc.setFontSize(9);
+  ident.forEach(row=>{ const rh = Math.max(7, doc.splitTextToSize(row[1], 51).length * 4 + 3);
+    doc.setFillColor(...CINZA); doc.rect(15, y, 28, rh, 'F'); doc.rect(98, y, 40, rh, 'F');
+    doc.setDrawColor(120); doc.rect(15, y, 180, rh); [43, 98, 138].forEach(x=> doc.line(x, y, x, y + rh));
+    doc.setFont('helvetica', 'bold'); doc.text(row[0], 17, y + 4.6); doc.text(row[2], 100, y + 4.6);
+    doc.setFont('helvetica', 'normal'); doc.text(doc.splitTextToSize(row[1], 51), 45, y + 4.6); doc.text(doc.splitTextToSize(row[3], 53), 140, y + 4.6); y += rh; });
+  y += 6;
+  // 2. Resumo
+  tituloSecao('2. RESUMO GERAL');
+  const colR = [['Leques conferidos', String(r.grupos.length)], ['Furos conferidos', String(r.total)], ['Dentro da tolerância', String(r.total - r.fora)], ['Fora da tolerância', String(r.fora)]], wR = 180 / colR.length;
+  doc.setDrawColor(120); doc.setFontSize(8.5);
+  colR.forEach(([rot, v], k)=>{ const x = 15 + k * wR; doc.setFillColor(...CINZA); doc.rect(x, y, wR, 6, 'FD'); doc.rect(x, y + 6, wR, 8, 'D');
+    doc.setFont('helvetica', 'bold'); doc.setTextColor(PRETO); doc.text(rot, x + wR / 2, y + 4.1, { align:'center' }); doc.setFontSize(11);
+    if(k === 3 && r.fora) doc.setTextColor(...VERM); doc.text(v, x + wR / 2, y + 12, { align:'center' }); doc.setTextColor(PRETO); doc.setFontSize(8.5); });
+  y += 20;
+  // 3. Conferência por leque
+  tituloSecao('3. CONFERÊNCIA POR LEQUE');
+  // tabela genérica: X = limites das colunas, cab = títulos, linhas = [[células], { fill, cores }]
+  const tabela = (X, cab, linhas, estilo)=>{
+    const n = X.length - 1, desenharCab = ()=>{ doc.setFillColor(...CINZA2); doc.setDrawColor(0); doc.rect(15, y, 180, 8, 'FD'); doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5); doc.setTextColor(PRETO);
+      cab.forEach((t, c)=>{ if(c) doc.line(X[c], y, X[c], y + 8); if(c === 0) doc.text(t, X[c] + 2, y + 5.2); else doc.text(t, X[c + 1] - 2, y + 5.2, { align:'right' }); }); y += 8; };
+    if(y + 8 + 5.6 > 281){ doc.addPage(); y = 20; }
+    desenharCab();
+    linhas.forEach(([cel, op])=>{ op = op || {}; const rh = 5.6;
+      if(y + rh > 281){ doc.addPage(); y = 20; desenharCab(); }
+      if(op.fill){ doc.setFillColor(...op.fill); doc.rect(15, y, 180, rh, 'F'); }
+      doc.setDrawColor(150); doc.rect(15, y, 180, rh); for(let c = 1; c < n; c++) doc.line(X[c], y, X[c], y + rh);
+      cel.forEach((t, c)=>{ if(t === '' || t == null) return; const cor = (op.cores && op.cores[c]) || PRETO;
+        doc.setFont('helvetica', (c === 0 || (op.negrito && op.negrito[c])) ? 'bold' : 'normal'); doc.setFontSize(8.5); doc.setTextColor(...(Array.isArray(cor) ? cor : [cor, cor, cor]));
+        if(c === 0) doc.text(String(t), X[c] + 2, y + rh - 1.8); else doc.text(String(t), X[c + 1] - 2, y + rh - 1.8, { align:'right' }); });
+      y += rh; });
+    doc.setTextColor(PRETO);
+  };
+  r.grupos.forEach(g=>{
+    if(y > 245){ doc.addPage(); y = 20; }
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5); doc.setTextColor(PRETO);
+    doc.text(`Leque ${g.nome}  —  ${g.n} ${g.n === 1 ? 'furo' : 'furos'}  ·  ${g.fora ? g.fora + ' fora da tolerância' : 'todos dentro da tolerância'}`, 15, y); y += 3.5;
+    const X = [15, 35, 62, 89, 116, 143, 170, 195];   // FURO | DIF. X | DIF. Y | DIF. Z | PLANTA | 3D | STATUS
+    tabela(X, ['FURO', 'DIF. X (m)', 'DIF. Y (m)', 'DIF. Z (m)', 'PLANTA (m)', '3D (m)', 'STATUS'], g.linhas.map(l=>{
+      const fp = l.planta > r.tolP + 1e-9, f3d = l.d3 > r.tol3 + 1e-9;
+      return [['F' + l.num, fs3(l.dx), fs3(l.dy), fs3(l.dz), f3(l.planta), f3(l.d3), l.ok ? 'OK' : 'FORA'], { fill: l.ok ? null : [253, 236, 234], cores: { 4: fp ? VERM : PRETO, 5: f3d ? VERM : PRETO, 6: l.ok ? VERDE : VERM }, negrito: { 4:1, 5:1, 6:1 } }];
+    }));
+    if(g.alertaZ){ y += 1.5; doc.setFont('helvetica', 'italic'); doc.setFontSize(8); doc.setTextColor(122, 82, 0);
+      const t = doc.splitTextToSize(`Atenção: todos os furos com diferença em Z ${g.mediaDz > 0 ? 'positiva' : 'negativa'} (média ${fs3(g.mediaDz)} m). Possível erro sistemático de cota (altura do prisma/instrumento ou nível do piso).`, 180);
+      if(y + t.length * 3.6 > 284){ doc.addPage(); y = 20; } doc.text(t, 15, y + 2.5); y += t.length * 3.6 + 1.5; doc.setTextColor(PRETO); }
+    if(comCoord){ y += 3; if(y + 2.5 + 8 + 5.6 * Math.min(g.linhas.length, 3) > 281){ doc.addPage(); y = 20; } doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.text(`Coordenadas — ${g.nome} (m)`, 15, y); y += 2.5;
+      tabela([15, 33, 59.5, 86, 112.5, 139, 165, 195], ['FURO', 'X PROJ.', 'Y PROJ.', 'Z PROJ.', 'X LEV.', 'Y LEV.', 'Z LEV.'].slice(0, 7), g.linhas.map(l=> [['F' + l.num, f3(l.proj.x), f3(l.proj.y), f3(l.proj.z), f3(l.lev.x), f3(l.lev.y), f3(l.lev.z)]])); }
+    y += 7;
+  });
+  // 4. Furos sem par
+  if(r.semLev.length || r.semProj.length){
+    tituloSecao('4. FUROS SEM PAR'); doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5);
+    [['Projeto sem levantamento', r.semLev.map(f=> f.leque + ' F' + f.num)], ['Levantado sem projeto', r.semProj.map(p=> p.nome)]].forEach(([t, lst])=>{ if(!lst.length) return;
+      const tx = doc.splitTextToSize(`${t}: ${lst.join(', ')}`, 180); if(y + tx.length * 4 > 284){ doc.addPage(); y = 20; } doc.text(tx, 15, y); y += tx.length * 4 + 2; });
+    y += 4;
+  }
+  // Nota e assinatura
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(80);
+  const nota = doc.splitTextToSize('Diferença = coordenada levantada - coordenada de projeto, em metros. Planta = distância horizontal entre a boca levantada e a de projeto (X e Y); 3D = distância considerando também a cota (Z). Valores em vermelho estão acima da tolerância.', 180);
+  if(y + nota.length * 3.4 + 22 > 284){ doc.addPage(); y = 20; }
+  doc.text(nota, 15, y); y += nota.length * 3.4 + 12; doc.setTextColor(PRETO);
+  doc.setDrawColor(0); doc.line(15, y, 85, y); doc.setFontSize(8.5); doc.setFont('helvetica', 'bold'); if(quem){ doc.text(quem, 15, y + 4.5); } doc.setFont('helvetica', 'normal'); doc.setTextColor(90); doc.text('Elaborado por  ·  ' + hoje, 15, y + (quem ? 8.5 : 4.5)); doc.setTextColor(PRETO);
+  adicionarMarcaDaguaPDF(doc);
+  adicionarNumeracaoPaginas(doc);
+  const np = doc.getNumberOfPages();
+  for(let p = 1; p <= np; p++){ doc.setPage(p); doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(110); doc.setDrawColor(180); doc.line(15, 289, 195, 289);
+    doc.text('Relatório de Conferência de Bocas de Furo' + (realce ? '  ·  ' + realce : '') + (PROJ ? '  ·  ' + PROJ : '') + '  ·  Emitido em ' + hoje, 15, 293.5); doc.setTextColor(PRETO); }
+  const d = new Date(), nome = `conferencia_bocas${realce ? '_' + bcSlug(realce) : ''}_${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.pdf`;
+  await baixarOuCompartilharPDF(doc, nome, true);
+  showToast('Relatório em PDF gerado.', { tipo:'ok' });
+}
+
 async function bcImagemRelatorio(){
   const c = bcCalcular(); if(!c.total){ showToast('Nada para exportar: confira ao menos um furo.', { tipo:'aviso' }); return; }
   if(typeof html2canvas !== 'function'){ showToast('A biblioteca de imagem não carregou (precisa de internet na primeira vez).', { tipo:'aviso' }); return; }
