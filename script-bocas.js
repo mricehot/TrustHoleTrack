@@ -62,7 +62,8 @@ function bcLerLevant(txt, constante){
   const pontos = [], erros = [];
   String(txt || '').split(/\r?\n/).forEach((ln, i)=>{
     if(!ln.trim()) return;
-    const c = ln.split(';').map(x=>x.trim());
+    // separador: ';' (estação) ou tabulação/espaços (copiado da planilha)
+    const c = (ln.includes(';') ? ln.split(';') : ln.trim().split(/[\t ]+/)).map(x=>x.trim());
     const m = c[0].match(/^(.+?)[-_ ]?F0*(\d+)$/i);
     const x = bcNum(c[1]), y = bcNum(c[2]), z = bcNum(c[3]);
     if(!m || isNaN(x) || isNaN(y) || isNaN(z)){ erros.push(`Levantamento, linha ${i + 1}: "${ln.trim().slice(0, 40)}" não segue o formato LQ05F1;X;Y;Z.`); return; }
@@ -189,7 +190,7 @@ function bcMontar(){
         <details class="bc-colar"><summary>Ou colar o texto do Datamine e da estação</summary>
         <div class="bc-entradas">
           <label>1 · Projeto (Datamine, colunas com tabulação)<textarea id="bc-proj" rows="7" spellcheck="false" placeholder="XP  YP  ZP  PTN  PVALUE  BHID  FROM  TO  LENGTH  X  Y  Z  A0  B0"></textarea></label>
-          <label>2 · Levantamento (estação, separado por ;)<textarea id="bc-lev" rows="7" spellcheck="false" placeholder="LQ05F1;110990.3260;112943.8128;282.5538;;;;;;;;;"></textarea></label>
+          <label>2 · Levantamento (estação: separado por ; ou por tabulação/espaço)<textarea id="bc-lev" rows="7" spellcheck="false" placeholder="LQ05F1;110990.3260;112943.8128;282.5538;;;;;;;;;"></textarea></label>
         </div></details>
         <div class="bc-acoes">
           <button type="button" class="btn-primary" onclick="bcRender()">Conferir</button>
