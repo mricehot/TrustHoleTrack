@@ -3,7 +3,7 @@
 // estação total e mostra o desvio. Tudo roda no aparelho: nada é enviado ao servidor.
 // Precisão completa na memória; arredonda só na exibição (3 casas).
 const BC_LS = 'bocas_conferencia_v1';
-const BC_VERSAO = '10';   // aparece no rodapé da tela para confirmar qual versão está carregada
+const BC_VERSAO = '11';   // aparece no rodapé da tela para confirmar qual versão está carregada
 const BC_PADRAO = { constante:'110000', tolPlanta:'0,50', tol3d:'0,50', projeto:'', levant:'', manual:[], coordRel:false };
 const BC_EXEMPLO = {
   projeto: '990.45126523\t2943.62492397\t282.88982846\t1\t36\tLQ05\t0\t16.25\t16.25\t0\t0\t0\t287\t85.32\n'
@@ -405,7 +405,7 @@ function bcHtmlRelatorio(comCoord){
     return `<div style="margin-top:18px;border:1px solid ${LN};border-radius:8px;padding:14px 16px;background:#fff;">
       <table style="border-collapse:collapse;margin-bottom:10px;"><tr>
         <td style="padding:0 26px 0 0;vertical-align:middle;font:800 24px ${F};color:${INK};">${bcEsc(g.nome)}</td>
-        ${kpi('Furos', g.n)}${kpi('Fora da tolerância', g.fora, g.fora ? BAD : OK)}${kpi('Maior planta', bcFmt(g.maxPlanta) + ' m')}${kpi('Maior 3D', bcFmt(g.max3d) + ' m')}
+        ${kpi('Furos', g.n)}${kpi('Fora da tolerância', g.fora, g.fora ? BAD : OK)}
       </tr></table>
       <table style="border-collapse:collapse;width:100%;"><thead>${cab}</thead><tbody>${linhas}</tbody></table>${alerta}</div>`;
   }).join('');
