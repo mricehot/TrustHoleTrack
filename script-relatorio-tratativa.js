@@ -67,7 +67,7 @@ function imagemTratadosCanvas(g){
     c.fillStyle = '#222'; c.font = `700 14px ${F}`; c.fillText('✓', x + 12, y + 24);
     c.fillStyle = '#18202b'; c.font = `700 22px ${F}`; c.fillText(l.codigo, x + 32, y + 26);
     c.fillStyle = '#18202b'; c.font = `600 17px ${F}`; c.fillText(fmtM(metrosDoLeque(l)) + ' m', x + 12, y + 50);
-    c.fillStyle = '#5b6878'; c.font = `500 14px ${F}`; c.fillText(fmtDataBR(l.tratadoEm), x + 12, y + 68);
+    c.fillStyle = '#5b6878'; c.font = `500 14px ${F}`; c.fillText(fmtDataBR(l.tratadoEm) + (l.tratadoPor ? ' · ' + l.tratadoPor : ''), x + 12, y + 68, CW - 24);
   });
   return cv;
 }
@@ -114,16 +114,16 @@ async function exportarRelatorioTratativaPDF(anelIds, opc){
   y += 20;
   // 3. Detalhamento por realce (uma linha por leque)
   tituloSecao('3. LEQUES TRATADOS');
-  const X = [15, 37, 55, 68, 92, 116, 136, 158, 195];  // limites das colunas
+  const X = [15, 33, 49, 73, 84, 104, 124, 141, 158, 195];  // limites das colunas
   const cab = ()=>{ doc.setFillColor(...CINZA2); doc.setDrawColor(0); doc.rect(15, y, 180, 8, 'FD'); doc.setFont('helvetica','bold'); doc.setFontSize(7.5);
-    [['LEQUE',0,'l'], ['DATA',1,'l'], ['FUROS',2,'r'], ['PLAN. (m)',3,'r'], ['EXEC. (m)',4,'r'], ['DIF. (m)',5,'r'], ['DESV. (cm)',6,'r'], ['OBSERVAÇÃO',7,'l']].forEach(([t, c, al])=>{
+    [['LEQUE',0,'l'], ['DATA',1,'l'], ['TRATADO POR',2,'l'], ['FUROS',3,'r'], ['PLAN. (m)',4,'r'], ['EXEC. (m)',5,'r'], ['DIF. (m)',6,'r'], ['DESV. (cm)',7,'r'], ['OBSERVAÇÃO',8,'l']].forEach(([t, c, al])=>{
       if(c) doc.line(X[c], y, X[c], y + 8); if(al === 'r') doc.text(t, X[c + 1] - 2, y + 5.2, { align:'right' }); else doc.text(t, X[c] + 2, y + 5.2); }); y += 8; doc.setFont('helvetica','normal'); doc.setFontSize(8.5); };
   const linha = (cel, opc)=>{ opc = opc || {}; const rh = opc.h || 5.6;
     if(y + rh > 281){ doc.addPage(); y = 20; cab(); }
     if(opc.fill){ doc.setFillColor(...opc.fill); doc.rect(15, y, 180, rh, 'F'); }
-    doc.setDrawColor(150); doc.rect(15, y, 180, rh); for(let c = 1; c < 8; c++) if(!(opc.junta && c < opc.junta)) doc.line(X[c], y, X[c], y + rh);
+    doc.setDrawColor(150); doc.rect(15, y, 180, rh); for(let c = 1; c < 9; c++) if(!(opc.junta && c < opc.junta)) doc.line(X[c], y, X[c], y + rh);
     doc.setFont('helvetica', opc.bold ? 'bold' : 'normal'); doc.setFontSize(8.5);
-    cel.forEach((t, c)=>{ if(t === '' || t == null) return; const dir = c >= 2 && c <= 6;
+    cel.forEach((t, c)=>{ if(t === '' || t == null) return; const dir = c >= 3 && c <= 7;
       if(dir) doc.text(String(t), X[c + 1] - 2, y + rh - 1.8, { align:'right' });
       else { if(c === 0 && !opc.bold) doc.setFont('helvetica','bold'); const txt = opc.junta && c === 0 ? String(t) : doc.splitTextToSize(String(t), X[c + 1] - X[c] - 3)[0]; doc.text(txt, X[c] + 2, y + rh - 1.8); if(c === 0 && !opc.bold) doc.setFont('helvetica','normal'); } });
     y += rh; };
@@ -137,10 +137,10 @@ async function exportarRelatorioTratativaPDF(anelIds, opc){
       const desv = l.furosLista.filter(f=>f.desvio != null).map(f=> Math.abs(f.desvio)), obsCont = {};
       l.furosLista.forEach(f=>{ if(f.obs) obsCont[f.obs] = (obsCont[f.obs] || 0) + 1; });
       const obsTxt = Object.entries(obsCont).map(([k, n])=> `${n} ${k.toLowerCase()}`).join(' · ');
-      linha([l.codigo, fmtDataBR(l.tratadoEm), String(l.uteis), fmtM(l.esp), l.real > 0 ? fmtM(l.real) : '—', l.real > 0 ? sinal(l.real - l.espMed) + (part ? '*' : '') : '—', desv.length ? fmtM(Math.max(...desv)) : '—', obsTxt]);
+      linha([l.codigo, fmtDataBR(l.tratadoEm), l.tratadoPor || '—', String(l.uteis), fmtM(l.esp), l.real > 0 ? fmtM(l.real) : '—', l.real > 0 ? sinal(l.real - l.espMed) + (part ? '*' : '') : '—', desv.length ? fmtM(Math.max(...desv)) : '—', obsTxt]);
     });
     const tp = g.leques.reduce((t,l)=> t + l.esp, 0), te = g.leques.reduce((t,l)=> t + l.real, 0), td = g.leques.reduce((t,l)=> t + (l.real > 0 ? l.real - l.espMed : 0), 0), tf = g.leques.reduce((t,l)=> t + l.uteis, 0);
-    linha([`Total (${g.leques.length} ${g.leques.length === 1 ? 'leque' : 'leques'})`, '', String(tf), fmtM(tp), fmtM(te), sinal(td), '', ''], { bold:true, fill: CINZA2, junta: 2, h: 6 });
+    linha([`Total (${g.leques.length} ${g.leques.length === 1 ? 'leque' : 'leques'})`, '', '', String(tf), fmtM(tp), fmtM(te), sinal(td), '', ''], { bold:true, fill: CINZA2, junta: 3, h: 6 });
     y += 6;
   });
   // 4. Diferença de collar (boca levantada - projeto), uma tabela por leque, vinda da Conferência de Bocas
@@ -214,11 +214,11 @@ function exportarRelatorioTratativaCSV(anelIds){
   const grupos = linhasTratados(anelIds);
   if(!grupos.length){ showToast('Nenhum leque tratado nos realces escolhidos.', { tipo:'aviso' }); return; }
   const q = v => { const s = String(v ?? ''); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g,'""') + '"' : s; };
-  const L = [['Realce','Leque','Furo','Metros','Data']];
+  const L = [['Realce','Leque','Furo','Metros','Data','Tratado por']];
   const nm = v => String(Math.round(Number(v || 0) * 10) / 10).replace('.', ',');
   grupos.forEach(g=> g.leques.forEach(l=>{
-    l.furosLista.forEach(f=> L.push([g.realce.nome, l.codigo, 'F' + f.numero, f.obst ? 'obstruído' : nm(f.metros), fmtDataBR(l.tratadoEm)]));
-    L.push([g.realce.nome, l.codigo, 'TOTAL DO LEQUE', nm(metrosDoLeque(l)), fmtDataBR(l.tratadoEm)]);
+    l.furosLista.forEach(f=> L.push([g.realce.nome, l.codigo, 'F' + f.numero, f.obst ? 'obstruído' : nm(f.metros), fmtDataBR(l.tratadoEm), l.tratadoPor || '']));
+    L.push([g.realce.nome, l.codigo, 'TOTAL DO LEQUE', nm(metrosDoLeque(l)), fmtDataBR(l.tratadoEm), l.tratadoPor || '']);
   }));
   const csv = '\ufeff' + L.map(r=> r.map(q).join(';')).join('\r\n');
   const url = URL.createObjectURL(new Blob([csv], { type:'text/csv;charset=utf-8' }));
@@ -260,7 +260,7 @@ function dadosFechamentoMensal(ym){
   envios.forEach(e=>{ const k = e.anelRotulo || 'Sem realce'; const r = porRealce.get(k) || { realce:k, envios:0, metros:0 }; r.envios++; r.metros += e.metragem; porRealce.set(k, r); });
   const escopo = aneis.map(a=>a.id); // todos os projetos
   const tratados = [];
-  dadosRelatorioTratativa(escopo).realces.forEach(r=> r.leques.forEach(l=>{ if(l.status === 'Tratado' && l.tratadoEm && l.tratadoEm.slice(0,7) === ym) tratados.push({ realce:r.realce.nome, codigo:l.codigo, metros:metrosDoLeque(l), data:l.tratadoEm }); }));
+  dadosRelatorioTratativa(escopo).realces.forEach(r=> r.leques.forEach(l=>{ if(l.status === 'Tratado' && l.tratadoEm && l.tratadoEm.slice(0,7) === ym) tratados.push({ realce:r.realce.nome, codigo:l.codigo, metros:metrosDoLeque(l), por:l.tratadoPor || '', data:l.tratadoEm }); }));
   tratados.sort((a,b)=> String(a.data).localeCompare(String(b.data)) || a.realce.localeCompare(b.realce, undefined, { numeric:true }) || a.codigo.localeCompare(b.codigo, undefined, { numeric:true }));
   return { ym, envios, resumo:[...porRealce.values()], tratados,
     metrosEnviados: envios.reduce((s,e)=> s + e.metragem, 0), metrosTratados: tratados.reduce((s,l)=> s + l.metros, 0) };
@@ -327,8 +327,8 @@ function exportarFechamentoMensalCSV(ym){
   const d = dadosFechamentoMensal(ym), n = v => String(Math.round(Number(v || 0) * 10) / 10).replace('.', ','), q = v => { const s = String(v ?? ''); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g,'""') + '"' : s; };
   const L = [[`FECHAMENTO MENSAL — ${rotuloMesEnvio(ym)}`], [], ['ENVIOS'], ['Data','Realce','Leques','Metragem (m)','Observação']];
   d.envios.forEach(e=> L.push([e.data.slice(8,10) + '/' + e.data.slice(5,7) + '/' + e.data.slice(0,4), e.anelRotulo, e.leques, n(e.metragem), e.observacao]));
-  L.push(['Total enviado','','',n(d.metrosEnviados)], [], ['LEQUES TRATADOS NO MÊS'], ['Data','Realce','Leque','Metros']);
-  d.tratados.forEach(l=> L.push([fmtDataBR(l.data), l.realce, l.codigo, n(l.metros)]));
+  L.push(['Total enviado','','',n(d.metrosEnviados)], [], ['LEQUES TRATADOS NO MÊS'], ['Data','Realce','Leque','Metros','Tratado por']);
+  d.tratados.forEach(l=> L.push([fmtDataBR(l.data), l.realce, l.codigo, n(l.metros), l.por]));
   L.push(['Total tratado','','',n(d.metrosTratados)]);
   const url = URL.createObjectURL(new Blob(['﻿' + L.map(r=> r.map(q).join(';')).join('\r\n')], { type:'text/csv;charset=utf-8' }));
   const a = document.createElement('a'); a.href = url; a.download = `tratamentos_${ym}.csv`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=> URL.revokeObjectURL(url), 1000);
