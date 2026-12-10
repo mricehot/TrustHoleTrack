@@ -81,7 +81,6 @@ async function r2dUrl(chave){
 
 async function r2dRender(){
   const st = r2dEstado; if(!st) return; const a = aneis.find(x=>x.id === st.anelId); const lista = r2dLequesDoRealce(a.id).filter(e=>e.tratado).sort((x, y)=> r2dJaExportado(x.c) - r2dJaExportado(y.c)); // só os tratados entram; os novos primeiro
-  const collar = await r2dUrl('collar:' + a.id), collarReg = await r2dImg('get', 'collar:' + a.id), collarUsada = collarReg && collarReg.usadaEm ? fmtDataBR(collarReg.usadaEm) : '';
   const geral = await r2dUrl('geral:' + a.id), geralReg = await r2dImg('get', 'geral:' + a.id), geralUsada = geralReg && geralReg.usadaEm ? fmtDataBR(geralReg.usadaEm) : '';
   const nNovos = lista.filter(e=>!r2dJaExportado(e.c)).length;
   const linhas = [];
@@ -107,18 +106,14 @@ async function r2dRender(){
   }
   el('modal-root').innerHTML = `<div class="modal-overlay" id="modal-overlay"><div class="modal-box modal-box-larga r2d-box">
     <p style="font-weight:700;margin:0 0 4px;">Relatório 2D · ${escHtml(a.nome)}</p>
-    <div class="hint" style="margin-bottom:10px;">Página 1: imagem geral dos leques. Depois, uma página por leque tratado, com a imagem e a tabela. No fim, a imagem do collar. As imagens ficam guardadas neste aparelho.</div>
+    <div class="hint" style="margin-bottom:10px;">Página 1: imagem geral dos leques. Depois, uma página por leque tratado, com a imagem e a tabela. A diferença de collar entra na página de cada leque. As imagens ficam guardadas neste aparelho.</div>
     <label class="r2d-proj" for="r2d-projeto"><b>Projeto</b> <small>(aparece no cabeçalho do PDF; deixe vazio para não mostrar)</small></label>
     <input type="text" id="r2d-projeto" maxlength="80" value="${escHtml(st.projeto || '')}" placeholder="Ex.: ERO – Pilar" autocomplete="off">
     <div class="r2d-geral"><b>1 · Imagem geral dos leques</b>
       ${geralUsada ? `<div class="r2d-aviso">⚠ Esta imagem já foi usada no relatório de ${geralUsada}. Anexe a imagem com os leques deste relatório.</div>` : ''}
       ${geral ? `<img src="${geral}" alt="imagem geral dos leques">` : '<div class="r2d-img-vazia">Anexe a imagem com todos os leques do realce</div>'}
       <div class="r2d-img-acoes"><button type="button" class="steel" data-r2d-anexar="geral:${a.id}">${geral ? 'Trocar imagem' : 'Anexar imagem'}</button>${geral ? `<button type="button" class="ghost" data-r2d-remover="geral:${a.id}">Remover</button>` : ''}</div></div>
-    <div class="r2d-geral"><b>2 · Imagem do collar <small class="hint">(uma só para todo o relatório; vai no fim do PDF)</small></b>
-      ${collarUsada ? `<div class="r2d-aviso">⚠ Esta imagem já foi usada no relatório de ${collarUsada}. Anexe a imagem do collar deste relatório.</div>` : ''}
-      ${collar ? `<img src="${collar}" alt="imagem do collar">` : '<div class="r2d-img-vazia">Anexe a imagem do collar</div>'}
-      <div class="r2d-img-acoes"><button type="button" class="steel" data-r2d-anexar="collar:${a.id}">${collar ? 'Trocar imagem' : 'Anexar imagem'}</button>${collar ? `<button type="button" class="ghost" data-r2d-remover="collar:${a.id}">Remover</button>` : ''}</div></div>
-    <b style="display:block;margin:12px 0 4px;">3 · Leques tratados <span id="r2d-cont">(${lista.filter(e=>st.incluir.has(e.c.id)).length} de ${lista.length} no relatório)</span></b>
+    <b style="display:block;margin:12px 0 4px;">2 · Leques tratados <span id="r2d-cont">(${lista.filter(e=>st.incluir.has(e.c.id)).length} de ${lista.length} no relatório)</span></b>
     <div class="rel-atalhos"><button type="button" class="ghost" id="r2d-novos">Só os novos (${nNovos})</button><button type="button" class="ghost" id="r2d-todos">Marcar todos</button><button type="button" class="ghost" id="r2d-nenhum">Desmarcar todos</button></div>
     <div class="r2d-lista">${linhas.join('')}</div>
     <input type="file" id="r2d-arq" accept="image/*" hidden>
@@ -299,11 +294,8 @@ async function gerarRelatorio2DPDF(){
     }
   }
   // A tabela de collar já vai embutida em cada página de leque (vem do checklist / Conferência de Bocas): não há mais imagem de tabela anexada.
-  const regCollar = await r2dImg('get', 'collar:' + a.id);
-  if(regCollar){ novaPagina(); cab(''); infoLinha(); doc.setFont(undefined,'bold'); doc.setFontSize(11); doc.text('COLLAR', 15, 40); await imagem(regCollar, 15, 46, 180, 285 - 46); }
   await baixarOuCompartilharPDF(doc, `relatorio-2d_${String(NOME).replace(/[^\w-]+/g,'_')}_${new Date().toISOString().slice(0,10)}.pdf`, true);
   r2dSalvarExportados(lista);
-  if(regCollar){ regCollar.usadaEm = new Date().toISOString(); await r2dImg('put', 'collar:' + a.id, regCollar); delete st.urls['collar:' + a.id]; }
   if(geral){ geral.usadaEm = new Date().toISOString(); await r2dImg('put', 'geral:' + a.id, geral); delete st.urls['geral:' + a.id]; }
   showToast('Relatório 2D gerado.', { tipo:'ok' });
   if(r2dEstado) r2dRender();
