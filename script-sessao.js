@@ -167,6 +167,8 @@ async function criarConta(){
   ok.textContent = 'Conta criada! Se pedir, confirme o e-mail. Depois, o gestor precisa liberar seu acesso.';
 }
 el('btn-abrir-cadastro').addEventListener('click', ()=> alternarCadastro(true));
+// Vindo da landing page (index.html#criar-conta): já abre o formulário de cadastro.
+if(location.hash === '#criar-conta') setTimeout(()=>{ if(el('login-screen').style.display !== 'none') alternarCadastro(true); }, 600);
 el('btn-voltar-login').addEventListener('click', ()=> alternarCadastro(false));
 el('btn-cadastrar').addEventListener('click', criarConta);
 ['cad-nome','cad-email','cad-senha','cad-senha2'].forEach(id=>{
