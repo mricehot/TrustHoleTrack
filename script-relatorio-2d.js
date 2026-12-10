@@ -86,19 +86,17 @@ async function r2dRender(){
   const nNovos = lista.filter(e=>!r2dJaExportado(e.c)).length;
   const linhas = [];
   for(const e of lista){
-    const id = e.c.id, cava = e.c.tipo === 'cava', cod = codigoLequeCk(e.c), url = await r2dUrl('leque:' + id), urlTab = cava ? await r2dUrl('tabela:' + id) : null, aberto = st.aberto === id, fs = checklistFurosDoLeque(id).slice().sort((x,y)=> String(x.numero).localeCompare(String(y.numero), undefined, { numeric:true }));
+    const id = e.c.id, cava = e.c.tipo === 'cava', cod = codigoLequeCk(e.c), url = await r2dUrl('leque:' + id), aberto = st.aberto === id, fs = checklistFurosDoLeque(id).slice().sort((x,y)=> String(x.numero).localeCompare(String(y.numero), undefined, { numeric:true }));
     linhas.push(`<div class="r2d-leque ${aberto ? 'aberto' : ''}">
       <div class="r2d-l1">
         <label class="r2d-inc"><input type="checkbox" data-r2d-inc="${id}" ${st.incluir.has(id) ? 'checked' : ''}><b class="r2d-cod">${escHtml(cod)}</b></label>
         <span class="r2d-sit ok">tratado${e.c.tratadoEm ? ' ' + fmtDataBR(e.c.tratadoEm) : ''}</span>${r2dJaExportado(e.c) ? `<span class="r2d-exp" title="já saiu em um relatório 2D">📄 exportado ${fmtDataBR(r2dExportados()[e.c.id].em)}</span>` : '<span class="r2d-novo">novo</span>'}
-        <span class="r2d-img-st">${url ? '🖼 imagem ✓' : 'sem imagem'}${urlTab ? ' · 🧾 tabela ✓' : ''}</span>
+        <span class="r2d-img-st">${url ? '🖼 imagem ✓' : 'sem imagem'}</span>
         <button type="button" class="ghost" data-r2d-abrir="${id}" aria-expanded="${aberto}">${aberto ? 'Fechar ▲' : 'Imagem e tabela ▼'}</button>
       </div>
       ${aberto ? `<div class="r2d-corpo">
         <div class="r2d-img-linha">${url ? `<img src="${url}" alt="imagem do ${escHtml(cod)}">` : `<div class="r2d-img-vazia">${cava ? 'Anexe a imagem do realce' : 'Anexe a imagem deste leque'}</div>`}
           <div class="r2d-img-acoes"><button type="button" class="steel" data-r2d-anexar="leque:${id}">${url ? 'Trocar imagem' : 'Anexar imagem'}</button>${url ? `<button type="button" class="ghost" data-r2d-remover="leque:${id}">Remover</button>` : ''}</div></div>
-        ${cava ? `<div class="r2d-img-linha r2d-img-tabela"><div class="dl-img-rot">🖼 Imagem da tabela <small class="hint">(vai no fim do relatório em PDF)</small></div>${urlTab ? `<img src="${urlTab}" alt="imagem da tabela">` : '<div class="r2d-img-vazia">Anexe a imagem da tabela</div>'}
-          <div class="r2d-img-acoes"><button type="button" class="steel" data-r2d-anexar="tabela:${id}">${urlTab ? 'Trocar imagem da tabela' : 'Anexar imagem da tabela'}</button>${urlTab ? `<button type="button" class="ghost" data-r2d-remover="tabela:${id}">Remover</button>` : ''}</div></div>` : ''}
         <div class="r2d-tab-scroll"><table class="r2d-tab"><thead><tr><th>Furo</th><th>Planejado (m)</th><th>Executado (m)</th><th>Desvio (cm)</th><th>Observação</th></tr></thead><tbody>
           ${fs.map(f=>`<tr data-furo="${f.id}"><td><b>${escHtml(String(f.numero))}</b></td><td>${r2dNum(f.metragemEsperada)}</td>
             <td><input inputmode="decimal" data-r2d-campo="metragem" value="${r2dNum(f.metragem > 0 ? f.metragem : '')}" aria-label="Executado do furo ${escHtml(String(f.numero))}"></td>
@@ -176,14 +174,11 @@ async function dlRender(){
   const a = aneis.find(x=>x.id === c.anelId) || { nome:'' }, cod = codigoLequeCk(c);
   if(st.url === undefined){ const v = await r2dImg('get', 'leque:' + c.id); st.url = v && v.blob ? URL.createObjectURL(v.blob) : null; }
   const cava = c.tipo === 'cava';
-  if(cava && st.urlTab === undefined){ const v = await r2dImg('get', 'tabela:' + c.id); st.urlTab = v && v.blob ? URL.createObjectURL(v.blob) : null; }
   const fs = checklistFurosDoLeque(c.id).slice().sort((x,y)=> String(x.numero).localeCompare(String(y.numero), undefined, { numeric:true }));
   el('modal-root').innerHTML = `<div class="modal-overlay" id="modal-overlay"><div class="modal-box modal-box-larga r2d-box dl-box">
     <p style="font-weight:700;margin:0 0 2px;">Dados do leque · ${escHtml(cod)}</p>
     <div class="hint" style="margin-bottom:10px;">${escHtml(a.nome)} · ${c.tratado ? 'tratado' + (c.tratadoEm ? ' em ' + fmtDataBR(c.tratadoEm) : '') : 'ainda não marcado como tratado'}. O que você preencher aqui já vai para o Relatório 2D e para o relatório geral.</div>
     <div class="dl-corpo">
-    ${cava ? `<div class="r2d-img-linha dl-img-tabela"><div class="dl-img-rot">🖼 Imagem da tabela <small class="hint">(vai no fim do relatório em PDF)</small></div>${st.urlTab ? `<img src="${st.urlTab}" alt="imagem da tabela">` : '<div class="r2d-img-vazia">Anexe a imagem da tabela</div>'}
-      <div class="r2d-img-acoes"><button type="button" class="steel" data-dl-anexar-tab>${st.urlTab ? 'Trocar imagem' : 'Anexar imagem da tabela'}</button>${st.urlTab ? '<button type="button" class="ghost" data-dl-remover-tab>Remover</button>' : ''}<small class="hint">guardada só neste aparelho</small></div></div>` : ''}
     <div class="r2d-img-linha">${st.url ? `<img src="${st.url}" alt="imagem do ${escHtml(cod)}">` : `<div class="r2d-img-vazia">${cava ? 'Anexe a imagem do realce' : 'Anexe a imagem deste leque'}</div>`}
       <div class="r2d-img-acoes"><button type="button" class="steel" data-dl-anexar>${st.url ? 'Trocar imagem' : 'Anexar imagem'}</button>${st.url ? '<button type="button" class="ghost" data-dl-remover>Remover</button>' : ''}<small class="hint">a imagem fica guardada só neste aparelho</small></div></div>
     <div class="r2d-tab-scroll"><table class="r2d-tab"><colgroup><col style="width:11%"><col style="width:17%"><col style="width:19%"><col style="width:18%"><col style="width:35%"></colgroup><thead><tr><th>Furo</th><th>Plan. (m)</th><th>Exec. (m)</th><th>Desvio (cm)</th><th>Observação</th></tr></thead><tbody>
@@ -193,7 +188,7 @@ async function dlRender(){
         <td><input type="text" data-dl-campo="obsTratamento" maxlength="60" value="${escHtml(r2dObsAuto(f))}" placeholder="Obstruído, Varado…" aria-label="Observação do furo ${escHtml(String(f.numero))}"></td></tr>`).join('') || '<tr><td colspan="5">Esse leque ainda não tem furos.</td></tr>'}
     </tbody></table></div>
     </div>
-    <input type="file" id="dl-arq" accept="image/*" hidden><input type="file" id="dl-arq-tab" accept="image/*" hidden>
+    <input type="file" id="dl-arq" accept="image/*" hidden>
     <div class="modal-actions"><button class="ghost" id="dl-fechar">Fechar</button><button class="ghost dl-salvar" id="dl-salvar" title="guarda o que já foi preenchido, sem marcar o leque como tratado">Salvar parcial</button>${c.tratado ? '' : '<button class="steel" id="dl-tratar">Marcar como tratado</button>'}</div>
   </div></div>`;
 }
@@ -301,13 +296,7 @@ async function gerarRelatorio2DPDF(){
       });
     }
   }
-  // Final do relatório: imagem do collar/tabela, uma página por leque (ou grupo da cava) que tenha a imagem.
-  for(const e of lista.filter(x=>x.c.tipo === 'cava')){
-    const regT = await r2dImg('get', 'tabela:' + e.c.id); if(!regT) continue;
-    novaPagina(); cab(''); infoLinha();
-    doc.setFont(undefined,'bold'); doc.setFontSize(11); doc.text('TABELA', 15, 40);
-    await imagem(regT, 15, 46, 180, 285 - 46);
-  }
+  // A tabela de collar já vai embutida em cada página de leque (vem do checklist / Conferência de Bocas): não há mais imagem de tabela anexada.
   const regCollar = await r2dImg('get', 'collar:' + a.id);
   if(regCollar){ novaPagina(); cab(''); infoLinha(); doc.setFont(undefined,'bold'); doc.setFontSize(11); doc.text('COLLAR', 15, 40); await imagem(regCollar, 15, 46, 180, 285 - 46); }
   await baixarOuCompartilharPDF(doc, `relatorio-2d_${String(NOME).replace(/[^\w-]+/g,'_')}_${new Date().toISOString().slice(0,10)}.pdf`, true);
