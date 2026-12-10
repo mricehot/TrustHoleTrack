@@ -32,7 +32,7 @@ function renderEnvios(){
     const linhas = es.map(e=>`<li class="env-linha">
       <button type="button" class="env-info" onclick="abrirFormEnvio('${e.id}')" aria-label="Editar envio de ${fmtDiaEnvio(e.data)}">
         <b>${fmtDiaEnvio(e.data)}</b>
-        <span class="env-desc">${e2(e.anelRotulo || 'Sem realce')}${e.leques ? ' · ' + e2(e.leques) : ''}${e.observacao ? '<small>' + e2(e.observacao) + '</small>' : ''}</span>
+        <span class="env-desc">${e2(e.anelRotulo || 'Sem realce')}${e.leques ? ' · ' + e2(e.leques) : ''}${e.observacao ? '<small>' + e2(e.observacao) + '</small>' : ''}${e.criadoPor ? '<small class="env-por">Tratado por ' + e2(e.criadoPor) + '</small>' : ''}</span>
         <span class="env-m">${fmtMetEnvio(e.metragem)} m</span>
       </button>
       <button type="button" class="env-pdf" onclick="exportarEnvioPDF('${e.id}')" aria-label="Exportar PDF do envio de ${fmtDiaEnvio(e.data)}" title="PDF deste envio">PDF</button>
