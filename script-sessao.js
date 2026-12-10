@@ -750,11 +750,12 @@ async function carregarUsuariosEmpresa(){
     aplicarPapel();
     try{ localStorage.setItem(USUARIOS_KEY, JSON.stringify(usuariosEmpresa)); }catch(e){}
     if(el('eq-usuarios')) renderUsuariosEquipes();
+    renderGestaoUsuarios();
   }catch(e){}
 }
 // Pedidos de acesso (contas criadas na tela de login, ainda sem empresa) — só o gestor vê.
-async function renderSolicitacoesAcesso(){
-  const box = el('eq-solicitacoes'); if(!box || !ehGestor() || !navigator.onLine) return;
+async function renderSolicitacoesAcesso(box){
+  box = box || el('eq-solicitacoes'); if(!box || !ehGestor() || !navigator.onLine) return;
   const { data, error } = await db.rpc('listar_solicitacoes_acesso');
   if(error || !Array.isArray(data) || !data.length){ box.innerHTML = ''; return; }
   box.innerHTML = `<div class="equipe-edit-item"><p style="font-weight:700;margin:0 0 4px">Solicitações de acesso (${data.length})</p>
@@ -769,7 +770,7 @@ async function renderSolicitacoesAcesso(){
     const { error } = await db.rpc('liberar_usuario', { p_usuario: b.dataset.uid, p_papel: papel });
     if(error){ b.disabled = false; showToast('Não foi possível liberar: ' + error.message, { tipo:'erro' }); return; }
     showToast('Acesso liberado.', { tipo:'ok' });
-    carregarUsuariosEmpresa(); renderSolicitacoesAcesso();
+    carregarUsuariosEmpresa(); renderSolicitacoesAcesso(box);
   }));
   box.querySelectorAll('.sol-recusar').forEach(b=> b.addEventListener('click', async ()=>{
     if(!(await confirmDialog('Recusar e apagar esta solicitação? A conta será excluída.', 'Recusar'))) return;
@@ -777,7 +778,30 @@ async function renderSolicitacoesAcesso(){
     const { error } = await db.rpc('recusar_solicitacao', { p_usuario: b.dataset.uid });
     if(error){ b.disabled = false; showToast('Não foi possível recusar: ' + error.message, { tipo:'erro' }); return; }
     showToast('Solicitação recusada.', { tipo:'ok' });
-    renderSolicitacoesAcesso();
+    renderSolicitacoesAcesso(box);
+  }));
+}
+// Cartão "Gestão de usuários" na aba Config (só gestor): pedidos de acesso + papel de cada usuário.
+function renderGestaoUsuarios(){
+  const card = el('card-gestao-usuarios'), box = el('gestao-usuarios'); if(!card || !box) return;
+  card.hidden = !ehGestor();
+  if(!ehGestor()) return;
+  if(!document.getElementById('gestao-solicitacoes')){
+    box.innerHTML = '<div id="gestao-solicitacoes"></div><div id="gestao-lista"></div>';
+  }
+  renderSolicitacoesAcesso(el('gestao-solicitacoes'));
+  el('gestao-lista').innerHTML = usuariosEmpresa.length ? `<p style="font-weight:700;margin:12px 0 6px">Usuários com acesso</p>` + usuariosEmpresa.map(u=>`<div class="field"><label>${escHtml(u.nome || u.email.split('@')[0])} <small>${escHtml(u.email)}</small></label>
+      <select class="gu-papel" data-uid="${u.id}" aria-label="papel de ${escHtml(u.email)}"><option value="tecnico" ${u.papel!=='gestor'?'selected':''}>Técnico</option><option value="gestor" ${u.papel==='gestor'?'selected':''}>Gestor</option></select></div>`).join('') : '';
+  box.querySelectorAll('.gu-papel').forEach(sel=> sel.addEventListener('change', async ()=>{
+    if(!navigator.onLine){ showToast('Sem sinal: mudar o papel precisa de internet.', { tipo:'aviso' }); renderGestaoUsuarios(); return; }
+    sel.disabled = true;
+    const { error } = await db.rpc('definir_papel_usuario', { p_usuario: sel.dataset.uid, p_papel: sel.value });
+    sel.disabled = false;
+    if(error){ showToast('Não foi possível mudar o papel: ' + error.message, { tipo:'erro' }); renderGestaoUsuarios(); return; }
+    const u = usuariosEmpresa.find(x=>x.id === sel.dataset.uid); if(u) u.papel = sel.value;
+    try{ localStorage.setItem(USUARIOS_KEY, JSON.stringify(usuariosEmpresa)); }catch(e){}
+    aplicarPapel();
+    showToast(sel.value === 'gestor' ? 'Agora é gestor.' : 'Agora é técnico.', { tipo:'ok' });
   }));
 }
 function renderUsuariosEquipes(){
