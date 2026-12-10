@@ -186,7 +186,7 @@ async function exportarRelatorioTratativaPDF(anelIds, opc){
   if(y + nota.length * 3.4 + 22 > 284){ doc.addPage(); y = 20; }
   doc.text(nota, 15, y); y += nota.length * 3.4 + 12; doc.setTextColor(PRETO);
   doc.setDrawColor(0); doc.line(15, y, 85, y); doc.setFontSize(8.5); doc.setFont('helvetica','bold'); if(quem){ doc.text(quem, 15, y + 4.5); } doc.setFont('helvetica','normal'); doc.setTextColor(90); doc.text('Elaborado por  ·  ' + hoje, 15, y + (quem ? 8.5 : 4.5)); doc.setTextColor(PRETO);
-  adicionarMarcaDaguaPDF(doc);
+  adicionarMarcaDaguaPDF(doc, 0.09);
   adicionarNumeracaoPaginas(doc);
   // rodapé de identificação em todas as páginas
   const np = doc.getNumberOfPages();
@@ -318,7 +318,7 @@ async function exportarFechamentoMensalPDF(ym){
     garante(8); doc.setDrawColor(150); doc.line(15, y - 3.4, 195, y - 3.4); doc.setFont(undefined,'bold'); doc.setFontSize(9);
     doc.text(`Total (${d.envios.length} ${d.envios.length === 1 ? 'envio' : 'envios'})`, X.data, y + 1); doc.text(fmtM(d.metrosEnviados), X.m, y + 1, { align:'right' }); doc.setFont(undefined,'normal'); y += 8;
   }
-  adicionarMarcaDaguaPDF(doc); adicionarNumeracaoPaginas(doc);
+  adicionarMarcaDaguaPDF(doc, 0.09); adicionarNumeracaoPaginas(doc);
   await baixarOuCompartilharPDF(doc, `tratamentos_${ym}.pdf`, true);
   showToast('Fechamento mensal gerado.', { tipo:'ok' });
 }
