@@ -263,7 +263,8 @@ async function gerarRelatorio2DPDF(){
     // Diferença de collar (boca levantada - projeto) vinda da Conferência de Bocas: tabela no pé da página, abaixo da tabela de furos.
     const cb = fs.filter(f=> f.bocaDx != null && f.bocaDy != null && f.bocaDz != null), tem = cb.length > 0, hB = 5.4;
     const colH = tem ? 13 + (fs.length + 1) * hB + 1 : 11;
-    const linhaH = 6.2, tabH = (fs.length + 1) * linhaH, fimPag = 285 - colH, yTab = fimPag - tabH, yLeg = yTab - 15;
+    // Se a tabela de furos + a de collar não deixam espaço decente para a imagem (muitos furos), a de collar vai para a página seguinte.
+    const linhaH = 6.2, tabH = (fs.length + 1) * linhaH, colSep = tem && ((285 - colH) - tabH - 15 - 6 - 38 < 75), fimPag = colSep ? 285 : 285 - colH, yTab = fimPag - tabH, yLeg = yTab - 15;
     const reg = await r2dImg('get', 'leque:' + e.c.id);
     await imagem(reg, 15, 38, 180, Math.max(40, yLeg - 6 - 38));
     legenda(yLeg); let y = yTab;
@@ -276,7 +277,8 @@ async function gerarRelatorio2DPDF(){
       x = 15; COLS.forEach(([,w],i)=>{ doc.rect(x, y, w, linhaH); doc.setFont(undefined, i === 3 && cel[i] ? 'bold' : 'normal'); doc.text(cel[i], x + w/2, y + 4.3, { align:'center', maxWidth: w - 2 }); x += w; }); y += linhaH;
     });
     // ---- diferença de collar ----
-    y = 285 - colH + 10; doc.setFont(undefined,'bold'); doc.setFontSize(9); doc.setTextColor(0);
+    if(colSep){ novaPagina(); cab(codigoLequeCk(e.c)); infoLinha(); }
+    y = colSep ? 42 : 285 - colH + 10; doc.setFont(undefined,'bold'); doc.setFontSize(9); doc.setTextColor(0);
     if(!tem){ doc.setFont(undefined,'normal'); doc.setFontSize(8); doc.setTextColor(120); doc.text('Diferença de collar: não conferida (Conferência de Bocas > Gravar no realce).', 15, y); doc.setTextColor(0); }
     else {
       const { p: tp, t3 } = (typeof bocaTolRealce === 'function') ? bocaTolRealce(e.c.anelId || a.id) : { p: 0.5, t3: 0.5 };
