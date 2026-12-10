@@ -1,7 +1,7 @@
 // ---------- Autenticação (Supabase Auth) ----------
 // O app fica travado na tela de login até existir uma sessão válida. As contas são
-// criadas direto no painel do Supabase (Authentication → Users) — não tem cadastro
-// pelo próprio app, de propósito, pra não abrir conta pra qualquer um.
+// criadas pelo próprio app (tela "Criar conta"), mas a conta nasce SEM empresa: o
+// usuário só vê dados depois que um gestor libera o acesso (liberar_usuario).
 let appJaIniciado = false;
 let usuarioAtual = null; // { id, email } — usado pra saber quem pode editar/apagar o quê
 
@@ -42,7 +42,7 @@ function mostrarLogin(mensagemErro){
   el('login-screen').style.display = 'flex';
   el('app-wrap').style.display = 'none';
   const erro = el('login-erro');
-  if(erro) erro.textContent = mensagemErro || '';
+  if(erro){ erro.style.color = 'var(--rust)'; erro.textContent = mensagemErro || ''; }
   el('login-senha').value = '';
 }
 
@@ -73,7 +73,22 @@ function iniciarApp(){
 // (login normal, sessão restaurada, ou cache offline): mostrar o app, carregar a
 // empresa do usuário, e só então liberar o carregamento de dados. Se a conta não
 // tiver empresa vinculada (erro de configuração do administrador), não libera.
+// Conta recém-criada (sem empresa) fica "pendente": não entra até o gestor liberar.
+async function acessoPendente(user){
+  if(!navigator.onLine) return false;
+  try{
+    const { data, error } = await db.from('profiles').select('empresa_id').eq('id', user.id).maybeSingle();
+    if(error) return false;
+    return !data || !data.empresa_id;
+  }catch(e){ return false; }
+}
 async function entrarNoApp(user){
+  if(await acessoPendente(user)){
+    try{ await db.auth.signOut(); }catch(e){}
+    limparSessaoCache();
+    mostrarLogin('Seu acesso ainda não foi liberado pelo gestor. Avise-o e tente de novo depois.');
+    return;
+  }
   mostrarApp(user);
   iniciarApp();
 }
@@ -82,6 +97,7 @@ async function fazerLogin(){
   const email = el('login-email').value.trim();
   const senha = el('login-senha').value;
   if(!email || !senha){
+    el('login-erro').style.color = 'var(--rust)';
     el('login-erro').textContent = 'Preencha e-mail e senha.';
     return;
   }
@@ -93,6 +109,7 @@ async function fazerLogin(){
   btn.disabled = false;
   btn.textContent = textoOriginal;
   if(error){
+    el('login-erro').style.color = 'var(--rust)';
     el('login-erro').textContent = 'E-mail ou senha incorretos.';
     return;
   }
@@ -110,6 +127,51 @@ async function fazerLogout(){
   mostrarLogin();
 }
 
+function alternarCadastro(abrir){
+  el('login-bloco').style.display = abrir ? 'none' : '';
+  el('cadastro-bloco').style.display = abrir ? '' : 'none';
+  el('login-titulo').textContent = abrir ? 'Criar conta' : 'Entrar';
+  el('cad-msg').textContent = ''; el('login-erro').textContent = '';
+  const campo = el(abrir ? 'cad-nome' : 'login-email'); if(campo) campo.focus();
+}
+let cadastrando = false;
+async function criarConta(){
+  if(cadastrando) return;
+  const nome = el('cad-nome').value.trim().slice(0,80);
+  const email = el('cad-email').value.trim();
+  const senha = el('cad-senha').value, senha2 = el('cad-senha2').value;
+  const msg = el('cad-msg');
+  msg.style.color = 'var(--rust)';
+  if(!nome || !email || !senha){ msg.textContent = 'Preencha nome, e-mail e senha.'; return; }
+  if(!/^\S+@\S+\.\S+$/.test(email)){ msg.textContent = 'E-mail inválido.'; return; }
+  if(senha.length < 8){ msg.textContent = 'A senha precisa ter pelo menos 8 caracteres.'; return; }
+  if(senha !== senha2){ msg.textContent = 'As senhas não conferem.'; return; }
+  if(!navigator.onLine){ msg.textContent = 'Sem internet. Crie a conta quando tiver sinal.'; return; }
+  const btn = el('btn-cadastrar'); cadastrando = true; btn.disabled = true;
+  const textoOriginal = btn.textContent; btn.textContent = 'Criando...';
+  const { data, error } = await db.auth.signUp({ email, password: senha, options: { data: { nome } } });
+  cadastrando = false; btn.disabled = false; btn.textContent = textoOriginal;
+  if(error){
+    const m = (error.message || '').toLowerCase();
+    msg.textContent = m.includes('already') || m.includes('registered') ? 'Esse e-mail já tem conta. Use "Entrar".'
+      : m.includes('password') ? 'Senha fraca. Use uma senha maior e mais variada.'
+      : m.includes('signups not allowed') || m.includes('disabled') ? 'Cadastro desativado. Fale com o gestor.'
+      : 'Não foi possível criar a conta. Tente de novo.';
+    return;
+  }
+  // Com sessão aberta (sem confirmação de e-mail), sai: a conta ainda não tem acesso.
+  if(data && data.session){ try{ await db.auth.signOut(); }catch(e){} limparSessaoCache(); }
+  ['cad-nome','cad-email','cad-senha','cad-senha2'].forEach(id=> el(id).value = '');
+  alternarCadastro(false);
+  const ok = el('login-erro'); ok.style.color = 'var(--steel, #2f6f9f)';
+  ok.textContent = 'Conta criada! Se pedir, confirme o e-mail. Depois, o gestor precisa liberar seu acesso.';
+}
+el('btn-abrir-cadastro').addEventListener('click', ()=> alternarCadastro(true));
+el('btn-voltar-login').addEventListener('click', ()=> alternarCadastro(false));
+el('btn-cadastrar').addEventListener('click', criarConta);
+['cad-nome','cad-email','cad-senha','cad-senha2'].forEach(id=>{
+  el(id).addEventListener('keydown', (e)=>{ if(e.key === 'Enter'){ e.preventDefault(); criarConta(); } });
+});
 el('btn-login').addEventListener('click', fazerLogin);
 ['login-email','login-senha'].forEach(id=>{
   el(id).addEventListener('keydown', (e)=>{ if(e.key === 'Enter'){ e.preventDefault(); fazerLogin(); } });
@@ -688,14 +750,43 @@ async function carregarUsuariosEmpresa(){
     if(el('eq-usuarios')) renderUsuariosEquipes();
   }catch(e){}
 }
+// Pedidos de acesso (contas criadas na tela de login, ainda sem empresa) — só o gestor vê.
+async function renderSolicitacoesAcesso(){
+  const box = el('eq-solicitacoes'); if(!box || !ehGestor() || !navigator.onLine) return;
+  const { data, error } = await db.rpc('listar_solicitacoes_acesso');
+  if(error || !Array.isArray(data) || !data.length){ box.innerHTML = ''; return; }
+  box.innerHTML = `<div class="equipe-edit-item"><p style="font-weight:700;margin:0 0 4px">Solicitações de acesso (${data.length})</p>
+    <p class="hint" style="margin:0 0 8px">Pessoas que criaram conta e aguardam liberação. Só libere quem você conhece.</p>
+    ${data.map(u=>`<div class="field"><label>${escHtml(u.nome || u.email.split('@')[0])} <small>${escHtml(u.email)}</small></label>
+      <select class="sol-papel" data-uid="${u.id}" aria-label="papel de ${escHtml(u.email)}"><option value="tecnico">Técnico</option><option value="gestor">Gestor</option></select>
+      <button type="button" class="steel sol-liberar" data-uid="${u.id}">Liberar</button>
+      <button type="button" class="ghost sol-recusar" data-uid="${u.id}">Recusar</button></div>`).join('')}</div>`;
+  box.querySelectorAll('.sol-liberar').forEach(b=> b.addEventListener('click', async ()=>{
+    b.disabled = true;
+    const papel = box.querySelector(`.sol-papel[data-uid="${b.dataset.uid}"]`).value;
+    const { error } = await db.rpc('liberar_usuario', { p_usuario: b.dataset.uid, p_papel: papel });
+    if(error){ b.disabled = false; showToast('Não foi possível liberar: ' + error.message, { tipo:'erro' }); return; }
+    showToast('Acesso liberado.', { tipo:'ok' });
+    carregarUsuariosEmpresa(); renderSolicitacoesAcesso();
+  }));
+  box.querySelectorAll('.sol-recusar').forEach(b=> b.addEventListener('click', async ()=>{
+    if(!(await confirmDialog('Recusar e apagar esta solicitação? A conta será excluída.', 'Recusar'))) return;
+    b.disabled = true;
+    const { error } = await db.rpc('recusar_solicitacao', { p_usuario: b.dataset.uid });
+    if(error){ b.disabled = false; showToast('Não foi possível recusar: ' + error.message, { tipo:'erro' }); return; }
+    showToast('Solicitação recusada.', { tipo:'ok' });
+    renderSolicitacoesAcesso();
+  }));
+}
 function renderUsuariosEquipes(){
   const box = el('eq-usuarios'); if(!box) return;
   if(!usuariosEmpresa.length){ box.innerHTML = ''; carregarUsuariosEmpresa(); return; }
   const opcoes = id => '<option value="">Sem equipe</option>' + equipes.slice().sort((a,b)=> a.nome.localeCompare(b.nome,'pt-BR')).map(e=>`<option value="${e.id}" ${e.id===id?'selected':''}>${escHtml(e.nome)}${e.projeto ? ' · ' + escHtml(e.projeto) : ''}</option>`).join('');
-  box.innerHTML = `<div class="equipe-edit-item"><p style="font-weight:700;margin:0 0 4px">Usuários nas equipes</p>
+  box.innerHTML = `<div id="eq-solicitacoes"></div><div class="equipe-edit-item"><p style="font-weight:700;margin:0 0 4px">Usuários nas equipes</p>
     <p class="hint" style="margin:0 0 8px">Quem está vinculado marca perfilado/topografado e a equipe entra sozinha. Ao vincular, marcações antigas dessa pessoa sem equipe são preenchidas.</p>
     ${usuariosEmpresa.map(u=>`<div class="field"><label>${escHtml(u.nome || u.email.split('@')[0])} <small>${escHtml(u.email)}</small></label><select class="eq-usuario" data-uid="${u.id}">${opcoes(u.equipeId)}</select>
       <select class="eq-papel" data-uid="${u.id}" aria-label="papel de ${escHtml(u.email)}"><option value="tecnico" ${u.papel!=='gestor'?'selected':''}>Técnico</option><option value="gestor" ${u.papel==='gestor'?'selected':''}>Gestor</option></select></div>`).join('')}</div>`;
+  renderSolicitacoesAcesso();
   box.querySelectorAll('.eq-papel').forEach(sel=> sel.addEventListener('change', async ()=>{
     if(!navigator.onLine){ showToast('Sem sinal: mudar o papel precisa de internet.', { tipo:'aviso' }); renderUsuariosEquipes(); return; }
     sel.disabled = true;

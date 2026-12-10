@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="BlastHole">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=l191">
+<link rel="stylesheet" href="style.css?v=l192">
 
 </head>
 <body>
@@ -57,19 +57,32 @@
         <h1 style="font-size:15px; letter-spacing:2px; margin:0;">Blast<span style="color:var(--amber);">Hole</span> Manager</h1>
       </div>
     </div>
-    <h2>Entrar</h2>
+    <h2 id="login-titulo">Entrar</h2>
     <p class="login-sub">Perfilagem de furos de lavra para mina subterrânea</p>
+    <div id="login-bloco">
     <div class="field">
       <label for="login-email">E-mail</label>
       <input id="login-email" type="email" placeholder="seu@email.com" autocomplete="username">
     </div>
     <div class="field">
       <label for="login-senha">Senha</label>
-      <div class="senha-wrap"><input id="login-senha" type="password" placeholder="••••••••" autocomplete="current-password"><button type="button" id="btn-ver-senha" class="ghost" aria-label="mostrar senha" aria-pressed="false">Mostrar</button></div>
+      <div class="senha-wrap"><input id="login-senha" type="password" placeholder="••••••••" autocomplete="current-password"><button type="button" id="btn-ver-senha" class="ghost" aria-label="mostrar senha">Mostrar</button></div>
     </div>
     <div class="hint" id="login-erro" style="color:var(--rust); min-height:16px; margin-bottom:10px;"></div>
     <button type="button" id="btn-login" class="steel" style="width:100%;">Entrar</button>
-    <div class="hint" style="margin-top:14px; text-align:center;">Esqueceu a senha ou não tem conta? Fale com o gestor.</div>
+    <div class="login-alterna">Ainda não tem conta? <button type="button" class="link-btn" id="btn-abrir-cadastro">Criar conta</button></div>
+    <div class="hint" style="margin-top:6px; text-align:center;">Esqueceu a senha? Fale com o gestor.</div>
+    </div>
+    <div id="cadastro-bloco" style="display:none;">
+      <div class="field"><label for="cad-nome">Nome</label><input id="cad-nome" type="text" placeholder="Seu nome" autocomplete="name" maxlength="80"></div>
+      <div class="field"><label for="cad-email">E-mail</label><input id="cad-email" type="email" placeholder="seu@email.com" autocomplete="email"></div>
+      <div class="field"><label for="cad-senha">Senha <small>(mínimo 8 caracteres)</small></label><input id="cad-senha" type="password" placeholder="••••••••" autocomplete="new-password"></div>
+      <div class="field"><label for="cad-senha2">Repita a senha</label><input id="cad-senha2" type="password" placeholder="••••••••" autocomplete="new-password"></div>
+      <div class="hint" id="cad-msg" style="min-height:16px; margin-bottom:10px;"></div>
+      <button type="button" id="btn-cadastrar" class="steel" style="width:100%;">Criar conta</button>
+      <div class="login-alterna">Já tem conta? <button type="button" class="link-btn" id="btn-voltar-login">Entrar</button></div>
+      <div class="hint" style="margin-top:6px; text-align:center;">Depois de criar a conta, o gestor precisa liberar seu acesso.</div>
+    </div>
   </div>
 </div>
 
@@ -659,7 +672,7 @@
 <script src="script-relatorio-imagem.js?v=l90"></script>
 <script src="script-config.js?v=wm5"></script>
 <script src="script-telas.js?v=l103"></script>
-<script src="script-sessao.js?v=l102"></script>
+<script src="script-sessao.js?v=l103"></script>
 <script src="script-lembretes.js?v=6"></script>
 <script src="script-lembretes-tela.js?v=5"></script>
 <script src="script-bocas.js?v=28"></script>
