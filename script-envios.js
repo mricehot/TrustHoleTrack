@@ -27,7 +27,15 @@ function renderEnvios(){
   lista.forEach(e=>{ const ym = e.data.slice(0,7); if(!meses.has(ym)) meses.set(ym, []); meses.get(ym).push(e); });
   const ymHoje = dataISOLocal(new Date()).slice(0,7);
   if(!enviosMesAberto.size && meses.size) enviosMesAberto.add([...meses.keys()][0]);
-  const blocos = [...meses.entries()].map(([ym, es])=>{
+  // Leques marcados como tratados (por qualquer usuário) que ainda não entraram em nenhum envio registrado — últimos 30 dias
+  const enviados = new Set(); tratativaEnvios.forEach(e=> (e.lequeIds || []).forEach(id=> enviados.add(id)));
+  const corte = dataISOLocal(new Date(Date.now() - 30 * 86400000));
+  const pendEnv = checklistLeques.filter(c=> c.tratado && c.tratadoEm && !enviados.has(c.id) && dataISOLocal(new Date(c.tratadoEm)) >= corte)
+    .sort((x,y)=> String(y.tratadoEm).localeCompare(String(x.tratadoEm)));
+  const blocoPend = pendEnv.length ? `<section class="env-mes aberto"><div class="env-mes-topo"><span class="env-mes-cab"><b>Tratados ainda sem envio registrado</b><span class="env-tot">${pendEnv.length} ${pendEnv.length === 1 ? 'leque' : 'leques'}</span></span></div>
+    <ul class="env-lista">${pendEnv.map(c=>{ const an = aneis.find(x=>x.id === c.anelId), m = metragemExecutadaLeque(c.id);
+      return `<li class="env-linha"><div class="env-info" style="cursor:default"><b>${fmtDiaEnvio(dataISOLocal(new Date(c.tratadoEm)))}</b><span class="env-desc">${e2(an ? an.nome : 'Sem realce')} · ${e2(codigoLequeCk(c))}<small class="env-por">Tratado por ${e2(c.tratadoPor || '—')}</small></span><span class="env-m">${fmtMetEnvio(m)} m</span></div></li>`; }).join('')}</ul></section>` : '';
+  const blocos = blocoPend + [...meses.entries()].map(([ym, es])=>{
     const tot = es.reduce((s,e)=> s + e.metragem, 0), aberto = enviosMesAberto.has(ym);
     const linhas = es.map(e=>`<li class="env-linha">
       <button type="button" class="env-info" onclick="abrirFormEnvio('${e.id}')" aria-label="Editar envio de ${fmtDiaEnvio(e.data)}">
@@ -252,3 +260,10 @@ async function exportarEnviosMesPDFs(ym){
   try{ for(const e of es){ await gerarPDFEnvio(e); await new Promise(r=> setTimeout(r, 700)); } showToast(`${es.length} PDF(s) gerado(s).`, { tipo:'ok' }); }
   catch(x){ showToast('Não foi possível gerar todos: ' + (x.message || x), { tipo:'aviso' }); }
 }
+
+// Quando o checklist atualiza (ex.: outro usuário tratou um leque), refaz a lista de tratados sem envio.
+(function(){
+  if(typeof atualizarDoServidor !== 'function') return;
+  const orig = atualizarDoServidor;
+  atualizarDoServidor = async function(){ const r = await orig.apply(this, arguments); try{ if(!envioForm) renderEnvios(); }catch(e){} return r; };
+})();
