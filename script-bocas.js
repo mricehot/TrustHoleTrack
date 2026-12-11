@@ -3,7 +3,7 @@
 // estação total e mostra o desvio. Tudo roda no aparelho: nada é enviado ao servidor.
 // Precisão completa na memória; arredonda só na exibição (3 casas).
 const BC_LS = 'bocas_conferencia_v1';
-const BC_VERSAO = '29';   // aparece no rodapé da tela para confirmar qual versão está carregada
+const BC_VERSAO = '30';   // aparece no rodapé da tela para confirmar qual versão está carregada
 const BC_PADRAO = { constante:'110000', tolPlanta:'0,50', tol3d:'0,50', projeto:'', levant:'', manual:[], recolhidos:[], coordRel:false, relExcl:[] };
 let bcRealceId = (()=>{ try{ return localStorage.getItem(BC_LS + ':realce') || ''; }catch(e){ return ''; } })();
 const bcChave = id => BC_LS + (id ? ':' + id : '');
@@ -213,7 +213,7 @@ function bcMontar(){
         </div>
         <div class="bc-man-topo bc-man-linha"><div><b>Coordenadas por furo</b><span>Preencha o projeto e o levantado de cada furo. O resultado aparece na hora. Dá para colar "X Y Z" de uma vez no primeiro campo de cada grupo.</span></div>
           <div class="bc-acoes"><button type="button" class="nota-chip" onclick="bcRecolherTodos(true)">Recolher todos</button><button type="button" class="nota-chip" onclick="bcRecolherTodos(false)">Expandir todos</button></div></div>
-        <div class="bc-lev-barra"><b>Importar de CSV</b> <span class="bc-dica" style="margin:0">ID no padrão LQ00-F00; X; Y; Z</span>
+        <div class="bc-lev-barra"><b>Importar de CSV</b> <span class="bc-dica" style="margin:0">colunas X; Y; Z; ID (LQ00-F00)</span>
           <button type="button" class="nota-chip" onclick="document.getElementById('bc-csv-p').click()" title="preenche o PROJETO (Datamine) dos furos pelo ID LQ00-F00">Projeto (CSV)</button><input type="file" id="bc-csv-p" accept=".csv,.txt,text/csv,text/plain" hidden>
           <button type="button" class="nota-chip" onclick="document.getElementById('bc-csv-l').click()" title="preenche o LEVANTADO (estação) dos furos pelo ID LQ00-F00">Levantado (CSV)</button><input type="file" id="bc-csv-l" accept=".csv,.txt,text/csv,text/plain" hidden>
           <button type="button" class="nota-chip" id="bc-imp-csv" style="display:none" onclick="document.getElementById('bc-imp-arq').click()" title="cava: importa o levantado de um CSV com as colunas furo; Y (Norte); X (Leste); Z">Importar levantado (CSV)</button><input type="file" id="bc-imp-arq" accept=".csv,.txt,text/csv,text/plain" hidden>
@@ -396,20 +396,23 @@ function bcLerIdFuro(t){
   const m = String(t || '').trim().match(/^([A-Za-z]{1,4})\s*0*(\d+)\s*[-_./ ]*\s*F\s*0*(\d+)$/i); if(!m) return null;
   return { leque: m[1].toUpperCase() + String(m[2]).padStart(2, '0'), num: parseInt(m[3], 10) };
 }
-// CSV de coordenadas por furo: ID (LQ00-F00); X; Y; Z. Se houver cabeçalho com X/Y/Z (ou Leste/Norte/Cota), segue a ordem dele.
+// CSV de coordenadas por furo: X; Y; Z; ID (LQ00-F00) — o ID fica na ÚLTIMA coluna (aceita também no começo).
+// Se houver cabeçalho com X/Y/Z (ou Leste/Norte/Cota), segue a ordem dele; senão, as 3 colunas numéricas viram X, Y, Z.
 function bcLerCoordsCSV(texto){
   const linhas = String(texto || '').replace(/^\uFEFF/, '').split(/\r?\n/).map(l=> l.trim()).filter(Boolean), lidos = [], ignoradas = [];
-  let ord = { x:1, y:2, z:3 };
+  let cab = null;
   const sep = l=> (l.includes(';') ? l.split(';') : l.includes('\t') ? l.split('\t') : l.split(',').length >= 4 ? l.split(',') : l.split(/\s+/)).map(x=> x.trim());
   linhas.forEach(l=>{
-    const q = sep(l), id = bcLerIdFuro(q[0]);
-    if(!id){
+    const q = sep(l); let ci = -1;
+    for(let k = q.length - 1; k >= 0; k--) if(bcLerIdFuro(q[k])){ ci = k; break; }
+    if(ci < 0){
       if(!lidos.length){   // cabeçalho
         const o = {}; q.forEach((t, k)=>{ const n = t.toLowerCase().replace(/[^a-z]/g, ''); if(n === 'x' || n === 'leste' || n === 'e' || n === 'east') o.x = k; else if(n === 'y' || n === 'norte' || n === 'n' || n === 'north') o.y = k; else if(n === 'z' || n === 'cota' || n === 'elevacao') o.z = k; });
-        if(o.x != null && o.y != null && o.z != null) ord = o;
+        if(o.x != null && o.y != null && o.z != null) cab = o;
       } else ignoradas.push(l.slice(0, 40));
       return;
     }
+    const id = bcLerIdFuro(q[ci]), ord = cab || (()=>{ const r = q.map((_, k)=> k).filter(k=> k !== ci); return { x:r[0], y:r[1], z:r[2] }; })();
     const x = bcNum(q[ord.x]), y = bcNum(q[ord.y]), z = bcNum(q[ord.z]);
     if(isNaN(x) || isNaN(y) || isNaN(z)){ ignoradas.push(l.slice(0, 40)); return; }
     lidos.push({ leque: id.leque, num: id.num, x, y, z });
@@ -421,7 +424,7 @@ function bcImportarCoordsArquivo(arq, g){
   if(!arq) return;
   arq.text().then(txt=>{
     const { lidos, ignoradas } = bcLerCoordsCSV(txt), nome = g === 'p' ? 'Projeto' : 'Levantado';
-    if(!lidos.length){ showToast('Não achei linhas no formato ID (LQ00-F00); X; Y; Z.', { tipo:'aviso' }); return; }
+    if(!lidos.length){ showToast('Não achei linhas no formato X; Y; Z; ID (LQ00-F00).', { tipo:'aviso' }); return; }
     const mapa = new Map(bcCfg.manual.map(l=> [bcLeque(l.leque) + '|' + parseInt(l.num, 10), l])), fora = []; let ok = 0;
     const f4 = v=> String(Math.round(v * 1e4) / 1e4);
     lidos.forEach(d=>{ const l = mapa.get(d.leque + '|' + d.num); if(!l){ fora.push(bcIdFuro(d.leque, d.num)); return; }
