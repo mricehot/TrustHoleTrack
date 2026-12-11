@@ -34,7 +34,7 @@ function renderEnvios(){
     .sort((x,y)=> String(y.tratadoEm).localeCompare(String(x.tratadoEm)));
   const blocoPend = pendEnv.length ? `<section class="env-mes aberto"><div class="env-mes-topo"><span class="env-mes-cab"><b>Tratados ainda sem envio registrado</b><span class="env-tot">${pendEnv.length} ${pendEnv.length === 1 ? 'leque' : 'leques'}</span></span></div>
     <ul class="env-lista">${pendEnv.map(c=>{ const an = aneis.find(x=>x.id === c.anelId), m = metragemExecutadaLeque(c.id);
-      return `<li class="env-linha"><div class="env-info" style="cursor:default"><b>${fmtDiaEnvio(dataISOLocal(new Date(c.tratadoEm)))}</b><span class="env-desc">${e2(an ? an.nome : 'Sem realce')} · ${e2(codigoLequeCk(c))}<small class="env-por">Tratado por ${e2(c.tratadoPor || '—')}</small></span><span class="env-m">${fmtMetEnvio(m)} m</span></div></li>`; }).join('')}</ul></section>` : '';
+      return `<li class="env-linha"><div class="env-info" style="cursor:default"><b>${fmtDiaEnvio(dataISOLocal(new Date(c.tratadoEm)))}</b><span class="env-desc">${e2(an ? an.nome : 'Sem realce')} · ${e2(codigoLequeCk(c))}<small class="env-por">Tratado por ${e2(c.tratadoPor || '—')}</small></span><span class="env-m">${fmtMetEnvio(m)} m</span></div><button type="button" class="env-del" onclick="desfazerTratadoConfirmar('${c.id}'); renderEnvios();" aria-label="Desfazer tratado de ${e2(codigoLequeCk(c))}" title="Desfazer o tratado (o leque volta para pendente)">✕</button></li>`; }).join('')}</ul></section>` : '';
   const blocos = blocoPend + [...meses.entries()].map(([ym, es])=>{
     const tot = es.reduce((s,e)=> s + e.metragem, 0), aberto = enviosMesAberto.has(ym);
     const linhas = es.map(e=>`<li class="env-linha">
