@@ -3,7 +3,7 @@
 // estação total e mostra o desvio. Tudo roda no aparelho: nada é enviado ao servidor.
 // Precisão completa na memória; arredonda só na exibição (3 casas).
 const BC_LS = 'bocas_conferencia_v1';
-const BC_VERSAO = '30';   // aparece no rodapé da tela para confirmar qual versão está carregada
+const BC_VERSAO = '31';   // aparece no rodapé da tela para confirmar qual versão está carregada
 const BC_PADRAO = { constante:'110000', tolPlanta:'0,50', tol3d:'0,50', projeto:'', levant:'', manual:[], recolhidos:[], coordRel:false, relExcl:[] };
 let bcRealceId = (()=>{ try{ return localStorage.getItem(BC_LS + ':realce') || ''; }catch(e){ return ''; } })();
 const bcChave = id => BC_LS + (id ? ':' + id : '');
@@ -214,8 +214,8 @@ function bcMontar(){
         <div class="bc-man-topo bc-man-linha"><div><b>Coordenadas por furo</b><span>Preencha o projeto e o levantado de cada furo. O resultado aparece na hora. Dá para colar "X Y Z" de uma vez no primeiro campo de cada grupo.</span></div>
           <div class="bc-acoes"><button type="button" class="nota-chip" onclick="bcRecolherTodos(true)">Recolher todos</button><button type="button" class="nota-chip" onclick="bcRecolherTodos(false)">Expandir todos</button></div></div>
         <div class="bc-lev-barra"><b>Importar de CSV</b> <span class="bc-dica" style="margin:0">colunas X; Y; Z; ID (LQ00-F00)</span>
-          <button type="button" class="nota-chip" onclick="document.getElementById('bc-csv-p').click()" title="preenche o PROJETO (Datamine) dos furos pelo ID LQ00-F00">Projeto (CSV)</button><input type="file" id="bc-csv-p" accept=".csv,.txt,text/csv,text/plain" hidden>
-          <button type="button" class="nota-chip" onclick="document.getElementById('bc-csv-l').click()" title="preenche o LEVANTADO (estação) dos furos pelo ID LQ00-F00">Levantado (CSV)</button><input type="file" id="bc-csv-l" accept=".csv,.txt,text/csv,text/plain" hidden>
+          <button type="button" class="nota-chip" onclick="bcLequeImp = null; document.getElementById('bc-csv-p').click()" title="preenche o PROJETO (Datamine) dos furos pelo ID LQ00-F00">Projeto (CSV)</button><input type="file" id="bc-csv-p" accept=".csv,.txt,text/csv,text/plain" hidden>
+          <button type="button" class="nota-chip" onclick="bcLequeImp = null; document.getElementById('bc-csv-l').click()" title="preenche o LEVANTADO (estação) dos furos pelo ID LQ00-F00">Levantado (CSV)</button><input type="file" id="bc-csv-l" accept=".csv,.txt,text/csv,text/plain" hidden>
           <button type="button" class="nota-chip" id="bc-imp-csv" style="display:none" onclick="document.getElementById('bc-imp-arq').click()" title="cava: importa o levantado de um CSV com as colunas furo; Y (Norte); X (Leste); Z">Importar levantado (CSV)</button><input type="file" id="bc-imp-arq" accept=".csv,.txt,text/csv,text/plain" hidden>
           <button type="button" class="nota-chip" onclick="bcInverterXY()" title="troca X e Y do levantado de todos os furos (clicar de novo desfaz)">Inverter X e Y</button></div>
         <div id="bc-man"></div>
@@ -241,8 +241,8 @@ function bcMontar(){
     e.addEventListener('input', ()=>{ bcCfg[chave] = e.value; bcSalvar(); clearTimeout(bcTimer); bcTimer = setTimeout(bcRender, 250); }); };
   ligar('bc-const', 'constante'); ligar('bc-tolp', 'tolPlanta'); ligar('bc-tol3', 'tol3d');
   document.getElementById('bc-const').addEventListener('input', bcAtualizarAuto);
-  document.getElementById('bc-csv-p').addEventListener('change', e=>{ bcImportarCoordsArquivo(e.target.files[0], 'p'); e.target.value = ''; });
-  document.getElementById('bc-csv-l').addEventListener('change', e=>{ bcImportarCoordsArquivo(e.target.files[0], 'l'); e.target.value = ''; });
+  document.getElementById('bc-csv-p').addEventListener('change', e=>{ const lq = bcLequeImp; bcLequeImp = null; bcImportarCoordsArquivo(e.target.files[0], 'p', lq); e.target.value = ''; });
+  document.getElementById('bc-csv-l').addEventListener('change', e=>{ const lq = bcLequeImp; bcLequeImp = null; bcImportarCoordsArquivo(e.target.files[0], 'l', lq); e.target.value = ''; });
   document.getElementById('bc-imp-arq').addEventListener('change', e=>{ bcImportarProjetoArquivo(e.target.files[0]); e.target.value = ''; });
   document.getElementById('bc-realce').addEventListener('change', e=> bcMudarRealce(e.target.value));
   const chk = document.getElementById('bc-rel-coord'); chk.checked = !!bcCfg.coordRel; chk.addEventListener('change', ()=>{ bcCfg.coordRel = chk.checked; bcSalvar(); });
@@ -420,17 +420,19 @@ function bcLerCoordsCSV(texto){
   return { lidos, ignoradas };
 }
 // grupo: 'p' (projeto) ou 'l' (levantado)
-function bcImportarCoordsArquivo(arq, g){
+let bcLequeImp = null;   // leque alvo da importação (null = todos)
+function bcImportarDoLeque(leque, g){ bcLequeImp = leque; document.getElementById(g === 'p' ? 'bc-csv-p' : 'bc-csv-l').click(); }
+function bcImportarCoordsArquivo(arq, g, soLeque){
   if(!arq) return;
   arq.text().then(txt=>{
-    const { lidos, ignoradas } = bcLerCoordsCSV(txt), nome = g === 'p' ? 'Projeto' : 'Levantado';
-    if(!lidos.length){ showToast('Não achei linhas no formato X; Y; Z; ID (LQ00-F00).', { tipo:'aviso' }); return; }
+    const todos = bcLerCoordsCSV(txt), ignoradas = todos.ignoradas, outros = soLeque ? todos.lidos.filter(d=> d.leque !== soLeque).length : 0, lidos = soLeque ? todos.lidos.filter(d=> d.leque === soLeque) : todos.lidos, nome = g === 'p' ? 'Projeto' : 'Levantado';
+    if(!lidos.length){ showToast(soLeque && outros ? `O arquivo não tem furos de ${soLeque}.` : 'Não achei linhas no formato X; Y; Z; ID (LQ00-F00).', { tipo:'aviso' }); return; }
     const mapa = new Map(bcCfg.manual.map(l=> [bcLeque(l.leque) + '|' + parseInt(l.num, 10), l])), fora = []; let ok = 0;
     const f4 = v=> String(Math.round(v * 1e4) / 1e4);
     lidos.forEach(d=>{ const l = mapa.get(d.leque + '|' + d.num); if(!l){ fora.push(bcIdFuro(d.leque, d.num)); return; }
       l[g + 'x'] = f4(d.x); l[g + 'y'] = f4(d.y); l[g + 'z'] = f4(d.z); if(g === 'l'){ delete l.auto; delete l.base; } ok++; });
     bcSalvar(); bcMontarManual(); bcRender();
-    showToast(`${nome} importado em ${ok} furo(s)` + (fora.length ? ` · ${fora.length} fora da lista (${fora.slice(0, 5).join(', ')}${fora.length > 5 ? '…' : ''})` : '') + (ignoradas.length ? ` · ${ignoradas.length} linha(s) ignorada(s)` : ''), { tipo: ok ? 'ok' : 'aviso' });
+    showToast(`${nome}${soLeque ? ' de ' + soLeque : ''} importado em ${ok} furo(s)` + (outros ? ` · ${outros} de outros leques ignorado(s)` : '') + (fora.length ? ` · ${fora.length} fora da lista (${fora.slice(0, 5).join(', ')}${fora.length > 5 ? '…' : ''})` : '') + (ignoradas.length ? ` · ${ignoradas.length} linha(s) ignorada(s)` : ''), { tipo: ok ? 'ok' : 'aviso' });
   });
 }
 function bcCardHtml(l, i){
@@ -454,7 +456,7 @@ function bcMontarManual(){
   m.forEach((l, i)=>{ const k = bcLeque(l.leque); if(!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(i); });
   box.innerHTML = [...grupos.entries()].map(([k, idx])=> `
     <section class="bc-gleque ${bcCfg.recolhidos.includes(k) ? 'recolhido' : ''}" data-leque="${bcEsc(k)}">
-      <header class="bc-gcab"><button type="button" class="bc-tog" aria-expanded="${bcCfg.recolhidos.includes(k) ? 'false' : 'true'}" onclick="bcAlternarLeque(this.closest('.bc-gleque').dataset.leque)" title="recolher / expandir este leque"><i>▾</i><b>${k ? bcEsc(k) : 'Sem leque'}</b></button><span class="bc-gres" id="bc-gres-${bcEsc(k)}"></span></header>
+      <header class="bc-gcab"><button type="button" class="bc-tog" aria-expanded="${bcCfg.recolhidos.includes(k) ? 'false' : 'true'}" onclick="bcAlternarLeque(this.closest('.bc-gleque').dataset.leque)" title="recolher / expandir este leque"><i>▾</i><b>${k ? bcEsc(k) : 'Sem leque'}</b></button><span class="bc-gres" id="bc-gres-${bcEsc(k)}"></span><span class="bc-gimp"><button type="button" class="nota-chip" onclick="bcImportarDoLeque(this.closest('.bc-gleque').dataset.leque, 'p')" title="importa só os furos de ${bcEsc(k)} (ID LQ00-F00) no PROJETO">Projeto (CSV)</button><button type="button" class="nota-chip" onclick="bcImportarDoLeque(this.closest('.bc-gleque').dataset.leque, 'l')" title="importa só os furos de ${bcEsc(k)} (ID LQ00-F00) no LEVANTADO">Levantado (CSV)</button></span></header>
       ${idx.map(i=> bcCardHtml(m[i], i)).join('')}
     </section>`).join('') || '<div class="bc-vazio-m">Nenhum furo na lista.</div>';
   bcAtualizarChips();

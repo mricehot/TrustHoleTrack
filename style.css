@@ -3532,3 +3532,5 @@ body.area-ceu-aberto #painel-leque, body.area-ceu-aberto #leque-faixa, body.area
 
 .login-alterna{ margin-top:14px; text-align:center; font-size:13px; color:var(--muted); }
 .link-btn{ background:none; border:0; padding:0; color:var(--steel,#2f6f9f); font:inherit; font-weight:700; text-decoration:underline; cursor:pointer; min-height:0; }
+
+.bc-gimp{ margin-left:auto; display:flex; gap:6px; flex-wrap:wrap; }
