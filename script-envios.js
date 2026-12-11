@@ -34,7 +34,12 @@ function renderEnvios(){
     .sort((x,y)=> String(y.tratadoEm).localeCompare(String(x.tratadoEm)));
   const blocoPend = pendEnv.length ? `<section class="env-mes aberto"><div class="env-mes-topo"><span class="env-mes-cab"><b>Tratados ainda sem envio registrado</b><span class="env-tot">${pendEnv.length} ${pendEnv.length === 1 ? 'leque' : 'leques'}</span></span></div>
     <ul class="env-lista">${pendEnv.map(c=>{ const an = aneis.find(x=>x.id === c.anelId), m = metragemExecutadaLeque(c.id);
-      return `<li class="env-linha"><div class="env-info" style="cursor:default"><b>${fmtDiaEnvio(dataISOLocal(new Date(c.tratadoEm)))}</b><span class="env-desc">${e2(an ? an.nome : 'Sem realce')} · ${e2(codigoLequeCk(c))}<small class="env-por">Tratado por ${e2(c.tratadoPor || '—')}</small></span><span class="env-m">${fmtMetEnvio(m)} m</span></div><button type="button" class="env-del" onclick="desfazerTratadoConfirmar('${c.id}'); renderEnvios();" aria-label="Desfazer tratado de ${e2(codigoLequeCk(c))}" title="Desfazer o tratado (o leque volta para pendente)">✕</button></li>`; }).join('')}</ul></section>` : '';
+      if(envioPendEdit === c.id){ const dIso = dataISOLocal(new Date(c.tratadoEm));
+        return `<li class="env-linha" style="flex-wrap:wrap;gap:8px"><div class="env-info" style="cursor:default;flex:1 1 100%"><b>${e2(an ? an.nome : 'Sem realce')} · ${e2(codigoLequeCk(c))}</b></div>
+          <label style="font-size:12px">Data do tratado<br><input type="date" id="pe-data" value="${dIso}" max="${dataISOLocal(new Date())}"></label>
+          <label style="font-size:12px;flex:1 1 160px">Tratado por<br><input type="text" id="pe-por" value="${e2(c.tratadoPor || '')}" maxlength="60" style="width:100%"></label>
+          <button type="button" class="steel" onclick="salvarPendEdit('${c.id}')">Salvar</button><button type="button" class="ghost" onclick="envioPendEdit = null; renderEnvios();">Cancelar</button></li>`; }
+      return `<li class="env-linha"><div class="env-info" style="cursor:default"><b>${fmtDiaEnvio(dataISOLocal(new Date(c.tratadoEm)))}</b><span class="env-desc">${e2(an ? an.nome : 'Sem realce')} · ${e2(codigoLequeCk(c))}<small class="env-por">Tratado por ${e2(c.tratadoPor || '—')}</small></span><span class="env-m">${fmtMetEnvio(m)} m</span></div><button type="button" class="env-pdf" style="min-width:40px" onclick="envioPendEdit = '${c.id}'; renderEnvios();" aria-label="Editar tratado de ${e2(codigoLequeCk(c))}" title="Editar data e quem tratou">✎</button><button type="button" class="env-del" onclick="desfazerTratadoConfirmar('${c.id}'); renderEnvios();" aria-label="Desfazer tratado de ${e2(codigoLequeCk(c))}" title="Desfazer o tratado (o leque volta para pendente)">✕</button></li>`; }).join('')}</ul></section>` : '';
   const blocos = blocoPend + [...meses.entries()].map(([ym, es])=>{
     const tot = es.reduce((s,e)=> s + e.metragem, 0), aberto = enviosMesAberto.has(ym);
     const linhas = es.map(e=>`<li class="env-linha">
@@ -265,5 +270,20 @@ async function exportarEnviosMesPDFs(ym){
 (function(){
   if(typeof atualizarDoServidor !== 'function') return;
   const orig = atualizarDoServidor;
-  atualizarDoServidor = async function(){ const r = await orig.apply(this, arguments); try{ if(!envioForm) renderEnvios(); }catch(e){} return r; };
+  atualizarDoServidor = async function(){ const r = await orig.apply(this, arguments); try{ if(!envioForm && !envioPendEdit) renderEnvios(); }catch(e){} return r; };
 })();
+
+// Edição do registro de um leque tratado (data e quem tratou)
+let envioPendEdit = null;
+function salvarPendEdit(id){
+  const c = checklistLeques.find(x=>x.id === id); if(!c) return;
+  const d = document.getElementById('pe-data').value, por = document.getElementById('pe-por').value.trim().slice(0, 60);
+  if(!d){ showToast('Informe a data.', { tipo:'aviso' }); return; }
+  const hora = String(c.tratadoEm || '').length > 10 ? new Date(c.tratadoEm) : new Date(), nova = new Date(d + 'T00:00:00');
+  nova.setHours(hora.getHours(), hora.getMinutes(), 0, 0);
+  c.tratadoEm = nova.toISOString(); c.tratadoPor = por;
+  enfileirar('checklist_leques', 'update', { id: c.id, tratado_em: c.tratadoEm, tratado_por: por || null });
+  salvarChecklistLocal(); envioPendEdit = null;
+  if(typeof renderAll === 'function') renderAll();
+  renderEnvios(); showToast('Registro atualizado.', { tipo:'ok' });
+}
