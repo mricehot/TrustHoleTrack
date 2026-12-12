@@ -3536,11 +3536,16 @@ body.area-ceu-aberto #painel-leque, body.area-ceu-aberto #leque-faixa, body.area
 .bc-gimp{ margin-left:auto; display:flex; gap:6px; flex-wrap:wrap; }
 .bc-gleque.recolhido .bc-gimp{ display:none; }
 
-/* Leque liberado e ainda não tratado: brilho pulsando + faixa de luz que varre o card + etiqueta */
-.checklist-leque-card.pronto-trat{ position:relative; overflow:hidden; border-color:#2f8f4e; animation:ck-pulso 2.4s ease-in-out infinite; }
-.checklist-leque-card.pronto-trat::after{ content:''; position:absolute; top:0; bottom:0; left:-40%; width:30%; pointer-events:none; z-index:1;
-  background:linear-gradient(100deg, transparent, rgba(255,255,255,.55), transparent); transform:skewX(-18deg); animation:ck-varre 3.6s ease-in-out infinite; }
-.ck-pronto-tag{ position:absolute; right:10px; bottom:6px; z-index:2; font-size:11px; font-weight:800; letter-spacing:.3px; color:#fff; background:#2f8f4e; padding:2px 8px; border-radius:999px; pointer-events:none; }
-@keyframes ck-pulso{ 0%,100%{ box-shadow:0 0 0 0 rgba(47,143,78,.0), 0 0 6px 0 rgba(47,143,78,.25); } 50%{ box-shadow:0 0 0 3px rgba(47,143,78,.18), 0 0 16px 2px rgba(47,143,78,.45); } }
-@keyframes ck-varre{ 0%,55%{ left:-40%; } 100%{ left:140%; } }
-@media (prefers-reduced-motion: reduce){ .checklist-leque-card.pronto-trat{ animation:none; box-shadow:0 0 0 2px rgba(47,143,78,.35); } .checklist-leque-card.pronto-trat::after{ animation:none; display:none; } }
+/* Leque liberado e ainda não tratado: brilho pulsando, faixa de luz varrendo, borda animada e etiqueta saltitando */
+.checklist-leque-card.pronto-trat{ position:relative; overflow:hidden; border-color:#2f8f4e; animation:ck-pulso 1.6s ease-in-out infinite; }
+.checklist-leque-card.pronto-trat::before{ content:''; position:absolute; inset:0; pointer-events:none; z-index:1; border-radius:inherit;
+  background:linear-gradient(90deg, rgba(47,143,78,.0), rgba(47,143,78,.16), rgba(47,143,78,.0)); background-size:200% 100%; animation:ck-onda 2.2s linear infinite; }
+.checklist-leque-card.pronto-trat::after{ content:''; position:absolute; top:0; bottom:0; left:-45%; width:32%; pointer-events:none; z-index:1;
+  background:linear-gradient(100deg, transparent, rgba(255,255,255,.75), transparent); transform:skewX(-18deg); animation:ck-varre 2.4s ease-in-out infinite; }
+.ck-pronto-tag{ position:absolute; right:10px; bottom:6px; z-index:2; font-size:11px; font-weight:800; letter-spacing:.3px; color:#fff; background:#2f8f4e; padding:2px 8px; border-radius:999px; pointer-events:none; animation:ck-salto 1.6s ease-in-out infinite; }
+@keyframes ck-pulso{ 0%,100%{ box-shadow:0 0 0 0 rgba(47,143,78,0), 0 0 6px 0 rgba(47,143,78,.3); } 50%{ box-shadow:0 0 0 4px rgba(47,143,78,.22), 0 0 22px 4px rgba(47,143,78,.55); } }
+@keyframes ck-varre{ 0%,35%{ left:-45%; } 100%{ left:150%; } }
+@keyframes ck-onda{ 0%{ background-position:200% 0; } 100%{ background-position:-200% 0; } }
+@keyframes ck-salto{ 0%,100%{ transform:translateY(0); } 50%{ transform:translateY(-3px); } }
+/* "reduzir movimento" do sistema: sem varredura nem salto, só um pulso suave */
+@media (prefers-reduced-motion: reduce){ .checklist-leque-card.pronto-trat{ animation-duration:3s; } .checklist-leque-card.pronto-trat::before, .checklist-leque-card.pronto-trat::after{ animation:none; display:none; } .ck-pronto-tag{ animation:none; } }
