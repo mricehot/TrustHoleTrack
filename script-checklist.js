@@ -221,6 +221,7 @@ function htmlCardChecklist(c, agrupado){
           })()}`;
     corpo = `
       <div class="ck-corpo">
+        ${htmlSeletoresEquipeLeque(c)}
         <div class="checklist-leque-meta">
           <div class="checklist-leque-local">
             ${c.localizacao ? `
@@ -246,7 +247,6 @@ function htmlCardChecklist(c, agrupado){
           <button type="button" class="ghost" onclick="enviarLequeWhatsApp('${c.id}')">Enviar no WhatsApp</button>
           ${furos.some(f=> f.fotoUrl || fotosPendentes.has(f.id)) ? `<button type="button" class="ghost" onclick="enviarFotosWhatsApp(['${c.id}'])">📷 Enviar fotos</button>` : ''}
         </div>
-        ${htmlSeletoresEquipeLeque(c)}
         <details class="ck-mais-acoes so-gestor" ${ckMaisAbertos.has(c.id) ? 'open' : ''} ontoggle="alternarMaisAcoes('${c.id}', this.open)">
           <summary>Mais ações do gestor</summary>
           <div class="ck-ferramentas">
