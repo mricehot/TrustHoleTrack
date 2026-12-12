@@ -1184,6 +1184,31 @@ function restaurarFormChecklist(){
 }
 restaurarFormChecklist();
 
+// Sem equipe escolhida (nem fixa) e o projeto tem equipes: pergunta de quem é a marcação antes de marcar.
+function precisaEscolherEquipe(){
+  if(typeof equipesDoProjeto !== 'function' || typeof equipeDeMarcacao !== 'function') return false;
+  return equipesDoProjeto().length > 0 && !equipeDeMarcacao();
+}
+function escolherEquipeDialog(){
+  return new Promise(resolve=>{
+    const root = document.getElementById('modal-root'), lista = equipesDoProjeto();
+    root.innerHTML = `<div class="modal-overlay" id="modal-overlay"><div class="modal-box" role="dialog" aria-modal="true" aria-label="Escolher equipe">
+      <p style="font-weight:700;margin:0 0 4px">Quem está marcando?</p>
+      <p class="hint" style="margin:0 0 12px">Escolha a equipe. As próximas marcações deste aparelho ficam com ela (dá para trocar no topo do checklist).</p>
+      <div class="eq-escolha">${lista.map(e=>`<button type="button" class="steel" data-id="${e.id}" style="width:100%;margin-bottom:8px;text-align:left"><b>${escHtml(e.nome)}</b>${e.integrantes ? ' <small>' + escHtml(e.integrantes) + '</small>' : ''}</button>`).join('')}</div>
+      <div class="modal-actions"><button class="ghost" id="modal-cancelar">Cancelar</button></div></div></div>`;
+    const fechar = v=>{ root.innerHTML = ''; resolve(v); };
+    root.querySelectorAll('.eq-escolha button').forEach(b=> b.addEventListener('click', ()=> fechar(b.dataset.id)));
+    document.getElementById('modal-cancelar').addEventListener('click', ()=> fechar(null));
+    document.getElementById('modal-overlay').addEventListener('click', e=>{ if(e.target.id === 'modal-overlay') fechar(null); });
+  });
+}
+async function pedirEquipeEDepois(fn, id){
+  renderChecklist(); // devolve o checkbox ao estado anterior enquanto pergunta
+  const eq = await escolherEquipeDialog(); if(!eq) return;
+  escolherEquipeParaMarcar(eq);
+  fn(id);
+}
 // Aviso de equipe errada: marcar um leque que é de outra equipe pede confirmação.
 function equipeDivergente(f, tipo){
   const minha = (typeof equipeDeMarcacao === 'function') ? equipeDeMarcacao() : null;
@@ -1255,6 +1280,7 @@ function toggleChecklistLeque(id){
   if(checklistFuros.some(f=>f.checklistLequeId===id)){ showToast('O leque marca sozinho quando todos os furos estão perfilados.', { tipo:'aviso' }); renderChecklist(); return; }
   if(c.perfilado && !podeDesmarcar(c.perfiladoPor, c.equipePerfId)){ avisarSoQuemMarcou(c.perfiladoPor, c.equipePerfId); return; }
   if(c.perfilado && lequeConcluidoTravado(c.id)){ avisarLequeTravado(); return; }
+  if(!c.perfilado && precisaEscolherEquipe()){ pedirEquipeEDepois(toggleChecklistLeque, id); return; }
   const antes = c.perfilado;
   c.perfilado = !c.perfilado;
   enfileirar('checklist_leques', 'update', { id: c.id, perfilado: c.perfilado });
@@ -1633,6 +1659,7 @@ function toggleChecklistFuro(id){
   if(!f) return;
   if(f.obstruido){ renderChecklist(); return; } // furo obstruído não aceita outra marcação
   if(lequeConcluidoTravado(f.checklistLequeId)){ avisarLequeTravado(); return; }
+  if(!f.perfilado && precisaEscolherEquipe()){ pedirEquipeEDepois(toggleChecklistFuro, id); return; }
   if(f.perfilado && !podeDesmarcarFuro(f,'perf')){ avisarSoQuemMarcou(f.perfiladoPor, equipePerfEfetivaId(f)); return; }
   const divergente = !f.perfilado ? equipeDivergente(f,'perf') : null;
   const antes = fotoFuro(f);
@@ -1681,6 +1708,7 @@ function toggleChecklistFuroTopografado(id){
   if(!f) return;
   if(f.obstruido){ renderChecklist(); return; }
   if(lequeConcluidoTravado(f.checklistLequeId)){ avisarLequeTravado(); return; }
+  if(!f.topografado && precisaEscolherEquipe()){ pedirEquipeEDepois(toggleChecklistFuroTopografado, id); return; }
   if(f.topografado && !podeDesmarcarFuro(f,'topo')){ avisarSoQuemMarcou(f.topografadoPor, equipeTopoEfetivaId(f)); return; }
   const divergente = !f.topografado ? equipeDivergente(f,'topo') : null;
   const antes = fotoFuro(f);
@@ -2114,7 +2142,11 @@ function definirMotivoObstrucao(id, motivo){
 function renderSeletorEquipeMarcar(){
   const box = document.getElementById('ckp-marcar'); if(!box) return;
   const lista = (typeof equipesDoProjeto === 'function') ? equipesDoProjeto() : [];
-  if(!lista.length){ box.hidden = true; return; }
+  if(!lista.length){
+    box.hidden = false; box.dataset.escolhida = '0';
+    box.innerHTML = `<span class="hint">Este projeto ainda não tem equipes. ${typeof ehGestor === 'function' && ehGestor() ? '<button type="button" class="link-btn" onclick="abrirModalEquipes()">Cadastrar equipes</button>' : 'Peça ao gestor para cadastrar (Config → Equipes).'}</span>`;
+    return;
+  }
   const esc = equipeEscolhidaParaMarcar(), padrao = minhaEquipeId();
   box.hidden = false;
   box.dataset.escolhida = esc ? '1' : '0';

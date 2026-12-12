@@ -181,6 +181,7 @@ function renderAllBase(){
   preencherSelectsDeProjeto();
   renderInfografico();
   renderComunicados();
+  renderEquipesConfig();
 }
 
 ['f-tipo','f-situacao','f-busca'].forEach(id=> el(id).addEventListener('input', render));
@@ -596,6 +597,25 @@ function htmlEstadoVazio(titulo, texto, rotuloBotao, acaoJs, ilustracao){
 }
 function escHtml(t){ return String(t == null ? '' : t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 
+// Cartão "Equipes" na aba Config: lista as equipes do projeto ativo; gestor edita, cadastra ou copia as do Geral.
+function renderEquipesConfig(){
+  const box = el('equipes-config'); if(!box) return;
+  const proj = projetoDoEscopo(), lista = equipesDoProjeto(proj), geral = proj ? equipesDoProjeto('') : [];
+  const gestor = typeof ehGestor === 'function' && ehGestor();
+  const nomeProj = escHtml(nomeEscopoEquipes());
+  box.innerHTML = `<p class="hint" style="margin:0 0 8px">Equipes do projeto <b>${nomeProj}</b>. Ao marcar perfilado/topografado no checklist, a equipe escolhida fica registrada em cada furo (base da produção por equipe).</p>`
+    + (lista.length ? `<ul class="eq-cfg-lista" style="list-style:none;padding:0;margin:0 0 10px">${lista.map(e=>`<li style="padding:8px 0;border-top:1px solid var(--line,#e0e0e7)"><b>${escHtml(e.nome)}</b>${e.integrantes ? ' · <span class="hint">' + escHtml(e.integrantes) + '</span>' : ''}${e.metaSemanal > 0 ? ' · <span class="hint">meta ' + String(e.metaSemanal).replace('.', ',') + ' m/sem</span>' : ''}</li>`).join('')}</ul>`
+      : `<p class="hint" style="margin:0 0 10px">Nenhuma equipe cadastrada neste projeto ainda.</p>`)
+    + (gestor ? `<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="steel" onclick="abrirModalEquipes()">${lista.length ? 'Editar equipes' : '+ Cadastrar equipes'}</button>${!lista.length && geral.length ? `<button type="button" class="ghost" onclick="copiarEquipesDoGeral()">Copiar as ${geral.length} equipes do Geral</button>` : ''}</div>` : `<p class="hint">Só o gestor cadastra ou edita equipes.</p>`);
+}
+function copiarEquipesDoGeral(){
+  if(!exigirGestor('copiar equipes')) return;
+  const proj = projetoDoEscopo(); if(!proj || equipesDoProjeto(proj).length) return;
+  const geral = equipesDoProjeto('');
+  geral.forEach(g=>{ const e = criarEquipe(proj, g.nome, g.integrantes); });
+  salvarEquipesLocal(); renderAll();
+  showToast(`${geral.length} equipes copiadas para ${proj}.`, { tipo:'ok' });
+}
 function criarEquipe(projeto, nome, integrantes){
   const ordem = equipesDoProjeto(projeto).reduce((m,e)=> Math.max(m, e.ordem), 0) + 1;
   const e = { id: uuidv4(), projeto, nome, integrantes, ordem };
@@ -950,7 +970,7 @@ function abrirModalEquipes(){
       </div>
     </div>`;
   if(typeof renderUsuariosEquipes === 'function') renderUsuariosEquipes();
-  const fechar = ()=>{ root.innerHTML = ''; renderInfografico(); };
+  const fechar = ()=>{ root.innerHTML = ''; renderInfografico(); renderEquipesConfig(); if(typeof renderChecklist === 'function') renderChecklist(); };
   el('modal-cancelar').addEventListener('click', fechar);
   el('modal-overlay').addEventListener('click', (ev)=>{ if(ev.target.id === 'modal-overlay') fechar(); });
 
