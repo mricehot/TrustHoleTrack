@@ -93,6 +93,7 @@ function marcarProximoPendente(lequeId, campo){
   if(campo === 'perfilado') toggleChecklistFuro(prox.id); else toggleChecklistFuroTopografado(prox.id);
 }
 function injetarBarrasFixas(){
+  return; // barra fixa (Próx. perfilado / Próx. topografado / Furo a furo) desativada a pedido
   document.querySelectorAll('.checklist-leque-card').forEach(card=>{
     const corpo = card.querySelector('.ck-corpo'); if(!corpo) return;
     card.querySelectorAll('.ck-barra-fixa').forEach(b=>b.remove());

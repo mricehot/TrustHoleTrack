@@ -237,11 +237,6 @@ function htmlCardChecklist(c, agrupado){
           </div>
         </div>
         <div class="checklist-furos-body">
-          <div class="checklist-furos-add so-gestor">
-            <input type="text" inputmode="numeric" placeholder="de" id="cf-de-${c.id}" aria-label="furo inicial">
-            <input type="text" inputmode="numeric" placeholder="até (opcional)" id="cf-ate-${c.id}" aria-label="furo final">
-            <button type="button" onclick="adicionarFurosAoChecklist('${c.id}')">+ Adicionar furos</button>
-          </div>
           ${tabela}
         </div>
         <div class="ck-ferramentas">
