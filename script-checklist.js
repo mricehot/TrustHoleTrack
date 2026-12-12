@@ -246,9 +246,9 @@ function htmlCardChecklist(c, agrupado){
           <button type="button" class="ghost" onclick="enviarLequeWhatsApp('${c.id}')">Enviar no WhatsApp</button>
           ${furos.some(f=> f.fotoUrl || fotosPendentes.has(f.id)) ? `<button type="button" class="ghost" onclick="enviarFotosWhatsApp(['${c.id}'])">📷 Enviar fotos</button>` : ''}
         </div>
+        ${htmlSeletoresEquipeLeque(c)}
         <details class="ck-mais-acoes so-gestor" ${ckMaisAbertos.has(c.id) ? 'open' : ''} ontoggle="alternarMaisAcoes('${c.id}', this.open)">
           <summary>Mais ações do gestor</summary>
-          ${htmlSeletoresEquipeLeque(c)}
           <div class="ck-ferramentas">
             <button type="button" class="ghost" onclick="moverLequeChecklist('${c.id}', -1)" aria-label="mover ${codigo} para cima">▲ Subir</button>
             <button type="button" class="ghost" onclick="moverLequeChecklist('${c.id}', 1)" aria-label="mover ${codigo} para baixo">▼ Descer</button>
@@ -1343,7 +1343,7 @@ function htmlOpcoesEquipe(selecionado, rotuloVazio){
 }
 function htmlSeletoresEquipeLeque(c){
   if(!equipesDoProjeto().length && !c.equipePerfId && !c.equipeTopoId){
-    return `<div class="ck-equipes"><span class="hint">Cadastre equipes na aba Produtividade para marcar quem perfilou e quem topografou.</span></div>`;
+    return `<div class="ck-equipes"><span class="hint">Cadastre equipes em Config → Equipes para marcar quem perfilou e quem topografou.</span></div>`;
   }
   return `<div class="ck-equipes">
     <label>Equipe da perfilagem<select onchange="definirEquipeLeque('${c.id}','perf',this.value)" aria-label="equipe da perfilagem">${htmlOpcoesEquipe(c.equipePerfId,'—')}</select></label>
