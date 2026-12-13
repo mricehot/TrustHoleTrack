@@ -72,6 +72,14 @@ function imagemTratadosCanvas(g){
   return cv;
 }
 
+// Referência do projeto (ex.: 32RE11_PE09F1 N-1121) e quadro de revisões que saem no PDF; guardado por projeto neste aparelho.
+const REF_TRAT_KEY = 'perfilagem-ref-tratamento-v1';
+function lerRefTratamento(){
+  try{ const t = JSON.parse(localStorage.getItem(REF_TRAT_KEY) || '{}'); const r = t[configApp.projetoAtivo || ''] || {}; return { ref: String(r.ref || ''), revs: Array.isArray(r.revs) ? r.revs : [] }; }catch(e){ return { ref:'', revs:[] }; }
+}
+function salvarRefTratamento(ref){
+  try{ const t = JSON.parse(localStorage.getItem(REF_TRAT_KEY) || '{}'); t[configApp.projetoAtivo || ''] = ref; localStorage.setItem(REF_TRAT_KEY, JSON.stringify(t)); }catch(e){}
+}
 async function exportarRelatorioTratativaPDF(anelIds, opc){
   opc = opc || {};
   if(!window.jspdf){ showToast('Biblioteca de PDF ainda carregando, tente novamente em 1s.'); return false; }
@@ -104,7 +112,27 @@ async function exportarRelatorioTratativaPDF(anelIds, opc){
     doc.setDrawColor(120); doc.rect(15, y, 180, rh); [43, 98, 138].forEach(x=> doc.line(x, y, x, y + rh));
     doc.setFont('helvetica','bold'); doc.text(r[0], 17, y + 4.6); doc.text(r[2], 100, y + 4.6);
     doc.setFont('helvetica','normal'); doc.text(doc.splitTextToSize(r[1], 51), 45, y + 4.6); doc.text(doc.splitTextToSize(r[3], 53), 140, y + 4.6); y += rh; });
-  y += 6;
+  y += 4;
+  // Referência do projeto + quadro de revisões
+  const refT = lerRefTratamento(), revs = refT.revs.filter(v=> v.rev || v.data || v.desc);
+  if(refT.ref || revs.length){
+    const altRev = revs.map(v=> Math.max(8, doc.splitTextToSize(String(v.desc || ''), 116).length * 4 + 4));
+    const total = (refT.ref ? 12 : 0) + (revs.length ? 7 + altRev.reduce((a,b)=>a+b, 0) : 0);
+    if(y + total > 280){ doc.addPage(); y = 20; }
+    doc.setDrawColor(0); doc.setLineWidth(0.3); doc.setTextColor(PRETO);
+    if(refT.ref){ doc.setFillColor(...CINZA2); doc.rect(15, y, 180, 9, 'FD'); doc.setFont('helvetica','bold'); doc.setFontSize(11); doc.text(refT.ref, 105, y + 6.2, { align:'center' }); y += 12; }
+    if(revs.length){
+      const cx = [15, 45, 73, 195];
+      doc.setFont('helvetica','bold'); doc.setFontSize(8.5); doc.rect(15, y, 180, 7);
+      [['REVISÃO', 30], ['DATA', 59], ['DESCRIÇÃO', 134]].forEach(([t, x])=> doc.text(t, x, y + 4.8, { align:'center' })); doc.line(cx[1], y, cx[1], y + 7); doc.line(cx[2], y, cx[2], y + 7); y += 7;
+      doc.setFont('helvetica','normal');
+      revs.forEach((v, k)=>{ const h = altRev[k]; doc.rect(15, y, 180, h); doc.line(cx[1], y, cx[1], y + h); doc.line(cx[2], y, cx[2], y + h);
+        doc.text(String(v.rev || ''), 30, y + h / 2 + 1.2, { align:'center' }); doc.text(String(v.data || ''), 59, y + h / 2 + 1.2, { align:'center' });
+        doc.text(doc.splitTextToSize(String(v.desc || ''), 116), 134, y + 4.6, { align:'center' }); y += h; });
+    }
+    doc.setLineWidth(0.2); y += 4;
+  }
+  y += 2;
   // 2. Resumo
   tituloSecao('2. RESUMO GERAL');
   const colR = [['Leques tratados', String(todos.length)], ['Furos considerados', String(nFuros)], ['Planejado (m)', fmtM(plan)], ['Executado (m)', fmtM(exec)], ['Diferença (m)', sinal(difT)]], wR = 180 / colR.length;
@@ -236,10 +264,30 @@ function abrirExportarTratativa(){
   root.innerHTML = `<div class="modal-overlay" id="modal-overlay"><div class="modal-box">
     <p style="font-weight:700;">Exportar leques tratados</p>
     <div class="hint" style="margin-bottom:8px;">Lista os leques tratados de cada realce, com os furos, os metros e a data do tratamento.</div>
+    <details class="rel-ref" open><summary style="font-weight:700;cursor:pointer">Projeto de referência e revisões</summary>
+      <div class="field" style="margin-top:8px"><label for="rel-ref-txt">Projeto de referência</label><input id="rel-ref-txt" type="text" maxlength="80" placeholder="Ex.: 32RE11_PE09F1 N-1121"></div>
+      <div id="rel-revs"></div><button type="button" class="ghost" id="rel-rev-add">+ Revisão</button>
+      <div class="hint" style="margin-top:4px">Sai no PDF logo após a identificação. Fica salvo neste aparelho, por projeto.</div></details>
     <div class="rel-realces" role="group" aria-label="Realces do relatório">${noEscopo.map(a=>`<label class="rel-item"><input type="checkbox" value="${a.id}" ${marcados.has(a.id) ? 'checked' : ''}><span>${escHtml(a.nome)}</span></label>`).join('') || '<div class="hint">Nenhum realce.</div>'}</div>
     <div class="rel-atalhos"><button type="button" class="ghost" id="rel-todos">Marcar todos</button><button type="button" class="ghost" id="rel-nenhum">Limpar</button></div>
     <div class="modal-actions"><button class="ghost" id="modal-cancelar">Cancelar</button><button class="ghost" id="rel-csv">Planilha (CSV)</button><button class="ghost" id="rel-img">Só imagem</button><button class="steel" id="rel-pdf">Baixar PDF</button></div>
   </div></div>`;
+  const refEdit = lerRefTratamento();
+  if(!refEdit.revs.length) refEdit.revs.push({ rev:'REV00', data:'', desc:'' });
+  el('rel-ref-txt').value = refEdit.ref;
+  const salvarRef = ()=>{ refEdit.ref = el('rel-ref-txt').value.trim(); salvarRefTratamento(refEdit); };
+  const desenharRevs = ()=>{
+    el('rel-revs').innerHTML = refEdit.revs.map((v, k)=>`<div class="rel-rev" style="display:grid;grid-template-columns:80px 70px 1fr 32px;gap:6px;margin-bottom:6px">
+      <input type="text" data-k="rev" data-i="${k}" value="${escHtml(v.rev || '')}" placeholder="REV00" maxlength="12" aria-label="revisão">
+      <input type="text" data-k="data" data-i="${k}" value="${escHtml(v.data || '')}" placeholder="11/11" maxlength="12" aria-label="data da revisão">
+      <input type="text" data-k="desc" data-i="${k}" value="${escHtml(v.desc || '')}" placeholder="Descrição" maxlength="140" aria-label="descrição da revisão">
+      <button type="button" class="ghost" data-del="${k}" aria-label="remover revisão">✕</button></div>`).join('');
+    el('rel-revs').querySelectorAll('input').forEach(i=> i.addEventListener('input', ()=>{ refEdit.revs[+i.dataset.i][i.dataset.k] = i.value; salvarRef(); }));
+    el('rel-revs').querySelectorAll('[data-del]').forEach(b=> b.addEventListener('click', ()=>{ refEdit.revs.splice(+b.dataset.del, 1); salvarRef(); desenharRevs(); }));
+  };
+  desenharRevs();
+  el('rel-ref-txt').addEventListener('input', salvarRef);
+  el('rel-rev-add').addEventListener('click', ()=>{ const n = refEdit.revs.length; refEdit.revs.push({ rev:'REV' + String(n).padStart(2, '0'), data:'', desc:'' }); salvarRef(); desenharRevs(); });
   const ids = ()=> [...root.querySelectorAll('.rel-realces input:checked')].map(i=>i.value);
   const fechar = ()=>{ root.innerHTML = ''; };
   el('modal-cancelar').addEventListener('click', fechar);
