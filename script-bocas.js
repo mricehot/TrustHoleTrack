@@ -3,7 +3,7 @@
 // estação total e mostra o desvio. Tudo roda no aparelho: nada é enviado ao servidor.
 // Precisão completa na memória; arredonda só na exibição (3 casas).
 const BC_LS = 'bocas_conferencia_v1';
-const BC_VERSAO = '31';   // aparece no rodapé da tela para confirmar qual versão está carregada
+const BC_VERSAO = '32';   // aparece no rodapé da tela para confirmar qual versão está carregada
 const BC_PADRAO = { constante:'110000', tolPlanta:'0,50', tol3d:'0,50', projeto:'', levant:'', manual:[], recolhidos:[], coordRel:false, relExcl:[] };
 let bcRealceId = (()=>{ try{ return localStorage.getItem(BC_LS + ':realce') || ''; }catch(e){ return ''; } })();
 const bcChave = id => BC_LS + (id ? ':' + id : '');
@@ -476,6 +476,8 @@ function bcAtualizarChips(){
     const k = e.closest('.bc-gleque').dataset.leque, g = r.grupos.find(x=> x.nome === k), tot = bcCfg.manual.filter(l=> bcLeque(l.leque) === k).length;
     e.textContent = g ? `${g.n}/${tot} conferidos · ${g.fora ? g.fora + ' fora' : 'todos OK'}` : `${tot} furo(s) · nada conferido`;
     e.className = 'bc-gres' + (g ? (g.fora ? ' bad' : ' good') : '');
+    const card = e.closest('.bc-gleque'); card.classList.toggle('conf-ok', !!g && !g.fora && g.n >= tot); card.classList.toggle('conf-fora', !!g && g.fora > 0);
+    if(g && !g.fora && g.n >= tot) e.textContent = '✔ ' + e.textContent;
   });
 }
 function bcChip(i){
