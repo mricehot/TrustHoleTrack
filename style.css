@@ -3555,3 +3555,14 @@ body.area-ceu-aberto #painel-leque, body.area-ceu-aberto #leque-faixa, body.area
 .bc-gleque.conf-fora{ background:#fdeeed; border-color:#d6453d; box-shadow:inset 6px 0 0 #d6453d; }
 .bc-gleque.conf-ok .bc-gres{ flex:0 0 auto; color:#fff; background:#2e9b57; padding:2px 10px; border-radius:999px; }
 .bc-gleque.conf-fora .bc-gres{ flex:0 0 auto; color:#fff; background:#d6453d; padding:2px 10px; border-radius:999px; }
+/* Movimento nos leques conferidos (Bocas): verde = faixa de luz + etiqueta pulsando; vermelho = alerta piscando */
+.bc-gleque.conf-ok, .bc-gleque.conf-fora{ position:relative; overflow:hidden; }
+.bc-gleque.conf-ok::after{ content:''; position:absolute; top:0; bottom:0; left:-35%; width:25%; pointer-events:none; background:linear-gradient(100deg, transparent, rgba(255,255,255,.8), transparent); transform:skewX(-18deg); animation:bc-varre 3s ease-in-out infinite; }
+.bc-gleque.conf-ok .bc-gres{ animation:bc-pulso-ok 1.8s ease-in-out infinite; }
+.bc-gleque.conf-fora{ animation:bc-alerta 1.3s ease-in-out infinite; }
+.bc-gleque.conf-fora .bc-gres{ animation:bc-tremer 2.6s ease-in-out infinite; }
+@keyframes bc-varre{ 0%,40%{ left:-35%; } 100%{ left:140%; } }
+@keyframes bc-pulso-ok{ 0%,100%{ box-shadow:0 0 0 0 rgba(46,155,87,.55); transform:scale(1); } 50%{ box-shadow:0 0 0 7px rgba(46,155,87,0); transform:scale(1.05); } }
+@keyframes bc-alerta{ 0%,100%{ box-shadow:inset 6px 0 0 #d6453d, 0 0 0 0 rgba(214,69,61,0); } 50%{ box-shadow:inset 6px 0 0 #d6453d, 0 0 14px 2px rgba(214,69,61,.5); } }
+@keyframes bc-tremer{ 0%,86%,100%{ transform:translateX(0); } 90%{ transform:translateX(-3px); } 94%{ transform:translateX(3px); } 98%{ transform:translateX(-2px); } }
+@media (prefers-reduced-motion: reduce){ .bc-gleque.conf-ok::after{ display:none; } .bc-gleque.conf-ok .bc-gres, .bc-gleque.conf-fora, .bc-gleque.conf-fora .bc-gres{ animation:none; } }
