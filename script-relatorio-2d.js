@@ -66,6 +66,14 @@ function r2dJaExportado(c){ const r = r2dExportados()[c.id]; return !!r && r.t =
 function r2dSalvarExportados(lista){ const m = r2dExportados(), em = new Date().toISOString(); lista.forEach(e=>{ m[e.c.id] = { em, t: e.c.tratadoEm || '' }; }); try{ localStorage.setItem('r2d_exportados', JSON.stringify(m)); }catch(err){} }
 let r2dEstado = null; // { anelId, incluir:Set(lequeId), aberto:lequeId|null, urls:{chave:url} }
 
+// Quadro de revisões (REVISÃO / DATA / DESCRIÇÃO) da página 1; guardado por realce neste aparelho.
+const R2D_REV_KEY = 'perfilagem-r2d-revisoes-v1';
+function r2dLerRevs(anelId){
+  try{ const t = JSON.parse(localStorage.getItem(R2D_REV_KEY) || '{}'); const l = t[anelId]; return Array.isArray(l) && l.length ? l : [{ rev:'REV00', data:'', desc:'' }]; }catch(e){ return [{ rev:'REV00', data:'', desc:'' }]; }
+}
+function r2dSalvarRevs(anelId, revs){
+  try{ const t = JSON.parse(localStorage.getItem(R2D_REV_KEY) || '{}'); t[anelId] = revs; localStorage.setItem(R2D_REV_KEY, JSON.stringify(t)); }catch(e){}
+}
 async function abrirRelatorio2D(anelId){
   const a = aneis.find(x=>x.id === (anelId || anelAtivoId)); if(!a){ showToast('Nenhum realce ativo.'); return; }
   const lista = r2dLequesDoRealce(a.id).filter(e=>e.tratado);
@@ -109,6 +117,13 @@ async function r2dRender(){
     <div class="hint" style="margin-bottom:10px;">Página 1: imagem geral dos leques. Depois, uma página por leque tratado, com a imagem e a tabela. A diferença de collar entra na página de cada leque. As imagens ficam guardadas neste aparelho.</div>
     <label class="r2d-proj" for="r2d-projeto"><b>Projeto</b> <small>(aparece no cabeçalho do PDF; deixe vazio para não mostrar)</small></label>
     <input type="text" id="r2d-projeto" maxlength="80" value="${escHtml(st.projeto || '')}" placeholder="Ex.: ERO – Pilar" autocomplete="off">
+    <details class="r2d-revs" open><summary style="font-weight:700;cursor:pointer;margin:10px 0 6px">Revisões do realce <small style="font-weight:400">(saem na página 1)</small></summary>
+      ${r2dLerRevs(a.id).map((v, k)=>`<div style="display:grid;grid-template-columns:80px 70px 1fr 32px;gap:6px;margin-bottom:6px">
+        <input type="text" data-r2d-rev="rev:${k}" value="${escHtml(v.rev || '')}" placeholder="REV00" maxlength="12" aria-label="revisão">
+        <input type="text" data-r2d-rev="data:${k}" value="${escHtml(v.data || '')}" placeholder="11/11" maxlength="12" aria-label="data da revisão">
+        <input type="text" data-r2d-rev="desc:${k}" value="${escHtml(v.desc || '')}" placeholder="Descrição" maxlength="140" aria-label="descrição da revisão">
+        <button type="button" class="ghost" data-r2d-revdel="${k}" aria-label="remover revisão">✕</button></div>`).join('')}
+      <button type="button" class="ghost" id="r2d-rev-add">+ Revisão</button></details>
     <div class="r2d-geral"><b>1 · Imagem geral dos leques</b>
       ${geralUsada ? `<div class="r2d-aviso">⚠ Esta imagem já foi usada no relatório de ${geralUsada}. Anexe a imagem com os leques deste relatório.</div>` : ''}
       ${geral ? `<img src="${geral}" alt="imagem geral dos leques">` : '<div class="r2d-img-vazia">Anexe a imagem com todos os leques do realce</div>'}
@@ -127,11 +142,17 @@ document.addEventListener('click', async ev=>{
   if(t.id === 'r2d-novos'){ r2dEstado.incluir = new Set(r2dLequesDoRealce(r2dEstado.anelId).filter(e=>e.tratado && !r2dJaExportado(e.c)).map(e=>e.c.id)); return r2dRender(); }
   if(t.id === 'r2d-todos' || t.id === 'r2d-nenhum'){ r2dEstado.incluir = t.id === 'r2d-todos' ? new Set(r2dLequesDoRealce(r2dEstado.anelId).filter(e=>e.tratado).map(e=>e.c.id)) : new Set(); return r2dRender(); }
   if(t.id === 'r2d-pdf'){ return gerarRelatorio2DPDF(); }
+  if(t.id === 'r2d-rev-add'){ const revs = r2dLerRevs(r2dEstado.anelId); revs.push({ rev:'REV' + String(revs.length).padStart(2, '0'), data:'', desc:'' }); r2dSalvarRevs(r2dEstado.anelId, revs); return r2dRender(); }
+  const rd = t.closest('[data-r2d-revdel]'); if(rd){ const revs = r2dLerRevs(r2dEstado.anelId); revs.splice(+rd.dataset.r2dRevdel, 1); r2dSalvarRevs(r2dEstado.anelId, revs); return r2dRender(); }
   const ab = t.closest('[data-r2d-abrir]'); if(ab){ const id = ab.dataset.r2dAbrir; r2dEstado.aberto = r2dEstado.aberto === id ? null : id; return r2dRender(); }
   const an = t.closest('[data-r2d-anexar]'); if(an){ const inp = el('r2d-arq'); inp.dataset.chave = an.dataset.r2dAnexar; inp.value = ''; inp.click(); return; }
   const rm = t.closest('[data-r2d-remover]'); if(rm){ const k = rm.dataset.r2dRemover; await r2dImg('del', k); if(r2dEstado.urls[k]) URL.revokeObjectURL(r2dEstado.urls[k]); delete r2dEstado.urls[k]; return r2dRender(); }
 });
 document.addEventListener('input', ev=>{
+  if(r2dEstado && ev.target.dataset && ev.target.dataset.r2dRev){
+    const [campo, k] = ev.target.dataset.r2dRev.split(':'), revs = r2dLerRevs(r2dEstado.anelId); if(!revs[+k]) return;
+    revs[+k][campo] = ev.target.value; r2dSalvarRevs(r2dEstado.anelId, revs); return;
+  }
   if(!r2dEstado || ev.target.id !== 'r2d-projeto') return;
   r2dEstado.projeto = ev.target.value; try{ localStorage.setItem('r2d_projeto', ev.target.value); }catch(e){}
 });
@@ -249,7 +270,18 @@ async function gerarRelatorio2DPDF(){
   let y1 = 36;
   if(PROJ){ doc.setFontSize(10); doc.text('Projeto:', 15, 38); doc.text(PROJ, 42, 38, { maxWidth: 150 }); doc.line(15, 44, 195, 44); y1 = 48; }
   doc.setDrawColor(0); doc.setLineWidth(0.3); doc.rect(15, y1, 100, 10); doc.setFont(undefined,'bold'); doc.setFontSize(11); doc.text(NOME, 17, y1 + 6.8, { maxWidth: 96 });
-  y1 += 14; const hG = await imagem(geral, 15, y1, 180, 285 - y1 - 20); legenda(y1 + hG + 8, true);
+  y1 += 14;
+  const revsPdf = r2dLerRevs(r2dEstado.anelId).filter(v=> v.rev || v.data || v.desc);
+  if(revsPdf.length){   // quadro de revisões: REVISÃO | DATA | DESCRIÇÃO
+    const cx = [15, 45, 73, 195]; doc.setDrawColor(0); doc.setLineWidth(0.3); doc.setFont(undefined,'bold'); doc.setFontSize(8.5);
+    doc.rect(15, y1, 180, 7); [['REVISÃO', 30], ['DATA', 59], ['DESCRIÇÃO', 134]].forEach(([t, x])=> doc.text(t, x, y1 + 4.8, { align:'center' })); doc.line(cx[1], y1, cx[1], y1 + 7); doc.line(cx[2], y1, cx[2], y1 + 7); y1 += 7;
+    doc.setFont(undefined,'normal');
+    revsPdf.forEach(v=>{ const linhas = doc.splitTextToSize(String(v.desc || ''), 116), h = Math.max(8, linhas.length * 4 + 4);
+      doc.rect(15, y1, 180, h); doc.line(cx[1], y1, cx[1], y1 + h); doc.line(cx[2], y1, cx[2], y1 + h);
+      doc.text(String(v.rev || ''), 30, y1 + h / 2 + 1.2, { align:'center' }); doc.text(String(v.data || ''), 59, y1 + h / 2 + 1.2, { align:'center' }); doc.text(linhas, 134, y1 + (h - linhas.length * 4) / 2 + 3, { align:'center' }); y1 += h; });
+    y1 += 5; doc.setLineWidth(0.3);
+  }
+  const hG = await imagem(geral, 15, y1, 180, 285 - y1 - 20); legenda(y1 + hG + 8, true);
   // Uma página por leque
   for(const e of lista){
     novaPagina(); cab(codigoLequeCk(e.c)); infoLinha();
