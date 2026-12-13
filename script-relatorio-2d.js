@@ -78,7 +78,7 @@ async function abrirRelatorio2D(anelId){
   const a = aneis.find(x=>x.id === (anelId || anelAtivoId)); if(!a){ showToast('Nenhum realce ativo.'); return; }
   const lista = r2dLequesDoRealce(a.id).filter(e=>e.tratado);
   if(!lista.length){ showToast('Esse realce ainda não tem leques tratados.', { tipo:'aviso' }); return; }
-  r2dEstado = { anelId: a.id, incluir: new Set((lista.filter(e=>!r2dJaExportado(e.c)).length ? lista.filter(e=>!r2dJaExportado(e.c)) : lista).map(e=>e.c.id)), aberto: null, urls: {}, projeto: (()=>{ try{ return localStorage.getItem('r2d_projeto') || ''; }catch(e){ return ''; } })() };
+  r2dEstado = { anelId: a.id, incluir: new Set((lista.filter(e=>!r2dJaExportado(e.c)).length ? lista.filter(e=>!r2dJaExportado(e.c)) : lista).map(e=>e.c.id)), aberto: null, urls: {}, coord: (()=>{ try{ return bcLerCfg(a.id).coordRel === true; }catch(e){ return false; } })(), projeto: (()=>{ try{ return localStorage.getItem('r2d_projeto') || ''; }catch(e){ return ''; } })() };
   await r2dRender();
 }
 
@@ -117,6 +117,7 @@ async function r2dRender(){
     <div class="hint" style="margin-bottom:10px;">Página 1: imagem geral dos leques. Depois, uma página por leque tratado, com a imagem e a tabela. A diferença de collar entra na página de cada leque. As imagens ficam guardadas neste aparelho.</div>
     <label class="r2d-proj" for="r2d-projeto"><b>Projeto</b> <small>(aparece no cabeçalho do PDF; deixe vazio para não mostrar)</small></label>
     <input type="text" id="r2d-projeto" maxlength="80" value="${escHtml(st.projeto || '')}" placeholder="Ex.: ERO – Pilar" autocomplete="off">
+    <label class="bc-chk" style="display:flex;gap:8px;align-items:center;margin:10px 0"><input type="checkbox" id="r2d-coord" ${st.coord ? 'checked' : ''}> <b>Incluir coordenadas de projeto e levantado</b> <small>(tabela X/Y/Z em cada página de leque)</small></label>
     <details class="r2d-revs" open><summary style="font-weight:700;cursor:pointer;margin:10px 0 6px">Revisões do realce <small style="font-weight:400">(saem na página 1)</small></summary>
       ${r2dLerRevs(a.id).map((v, k)=>`<div style="display:grid;grid-template-columns:80px 70px 1fr 32px;gap:6px;margin-bottom:6px">
         <input type="text" data-r2d-rev="rev:${k}" value="${escHtml(v.rev || '')}" placeholder="REV00" maxlength="12" aria-label="revisão">
@@ -158,6 +159,7 @@ document.addEventListener('input', ev=>{
 });
 document.addEventListener('change', async ev=>{
   const t = ev.target; if(!r2dEstado) return;
+  if(t.id === 'r2d-coord'){ r2dEstado.coord = t.checked; return; }
   if(t.id === 'r2d-arq' && t.files && t.files[0]){
     try{ const r = await r2dReduzir(t.files[0]); const k = t.dataset.chave; await r2dImg('put', k, { blob: r.blob, w: r.w, h: r.h });
       if(r2dEstado.urls[k]) URL.revokeObjectURL(r2dEstado.urls[k]); delete r2dEstado.urls[k]; showToast('Imagem anexada.', { tipo:'ok' }); }
@@ -289,9 +291,12 @@ async function gerarRelatorio2DPDF(){
     // A tabela fica sempre encostada no fim da página; a legenda logo acima; a imagem ocupa o espaço que sobra.
     // Diferença de collar (boca levantada - projeto) vinda da Conferência de Bocas: tabela no pé da página, abaixo da tabela de furos.
     const cb = fs.filter(f=> f.bocaDx != null && f.bocaDy != null && f.bocaDz != null), tem = cb.length > 0, hB = 5.4;
-    const colH = tem ? 13 + (fs.length + 1) * hB + 1 : 11;
+    // coordenadas de projeto e levantado (opcional): vêm do estado local da Conferência de Bocas deste realce
+    const loc = st.coord && typeof bocaLocalMapa === 'function' ? bocaLocalMapa(e.c) : {}, cc = st.coord ? fs.filter(f=> loc[parseInt(f.numero, 10)] && loc[parseInt(f.numero, 10)].proj && loc[parseInt(f.numero, 10)].lev) : [];
+    const coordH = cc.length ? 9 + (fs.length + 1) * hB : 0;
+    const colH = (tem ? 13 + (fs.length + 1) * hB + 1 : 11) + coordH;
     // Se a tabela de furos + a de collar não deixam espaço decente para a imagem (muitos furos), a de collar vai para a página seguinte.
-    const linhaH = 6.2, tabH = (fs.length + 1) * linhaH, colSep = tem && ((285 - colH) - tabH - 15 - 6 - 38 < 75), fimPag = colSep ? 285 : 285 - colH, yTab = fimPag - tabH, yLeg = yTab - 15;
+    const linhaH = 6.2, tabH = (fs.length + 1) * linhaH, colSep = (tem || coordH > 0) && ((285 - colH) - tabH - 15 - 6 - 38 < 75), fimPag = colSep ? 285 : 285 - colH, yTab = fimPag - tabH, yLeg = yTab - 15;
     const reg = await r2dImg('get', 'leque:' + e.c.id);
     await imagem(reg, 15, 38, 180, Math.max(40, yLeg - 6 - 38));
     legenda(yLeg); let y = yTab;
@@ -305,7 +310,8 @@ async function gerarRelatorio2DPDF(){
     });
     // ---- diferença de collar ----
     if(colSep){ novaPagina(); cab(codigoLequeCk(e.c)); infoLinha(); }
-    y = colSep ? 42 : 285 - colH + 10; doc.setFont(undefined,'bold'); doc.setFontSize(9); doc.setTextColor(0);
+    y = colSep ? 42 : 285 - colH + 10;
+    const yCol0 = y; doc.setFont(undefined,'bold'); doc.setFontSize(9); doc.setTextColor(0);
     if(!tem){ doc.setFont(undefined,'normal'); doc.setFontSize(8); doc.setTextColor(120); doc.text('Diferença de collar: não conferida (Conferência de Bocas > Gravar no realce).', 15, y); doc.setTextColor(0); }
     else {
       const { p: tp, t3 } = (typeof bocaTolRealce === 'function') ? bocaTolRealce(e.c.anelId || a.id) : { p: 0.5, t3: 0.5 };
@@ -323,6 +329,17 @@ async function gerarRelatorio2DPDF(){
           if(ok0 && fp && i >= 4) doc.setTextColor(163, 40, 31); else if(ok0 && i === 6) doc.setTextColor(29, 107, 59);
           doc.text(cel[i], x + w/2, y + 3.9, { align:'center' }); doc.setTextColor(0); x += w; }); y += hB;
       });
+    }
+    if(coordH > 0){
+      const fc = v=> (typeof bcFmt === 'function' ? bcFmt(v) : Number(v).toFixed(3).replace('.', ',')).replace(/\u2212/g, '-');
+      y += tem ? 7 : 6; doc.setFont(undefined,'bold'); doc.setFontSize(9); doc.setTextColor(0);
+      doc.text('COORDENADAS (m)  ·  projeto (Datamine) e levantado (estação)', 15, y); y += 3;
+      const CC = [['FURO',15],['X PROJ.',27.5],['Y PROJ.',27.5],['Z PROJ.',27.5],['X LEV.',27.5],['Y LEV.',27.5],['Z LEV.',27.5]];
+      doc.setLineWidth(0.2); doc.setDrawColor(0); doc.setFontSize(8);
+      x = 15; doc.setFont(undefined,'bold'); CC.forEach(([t,w])=>{ doc.rect(x, y, w, hB); doc.text(t, x + w/2, y + 3.8, { align:'center' }); x += w; }); y += hB;
+      fs.forEach(f=>{ const d = loc[parseInt(f.numero, 10)], ok1 = d && d.proj && d.lev;
+        const cel = [String(f.numero), ...(ok1 ? [d.proj.x, d.proj.y, d.proj.z, d.lev.x, d.lev.y, d.lev.z].map(fc) : ['', '', '', '', '', ''])];
+        x = 15; CC.forEach(([,w],i)=>{ doc.rect(x, y, w, hB); doc.setFont(undefined, 'normal'); doc.setFontSize(8.5); doc.text(cel[i], x + w/2, y + 3.9, { align:'center' }); x += w; }); y += hB; });
     }
   }
   // A tabela de collar já vai embutida em cada página de leque (vem do checklist / Conferência de Bocas): não há mais imagem de tabela anexada.
