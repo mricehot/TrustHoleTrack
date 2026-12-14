@@ -3,7 +3,7 @@
 // estação total e mostra o desvio. Tudo roda no aparelho: nada é enviado ao servidor.
 // Precisão completa na memória; arredonda só na exibição (3 casas).
 const BC_LS = 'bocas_conferencia_v1';
-const BC_VERSAO = '33';   // aparece no rodapé da tela para confirmar qual versão está carregada
+const BC_VERSAO = '34';   // aparece no rodapé da tela para confirmar qual versão está carregada
 const BC_PADRAO = { constante:'110000', tolPlanta:'0,50', tol3d:'0,50', projeto:'', levant:'', manual:[], recolhidos:[], coordRel:false, relExcl:[] };
 let bcRealceId = (()=>{ try{ return localStorage.getItem(BC_LS + ':realce') || ''; }catch(e){ return ''; } })();
 const bcChave = id => BC_LS + (id ? ':' + id : '');
@@ -743,3 +743,13 @@ function bcCopiar(){
 
 // monta a tela na primeira vez que a aba é aberta
 { const omv = mostrarView; mostrarView = function(v){ const r = omv.apply(this, arguments); if(v === 'bocas') bcMontar(); return r; }; }
+
+// Tempo real: quando outro aparelho grava coordenadas de um realce, este recebe na hora (além da atualização automática a cada ~45 s e ao voltar ao app).
+(function(){
+  let canal = null, t = null;
+  const agendar = ()=>{ clearTimeout(t); t = setTimeout(()=>{ try{ bcNuvemPuxar(); }catch(e){} }, 700); };
+  setInterval(()=>{
+    if(canal || typeof db === 'undefined' || typeof db.channel !== 'function' || typeof usuarioAtual === 'undefined' || !usuarioAtual) return;
+    try{ canal = db.channel('bocas_config').on('postgres_changes', { event:'*', schema:'public', table:'bocas_config' }, agendar).subscribe(); bcNuvemPuxar(); }catch(e){ canal = null; }
+  }, 4000);
+})();
