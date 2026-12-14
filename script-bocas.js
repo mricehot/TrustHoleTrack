@@ -3,7 +3,7 @@
 // estação total e mostra o desvio. Tudo roda no aparelho: nada é enviado ao servidor.
 // Precisão completa na memória; arredonda só na exibição (3 casas).
 const BC_LS = 'bocas_conferencia_v1';
-const BC_VERSAO = '34';   // aparece no rodapé da tela para confirmar qual versão está carregada
+const BC_VERSAO = '35';   // aparece no rodapé da tela para confirmar qual versão está carregada
 const BC_PADRAO = { constante:'110000', tolPlanta:'0,50', tol3d:'0,50', projeto:'', levant:'', manual:[], recolhidos:[], coordRel:false, relExcl:[] };
 let bcRealceId = (()=>{ try{ return localStorage.getItem(BC_LS + ':realce') || ''; }catch(e){ return ''; } })();
 const bcChave = id => BC_LS + (id ? ':' + id : '');
@@ -387,6 +387,20 @@ function bcCarregarDoRealce(auto){
       tr.forEach(({ l, f, n })=>{ if(cava){ [l.px, l.py, l.pz] = n; } else { [l.lx, l.ly, l.lz] = n; l.auto = true; l.base = { x: f.leste, y: f.norte, z: f.cota }; } }); atualizados = tr.length;
     }
   }
+  // furos que saíram do checklist (apagados ou renumerados) também saem da lista
+  let removidos = 0;
+  if(!auto){
+    const noCk = new Set(fs.map(o=> o.leque + '|' + o.num));
+    const sobram = bcCfg.manual.filter(m=> !noCk.has(bcLeque(m.leque) + '|' + parseInt(m.num, 10)));
+    if(sobram.length){
+      const comDado = sobram.filter(m=> ['px','py','pz','lx','ly','lz'].some(k=> String(m[k] || '').trim() !== '')).length;
+      const nomes = sobram.slice(0, 8).map(m=> bcLeque(m.leque) + '-F' + String(m.num).padStart(2, '0')).join(', ') + (sobram.length > 8 ? '…' : '');
+      if(confirm(`${sobram.length} furo(s) da lista não existem mais no checklist: ${nomes}.${comDado ? ' ' + comDado + ' têm coordenada digitada.' : ''} Remover da lista?`)){
+        const fora = new Set(sobram);
+        bcCfg.manual = bcCfg.manual.filter(m=> !fora.has(m)); removidos = sobram.length;
+      }
+    }
+  }
   fs.forEach(({ leque, num, f })=>{
     if(tem.has(leque + '|' + num)) return;
     const l = bcNovaLinha(leque, String(num)); novos++;
@@ -396,7 +410,7 @@ function bcCarregarDoRealce(auto){
     bcCfg.manual.push(l);
   });
   bcSalvar(); bcMontarManual(); bcRender();
-  if(!auto) showToast((novos || atualizados) ? `${novos ? novos + ' furo(s) novo(s) carregado(s)' : ''}${novos && atualizados ? ' · ' : ''}${atualizados ? atualizados + ' atualizado(s) com o checklist' : ''}${preenchidos ? ` · ${preenchidos} com coordenada do checklist${bcEhCava() ? ' no projeto' : ' no levantado'}` : ''}.` : 'Todos os furos do realce já estão na lista e iguais ao checklist.', { tipo: (novos || atualizados) ? 'ok' : 'aviso' });
+  if(!auto) showToast((novos || atualizados || removidos) ? `${removidos ? removidos + ' furo(s) removido(s) (não estão mais no checklist)' + (novos || atualizados ? ' · ' : '') : ''}${novos ? novos + ' furo(s) novo(s) carregado(s)' : ''}${novos && atualizados ? ' · ' : ''}${atualizados ? atualizados + ' atualizado(s) com o checklist' : ''}${preenchidos ? ` · ${preenchidos} com coordenada do checklist${bcEhCava() ? ' no projeto' : ' no levantado'}` : ''}.` : 'Todos os furos do realce já estão na lista e iguais ao checklist.', { tipo: (novos || atualizados || removidos) ? 'ok' : 'aviso' });
 }
 // grava no realce as coordenadas levantadas (sem a constante) dos furos que casam com leque + número
 function bcGravarNoRealce(){
