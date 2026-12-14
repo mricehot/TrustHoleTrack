@@ -12,6 +12,7 @@ const DIAS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 const ap = { aberto:false, preset:'ant', ini:'', fim:'', proj:'', i:0, slides:[], d:null };
 
 const logo = (px) => (typeof LOGO_MARCA_DAGUA_B64 === 'string' ? `<span class="ap-logo" style="width:${px}px;height:${px}px"><img src="data:image/png;base64,${LOGO_MARCA_DAGUA_B64}" alt="Trust"></span>` : '');
+const marca = (op) => (typeof LOGO_MARCA_DAGUA_B64 === 'string' ? `<img class="ap-marca" style="opacity:${op}" alt="" src="data:image/png;base64,${LOGO_MARCA_DAGUA_B64}">` : '');
 const esc = t => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const num = n => Number(n || 0).toLocaleString('pt-BR', { maximumFractionDigits:1 });
 const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -142,12 +143,10 @@ function svgLinhas(r, q, w, h){
 // ---------------- slides ----------------
 const subtitulo = () => `${dma(ap.ini)} a ${dma(ap.fim)}${ap.proj ? ' · ' + esc(ap.proj) : ' · todos os projetos'}`;
 function moldura(titulo, corpo, n, total){
-  return `<div class="ap-slide"><div class="ap-topo"><div class="ap-tit">${titulo}</div><div class="ap-sub">${subtitulo()}</div>${logo(66)}</div><div class="ap-corpo">${corpo}</div><div class="ap-rodape"><span>Trust Soluções Geológicas · BlastHole Manager</span><span>${n} / ${total}</span></div></div>`;
+  return `<div class="ap-slide">${marca(0.05)}<div class="ap-topo"><div class="ap-tit">${titulo}</div><div class="ap-sub">${subtitulo()}</div></div><div class="ap-corpo">${corpo}</div><div class="ap-rodape"><span>Trust Soluções Geológicas · BlastHole Manager</span><span>${n} / ${total}</span></div></div>`;
 }
 function sCapa(){
-  const nome = typeof nomeDoUsuario === 'function' ? nomeDoUsuario() : '';
-  const hoje = new Date();
-  return `<div class="ap-slide ap-capa"><div class="ap-capa-faixa"></div><div style="position:absolute;right:70px;top:60px">${logo(130)}</div><div class="ap-capa-txt"><div class="ap-capa-pre">TRUST SOLUÇÕES GEOLÓGICAS</div><div class="ap-capa-h">Relatório de produção</div><div class="ap-capa-p">${dma(ap.ini)} a ${dma(ap.fim)}</div><div class="ap-capa-s">Perfilagem de furos de lavra · ${esc(ap.proj || 'todos os projetos')}</div></div><div class="ap-capa-pe">Gerado em ${dma(iso(hoje))}${nome ? ' por ' + esc(nome) : ''} · BlastHole Manager</div></div>`;
+  return `<div class="ap-slide ap-capa">${marca(0.1)}<div class="ap-capa-faixa"></div><div class="ap-capa-txt"><div class="ap-capa-pre">TRUST SOLUÇÕES GEOLÓGICAS</div><div class="ap-capa-h">Relatório de produção</div><div class="ap-capa-p">${dma(ap.ini)} a ${dma(ap.fim)}</div><div class="ap-capa-s">Perfilagem de furos de lavra · ${esc(ap.proj || 'todos os projetos')}</div></div></div>`;
 }
 function kpi(rot, v, un, cor, a, b, rotAnt){ return `<div class="ap-kpi" style="border-top-color:${cor}"><div class="ap-kpi-r">${rot}</div><div class="ap-kpi-v">${num(v)}<small>${un}</small></div><div class="ap-kpi-c">${pill(v, b)} <span>${rotAnt}: ${num(b)}</span></div></div>`; }
 function sProducao(n, t){
@@ -254,7 +253,7 @@ const CSS = `
 .ap-pontos{display:flex;gap:6px}.ap-pontos i{width:10px;height:10px;border-radius:50%;background:#555468;cursor:pointer}.ap-pontos i.on{background:#ff431d}
 .ap-slide{width:1280px;height:720px;background:#fff;color:#191231;font-family:"Segoe UI",system-ui,sans-serif;overflow:hidden;position:relative;box-sizing:border-box}
 .ap-topo{height:92px;background:#191231;color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 44px;border-bottom:5px solid #ff431d}
-.ap-tit{font-size:34px;font-weight:800;letter-spacing:.2px;flex:1}.ap-sub{font-size:17px;color:#cfcde0;margin-right:22px}.ap-logo{display:inline-flex;align-items:center;justify-content:center;background:#fff;border-radius:50%;flex:none}.ap-logo img{width:86%;height:86%;display:block}
+.ap-tit{font-size:34px;font-weight:800;letter-spacing:.2px;flex:1}.ap-sub{font-size:17px;color:#cfcde0}.ap-marca{position:absolute;left:-95px;bottom:-95px;width:400px;height:400px;pointer-events:none}.ap-topo,.ap-corpo,.ap-rodape,.ap-capa-txt{z-index:1}.ap-corpo{position:relative}.ap-logo{display:inline-flex;align-items:center;justify-content:center;background:#fff;border-radius:50%;flex:none}.ap-logo img{width:86%;height:86%;display:block}
 .ap-corpo{padding:20px 44px 0;height:560px;box-sizing:border-box}
 .ap-rodape{position:absolute;left:0;right:0;bottom:0;height:40px;display:flex;justify-content:space-between;align-items:center;padding:0 44px;font-size:13px;color:#565668;border-top:1px solid #e0e0e7}
 .ap-capa{background:#191231;color:#fff}.ap-capa-faixa{position:absolute;left:0;top:0;bottom:0;width:26px;background:#ff431d}
@@ -306,7 +305,7 @@ function montarOverlay(){
     <button type="button" id="ap-menos" title="volta um período">◀</button>
     <label>De<input type="date" id="ap-ini"></label><label>Até<input type="date" id="ap-fim"></label>
     <button type="button" id="ap-mais" title="avança um período">▶</button>
-    <label>Projeto<select id="ap-proj"><option value="">Todos</option>${projs.map(p=> `<option value="${esc(p)}">${esc(p)}</option>`).join('')}</select></label>
+    <label>Projeto da apresentação<select id="ap-proj"><option value="">Todos</option>${projs.map(p=> `<option value="${esc(p)}">${esc(p)}</option>`).join('')}</select></label>
     <span class="ap-esp"></span>
     <button type="button" id="ap-tela" title="tela cheia (F)">⛶ Tela cheia</button>
     <button type="button" class="ap-pri" id="ap-pdf">⬇ Baixar PDF</button>
@@ -343,7 +342,7 @@ function montarOverlay(){
 function salvarEstado(){ try{ localStorage.setItem(LS, JSON.stringify({ preset:ap.preset, ini:ap.ini, fim:ap.fim, proj:ap.proj })); }catch(e){} }
 function lerEstado(){
   let s = null; try{ s = JSON.parse(localStorage.getItem(LS) || 'null'); }catch(e){}
-  ap.proj = (typeof configApp !== 'undefined' && configApp.projetoAtivo) || (s && s.proj) || '';
+  ap.proj = (s && typeof s.proj === 'string') ? s.proj : ((typeof configApp !== 'undefined' && configApp.projetoAtivo) || '');
   ap.preset = (s && s.preset) || 'ant';
   const f = ap.preset !== 'custom' ? faixaDoPreset(ap.preset) : null;
   if(f) [ap.ini, ap.fim] = f; else if(s && s.ini && s.fim){ ap.ini = s.ini; ap.fim = s.fim; ap.preset = 'custom'; } else { ap.preset = 'ant'; [ap.ini, ap.fim] = faixaDoPreset('ant'); }
@@ -364,9 +363,15 @@ function escalar(){
   w.style.width = Math.round(W * k) + 'px'; w.style.height = Math.round(H * k) + 'px';
   const s = w.firstElementChild; if(s) s.style.transform = `scale(${k})`;
 }
+function listaProjetos(){
+  const n = new Set((typeof projetos !== 'undefined' ? projetos : []).map(p=> p.nome));
+  aneis.forEach(a=>{ if(a.projeto) n.add(a.projeto); });
+  return [...n].filter(Boolean).sort((a, b)=> a.localeCompare(b, 'pt-BR'));
+}
 function abrir(){
   if(typeof aneis === 'undefined') return;
-  montarOverlay(); lerEstado(); ap.i = 0; ap.aberto = true;
+  montarOverlay(); lerEstado();
+  const sp = document.getElementById('ap-proj'); if(sp) sp.innerHTML = '<option value="">Todos os projetos</option>' + listaProjetos().map(p=> `<option value="${esc(p)}">${esc(p)}</option>`).join(''); ap.i = 0; ap.aberto = true;
   document.getElementById('ap-overlay').classList.add('on'); document.body.style.overflow = 'hidden';
   recalcular();
   if(window.innerHeight > window.innerWidth) showToast('Gire o aparelho para ver o slide maior.', { tipo:'aviso' });
