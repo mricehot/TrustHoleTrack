@@ -1147,13 +1147,14 @@ function adicionarAoChecklist(){
   if(adicionados === 1) checklistExpandido.add(ultimoCriado);
   salvarChecklistLocal();
   salvarChecklistFurosLocal();
+  // A tela fica onde está: quem cadastra vários leques seguidos continua no formulário.
+  const rolX = window.scrollX, rolY = window.scrollY;
   renderChecklist();
-  if(ultimoCriado){
-    const cartao = document.getElementById('ck-card-' + ultimoCriado);
-    if(cartao) cartao.scrollIntoView({ block:'center', behavior:'smooth' });
-  }
   el('checklist-numero-de').value = '';
   el('checklist-numero-ate').value = '';
+  window.scrollTo(rolX, rolY);
+  try{ el('checklist-numero-de').focus({ preventScroll:true }); }catch(e){}
+  requestAnimationFrame(()=>window.scrollTo(rolX, rolY));
   lembrarFormChecklist();
   const totalFuros = regsFuros.length;
   if(adicionados === 0) showToast('Nada adicionado — todos já estavam no checklist.');
