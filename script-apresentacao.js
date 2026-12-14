@@ -82,7 +82,9 @@ function calcFrentes(sc, P){
     const g = progressoGeralFuros(fs);
     const perfP = fs.filter(f=> f.perfilado && dentro(diaDe(f.perfiladoEm), P.a, P.b)).length;
     const topoP = fs.filter(f=> f.topografado && dentro(diaDe(f.topografadoEm), P.a, P.b)).length;
-    out.push({ nome:a.nome, nivel:a.nivel, projeto:a.projeto, detonado:!!a.detonado, total:fs.length, perf:fs.filter(f=> f.perfilado).length, topo:fs.filter(f=> f.topografado).length, obst:fs.filter(f=> f.obstruido).length,
+    const lqs = sc.leques.filter(c=> c.anelId === a.id);
+    const tratN = lqs.filter(c=> c.tratado).length, tratP = lqs.filter(c=> c.tratado && dentro(diaDe(c.tratadoEm), P.a, P.b)).length;
+    out.push({ tratN, tratP, lq:lqs.length, nome:a.nome, nivel:a.nivel, projeto:a.projeto, detonado:!!a.detonado, total:fs.length, perf:fs.filter(f=> f.perfilado).length, topo:fs.filter(f=> f.topografado).length, obst:fs.filter(f=> f.obstruido).length,
       pct:g.pct, perfP, topoP, ganho:Math.round(((perfP + topoP) / (2 * fs.length)) * 1000) / 10 });
   });
   return out;
@@ -149,7 +151,7 @@ function sCapa(){
 function kpi(rot, v, un, cor, a, b, rotAnt){ return `<div class="ap-kpi" style="border-top-color:${cor}"><div class="ap-kpi-r">${rot}</div><div class="ap-kpi-v">${num(v)}<small>${un}</small></div><div class="ap-kpi-c">${pill(v, b)} <span>${rotAnt}: ${num(b)}</span></div></div>`; }
 function sProducao(n, t){
   const { P, Q } = ap.d, ra = rotuloAnterior();
-  const ks = kpi('Furos perfilados', P.perf, 'furos', COR.perf, P.perf, Q.perf, ra) + kpi('Furos topografados', P.topo, 'furos', COR.topo, P.topo, Q.topo, ra) + kpi('Furos azimutados', P.az, 'furos', COR.az, P.az, Q.az, ra) + kpi('Metros perfilados', P.metros, 'm', COR.navy, P.metros, Q.metros, ra);
+  const ks = kpi('Furos perfilados', P.perf, 'furos', COR.perf, P.perf, Q.perf, ra) + kpi('Furos topografados', P.topo, 'furos', COR.topo, P.topo, Q.topo, ra) + kpi('Furos azimutados', P.az, 'furos', COR.az, P.az, Q.az, ra) + kpi('Metros perfilados', P.metros, 'm', COR.navy, P.metros, Q.metros, ra) + kpi('Leques tratados', P.tratados, 'leques', '#6b5b95', P.tratados, Q.tratados, ra);
   const leg = `<div class="ap-leg"><i style="background:${COR.perf}"></i>Perfilados <i style="background:${COR.topo}"></i>Topografados <i style="background:${COR.az}"></i>Azimutados</div>`;
   return moldura('Produção do período', `<div class="ap-kpis">${ks}</div><div class="ap-bloco"><div class="ap-bloco-t">Furos por dia ${leg}</div>${svgBarrasDia(P, [{ k:'perf', cor:COR.perf }, { k:'topo', cor:COR.topo }, { k:'az', cor:COR.az }], 1180, 300)}</div>`, n, t);
 }
@@ -167,7 +169,7 @@ function sComparacao(n, t){
 }
 function slidesFrentes(n0, t){
   const { frentes } = ap.d;
-  const ativas = frentes.filter(f=> (f.perfP + f.topoP) > 0 || (f.pct < 100 && !f.detonado)).sort((a, b)=> (b.perfP + b.topoP) - (a.perfP + a.topoP) || b.pct - a.pct);
+  const ativas = frentes.filter(f=> (f.perfP + f.topoP + f.tratP) > 0 || (f.pct < 100 && !f.detonado)).sort((a, b)=> (b.perfP + b.topoP + b.tratP) - (a.perfP + a.topoP + a.tratP) || b.pct - a.pct);
   const concl = frentes.length - ativas.length;
   const pg = []; for(let i = 0; i < ativas.length; i += 7) pg.push(ativas.slice(i, i + 7));
   if(!pg.length) pg.push([]);
@@ -175,8 +177,9 @@ function slidesFrentes(n0, t){
     const lin = lst.map(f=>{ const cor = f.pct >= 100 ? COR.bom : COR.topo; return `<div class="ap-fr"><div class="ap-fr-n"><b>${esc(f.nome)}</b><small>${esc([f.nivel, f.projeto].filter(Boolean).join(' · '))}${f.detonado ? ' · 💥 detonado' : ''}</small></div>
       <div class="ap-fr-p"><div class="ap-prog"><div style="width:${Math.min(100, f.pct)}%;background:${cor}"></div></div><b>${f.pct}%</b></div>
       <div class="ap-fr-c"><span style="color:${COR.perf}">Perf.</span> ${f.perf}/${f.total}<br><span style="color:${COR.topo}">Topo.</span> ${f.topo}/${f.total}</div>
+      <div class="ap-fr-t"><b>${f.tratN}/${f.lq}</b><small>${f.tratP ? '+' + f.tratP + ' no período' : 'leques tratados'}</small></div>
       <div class="ap-fr-g"><b>${f.ganho > 0 ? '+' + num(f.ganho) + ' p.p.' : '—'}</b><small>${f.perfP} perf. · ${f.topoP} topo.</small></div></div>`; }).join('');
-    const cab = `<div class="ap-fr ap-fr-h"><div>Frente (realce)</div><div>Progresso geral</div><div>Furos feitos</div><div>Avanço no período</div></div>`;
+    const cab = `<div class="ap-fr ap-fr-h"><div>Frente (realce)</div><div>Progresso geral</div><div>Furos feitos</div><div>Leques tratados</div><div>Avanço no período</div></div>`;
     const rod = concl ? `<div class="ap-nota">${concl} frente(s) já concluída(s) ou sem pendência não aparecem aqui.</div>` : '';
     return moldura(`Avanço das frentes${pg.length > 1 ? ` (${k + 1}/${pg.length})` : ''}`, lst.length ? cab + lin + rod : '<div class="ap-vazio">Nenhuma frente com furos no checklist.</div>', n0 + k, t);
   });
@@ -257,10 +260,10 @@ const CSS = `
 .ap-capa-txt{position:absolute;left:110px;top:190px;right:80px}.ap-capa-pre{font-size:18px;letter-spacing:4px;color:#ff8a70;font-weight:700}
 .ap-capa-h{font-size:74px;font-weight:800;margin:14px 0 6px}.ap-capa-p{font-size:42px;color:#fff;font-weight:300}.ap-capa-s{font-size:22px;color:#cfcde0;margin-top:22px}
 .ap-capa-pe{position:absolute;left:110px;bottom:40px;font-size:15px;color:#a3a2b3}
-.ap-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
-.ap-kpi{border:1px solid #e0e0e7;border-top:6px solid;border-radius:10px;padding:12px 16px;background:#fff}
-.ap-kpi-r{font-size:16px;color:#565668;font-weight:600}.ap-kpi-v{font-size:56px;font-weight:800;line-height:1.1}.ap-kpi-v small{font-size:20px;font-weight:600;color:#565668;margin-left:6px}
-.ap-kpi-c{font-size:14px;color:#565668;display:flex;gap:8px;align-items:center}
+.ap-kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
+.ap-kpi{border:1px solid #e0e0e7;border-top:6px solid;border-radius:10px;padding:10px 12px;background:#fff}
+.ap-kpi-r{font-size:15px;color:#565668;font-weight:600}.ap-kpi-v{font-size:46px;font-weight:800;line-height:1.1}.ap-kpi-v small{font-size:16px;font-weight:600;color:#565668;margin-left:6px}
+.ap-kpi-c{font-size:12px;color:#565668;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
 .ap-d{display:inline-block;padding:2px 9px;border-radius:99px;font-size:14px;font-weight:700;background:#eee;color:#565668;white-space:nowrap}
 .ap-d.up{background:#e3f2e3;color:#2f7d32}.ap-d.down{background:#fbe3e0;color:#c23b2f}
 .ap-bloco{margin-top:16px}.ap-bloco-t{font-size:18px;font-weight:700;margin-bottom:4px;display:flex;justify-content:space-between;align-items:center}
@@ -271,9 +274,9 @@ const CSS = `
 .ap-bar{display:flex;align-items:center;gap:8px;height:22px;margin:2px 0}.ap-bar div{height:16px;border-radius:4px;min-width:0}.ap-bar b{font-size:15px}
 .ap-cmp-b{min-width:0}.ap-frase{margin-top:12px;font-size:17px;line-height:1.4;background:#f4f4f8;border-radius:10px;padding:12px 14px}
 .ap-vazio{padding:50px;text-align:center;color:#565668;font-size:20px}
-.ap-fr{display:grid;grid-template-columns:300px 1fr 150px 190px;gap:18px;align-items:center;padding:9px 0;border-bottom:1px solid #eee}
+.ap-fr{display:grid;grid-template-columns:290px 1fr 130px 140px 170px;gap:16px;align-items:center;padding:9px 0;border-bottom:1px solid #eee}
 .ap-fr-h{font-size:13px;font-weight:700;color:#565668;text-transform:uppercase;letter-spacing:1px;padding-bottom:6px}
-.ap-fr-n b{font-size:20px;display:block}.ap-fr-n small{color:#565668;font-size:13px}
+.ap-fr-n{min-width:0}.ap-fr-n b{font-size:19px;display:block;overflow-wrap:anywhere;line-height:1.15}.ap-fr-t b{font-size:20px;display:block;color:#6b5b95}.ap-fr-t small{color:#565668;font-size:13px}.ap-fr-n small{color:#565668;font-size:13px}
 .ap-fr-p{display:flex;align-items:center;gap:10px}.ap-fr-p b{font-size:22px;min-width:56px;text-align:right}
 .ap-prog{flex:1;height:20px;background:#ececf2;border-radius:10px;overflow:hidden}.ap-prog div{height:100%;border-radius:10px}
 .ap-fr-c{font-size:15px;line-height:1.5}.ap-fr-g b{font-size:20px;display:block;color:#2f7d32}.ap-fr-g small{color:#565668;font-size:13px}
