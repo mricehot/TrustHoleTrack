@@ -146,7 +146,7 @@ function moldura(titulo, corpo, n, total){
   return `<div class="ap-slide">${marca(0.05)}<div class="ap-topo"><div class="ap-tit">${titulo}</div><div class="ap-sub">${subtitulo()}</div></div><div class="ap-corpo">${corpo}</div><div class="ap-rodape"><span>Trust Soluções Geológicas · BlastHole Manager</span><span>${n} / ${total}</span></div></div>`;
 }
 function sCapa(){
-  return `<div class="ap-slide ap-capa"><div class="ap-capa-faixa"></div><div class="ap-capa-logo">${logo(330)}</div><div class="ap-capa-txt"><div class="ap-capa-pre">TRUST SOLUÇÕES GEOLÓGICAS</div><div class="ap-capa-h">Relatório de produção</div><div class="ap-capa-p">${dma(ap.ini)} a ${dma(ap.fim)}</div><div class="ap-capa-s">Perfilagem de furos de lavra · ${esc(ap.proj || 'todos os projetos')}</div></div></div>`;
+  return `<div class="ap-slide ap-capa"><div class="ap-capa-faixa"></div><div class="ap-capa-logo">${logo(420)}</div><div class="ap-capa-txt"><div class="ap-capa-pre">TRUST SOLUÇÕES GEOLÓGICAS</div><div class="ap-capa-h">Relatório de produção</div><div class="ap-capa-p">${dma(ap.ini)} a ${dma(ap.fim)}</div><div class="ap-capa-s">Perfilagem de furos de lavra · ${esc(ap.proj || 'todos os projetos')}</div></div></div>`;
 }
 function kpi(rot, v, un, cor, a, b, rotAnt){ return `<div class="ap-kpi" style="border-top-color:${cor}"><div class="ap-kpi-r">${rot}</div><div class="ap-kpi-v">${num(v)}<small>${un}</small></div><div class="ap-kpi-c">${pill(v, b)} <span>${rotAnt}: ${num(b)}</span></div></div>`; }
 function sProducao(n, t){
@@ -253,7 +253,7 @@ const CSS = `
 .ap-pontos{display:flex;gap:6px}.ap-pontos i{width:10px;height:10px;border-radius:50%;background:#555468;cursor:pointer}.ap-pontos i.on{background:#ff431d}
 .ap-slide{width:1280px;height:720px;background:#fff;color:#191231;font-family:"Segoe UI",system-ui,sans-serif;overflow:hidden;position:relative;box-sizing:border-box}
 .ap-topo{height:92px;background:#191231;color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 44px;border-bottom:5px solid #ff431d}
-.ap-tit{font-size:34px;font-weight:800;letter-spacing:.2px;flex:1}.ap-sub{font-size:17px;color:#cfcde0}.ap-capa-logo{position:absolute;left:-85px;bottom:-85px;z-index:2}.ap-marca{position:absolute;left:-95px;bottom:-95px;width:400px;height:400px;pointer-events:none}.ap-topo,.ap-corpo,.ap-rodape,.ap-capa-txt{z-index:1}.ap-corpo{position:relative}.ap-logo{display:inline-flex;align-items:center;justify-content:center;background:#fff;border-radius:50%;flex:none}.ap-logo img{width:86%;height:86%;display:block}
+.ap-tit{font-size:34px;font-weight:800;letter-spacing:.2px;flex:1}.ap-sub{font-size:17px;color:#cfcde0}.ap-capa-logo{position:absolute;right:-105px;bottom:-105px;z-index:2}.ap-marca{position:absolute;left:-95px;bottom:-95px;width:400px;height:400px;pointer-events:none}.ap-topo,.ap-corpo,.ap-rodape,.ap-capa-txt{z-index:1}.ap-corpo{position:relative}.ap-logo{display:inline-flex;align-items:center;justify-content:center;background:#fff;border-radius:50%;flex:none}.ap-logo img{width:86%;height:86%;display:block}
 .ap-corpo{padding:20px 44px 0;height:560px;box-sizing:border-box}
 .ap-rodape{position:absolute;left:0;right:0;bottom:0;height:40px;display:flex;justify-content:space-between;align-items:center;padding:0 44px;font-size:13px;color:#565668;border-top:1px solid #e0e0e7}
 .ap-capa{background:#191231;color:#fff}.ap-capa-faixa{position:absolute;left:0;top:0;bottom:0;width:26px;background:#ff431d}
