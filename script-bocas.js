@@ -3,7 +3,7 @@
 // estação total e mostra o desvio. Tudo roda no aparelho: nada é enviado ao servidor.
 // Precisão completa na memória; arredonda só na exibição (3 casas).
 const BC_LS = 'bocas_conferencia_v1';
-const BC_VERSAO = '32';   // aparece no rodapé da tela para confirmar qual versão está carregada
+const BC_VERSAO = '33';   // aparece no rodapé da tela para confirmar qual versão está carregada
 const BC_PADRAO = { constante:'110000', tolPlanta:'0,50', tol3d:'0,50', projeto:'', levant:'', manual:[], recolhidos:[], coordRel:false, relExcl:[] };
 let bcRealceId = (()=>{ try{ return localStorage.getItem(BC_LS + ':realce') || ''; }catch(e){ return ''; } })();
 const bcChave = id => BC_LS + (id ? ':' + id : '');
@@ -147,7 +147,49 @@ function bcAtualizarSelecaoRel(){
     <div class="bc-sel-lista">${nomes.map(x=> `<label class="bc-sel-item"><input type="checkbox" data-lq="${bcEsc(x)}" ${ex.includes(x) ? '' : 'checked'}> ${bcEsc(x)}</label>`).join('')}</div>`;
 }
 // ---- tela ----
-function bcSalvar(){ try{ localStorage.setItem(bcChave(bcRealceId), JSON.stringify(bcCfg)); localStorage.setItem(BC_LS + ':realce', bcRealceId); }catch(e){} }
+function bcSalvar(){ try{ localStorage.setItem(bcChave(bcRealceId), JSON.stringify(bcCfg)); localStorage.setItem(BC_LS + ':realce', bcRealceId); }catch(e){} bcNuvemMarcar(); }
+// ---- sincronização com a nuvem: coordenadas e configuração da Conferência de Bocas, por realce (tabela bocas_config) ----
+const BC_NUVEM_CAMPOS = ['constante','tolPlanta','tol3d','manual','coordRel','relExcl','recolhidos'];
+const bcPayload = cfg=>{ const o = {}; BC_NUVEM_CAMPOS.forEach(k=> o[k] = cfg[k]); return o; };
+const bcLsEm = id=> BC_LS + ':em:' + id, bcLsNj = id=> BC_LS + ':nj:' + id;   // em = quando mudou aqui; nj = último JSON sincronizado
+const bcVazio = cfg=> !(cfg.manual || []).some(m=> m.px || m.py || m.pz || m.lx || m.ly || m.lz);
+let bcNuvemTimer = null;
+function bcNuvemMarcar(){
+  if(!bcRealceId) return;
+  try{ const j = JSON.stringify(bcPayload(bcCfg)); if(j === localStorage.getItem(bcLsNj(bcRealceId))) return;
+    if(!localStorage.getItem(bcLsNj(bcRealceId)) && bcVazio(bcCfg)) return;   // aparelho novo com tela vazia não sobe nada
+    localStorage.setItem(bcLsEm(bcRealceId), new Date().toISOString()); }catch(e){ return; }
+  clearTimeout(bcNuvemTimer); bcNuvemTimer = setTimeout(bcNuvemEnviar, 1500);
+}
+async function bcNuvemEnviar(){
+  if(!navigator.onLine || typeof db === 'undefined') return;
+  const id = bcRealceId; if(!id) return;
+  const cfg = bcCfg, j = JSON.stringify(bcPayload(cfg)); let em; try{ em = localStorage.getItem(bcLsEm(id)) || new Date().toISOString(); }catch(e){ return; }
+  const { error } = await db.from('bocas_config').upsert({ anel_id: id, dados: bcPayload(cfg), atualizado_em: em, atualizado_por: (typeof nomeDoUsuario === 'function' ? nomeDoUsuario() : '') || null }, { onConflict: 'anel_id' });
+  if(!error){ try{ localStorage.setItem(bcLsNj(id), j); }catch(e){} }
+}
+async function bcNuvemPuxar(){
+  if(!navigator.onLine || typeof db === 'undefined') return;
+  const { data, error } = await db.from('bocas_config').select('anel_id,dados,atualizado_em'); if(error || !Array.isArray(data)) return;
+  let mudouAberto = false;
+  data.forEach(row=>{
+    const id = row.anel_id; let em = 0, nj = null;
+    try{ em = Date.parse(localStorage.getItem(bcLsEm(id)) || '') || 0; nj = localStorage.getItem(bcLsNj(id)); }catch(e){ return; }
+    const loc = id === bcRealceId ? bcCfg : bcLerCfg(id), remoto = Date.parse(row.atualizado_em) || 0;
+    // aparelho que nunca sincronizou e já tem dados próprios: o local vale (sobe na próxima gravação)
+    if(!nj && !bcVazio(loc)){ if(id === bcRealceId) bcNuvemMarcar(); return; }
+    if(remoto <= em) return;
+    try{
+      const novo = Object.assign({}, bcLerCfg(id), row.dados || {});
+      localStorage.setItem(bcChave(id), JSON.stringify(novo)); localStorage.setItem(bcLsEm(id), row.atualizado_em); localStorage.setItem(bcLsNj(id), JSON.stringify(bcPayload(novo)));
+      if(id === bcRealceId){ bcCfg = bcLerCfg(id); mudouAberto = true; }
+    }catch(e){}
+  });
+  if(mudouAberto){ const v = document.getElementById('view-bocas'); if(v && v.dataset.pronto){ delete v.dataset.pronto; bcMontar(); } }
+}
+// atualiza quando o app sincroniza com o servidor
+(function(){ if(typeof atualizarDoServidor !== 'function') return; const orig = atualizarDoServidor;
+  atualizarDoServidor = async function(){ const r = await orig.apply(this, arguments); try{ await bcNuvemPuxar(); }catch(e){} return r; }; })();
 function bcLinhaHtml(l){
   const f = l.proj, info = [isFinite(f.az) ? 'Az ' + bcFmtOpc(f.az) + '°' : '', isFinite(f.mergulho) ? 'Merg ' + bcFmtOpc(f.mergulho) + '°' : '', isFinite(f.comp) ? bcFmtOpc(f.comp) + ' m' : ''].filter(Boolean).join(' · ');
   const d = (v)=> `<td class="bc-n ${v < 0 ? 'neg' : (v > 0 ? 'pos' : '')}">${bcFmt(v, true)}</td>`;
@@ -274,6 +316,7 @@ function bcFurosDoRealce(){
 function bcMapaChecklist(){ const m = new Map(); bcFurosDoRealce().forEach(o=>{ if(!m.has(o.leque)) m.set(o.leque, []); m.get(o.leque).push(o.num); }); m.forEach(v=> v.sort((a, b)=> a - b)); return m; }
 function bcMudarRealce(id){
   bcSalvar(); bcRealceId = id || ''; bcCfg = bcLerCfg(bcRealceId);
+  bcNuvemPuxar();
   try{ localStorage.setItem(BC_LS + ':realce', bcRealceId); }catch(e){}
   if(bcRealceId && !bcCfg.manual.some(m=> m.px || m.lx)) bcCfg.manual = [];
   if(bcRealceId && !bcCfg.manual.length) bcCarregarDoRealce(true);
