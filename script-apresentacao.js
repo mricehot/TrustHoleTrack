@@ -11,6 +11,7 @@ const COR_EQ = ['#1f8a8a', '#6b5b95', '#a8710a', '#a23b72', '#4b4fb3', '#4f7a3f'
 const DIAS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 const ap = { aberto:false, preset:'ant', ini:'', fim:'', proj:'', i:0, slides:[], d:null };
 
+const logo = (px) => (typeof LOGO_MARCA_DAGUA_B64 === 'string' ? `<span class="ap-logo" style="width:${px}px;height:${px}px"><img src="data:image/png;base64,${LOGO_MARCA_DAGUA_B64}" alt="Trust"></span>` : '');
 const esc = t => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const num = n => Number(n || 0).toLocaleString('pt-BR', { maximumFractionDigits:1 });
 const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -141,12 +142,12 @@ function svgLinhas(r, q, w, h){
 // ---------------- slides ----------------
 const subtitulo = () => `${dma(ap.ini)} a ${dma(ap.fim)}${ap.proj ? ' · ' + esc(ap.proj) : ' · todos os projetos'}`;
 function moldura(titulo, corpo, n, total){
-  return `<div class="ap-slide"><div class="ap-topo"><div class="ap-tit">${titulo}</div><div class="ap-sub">${subtitulo()}</div></div><div class="ap-corpo">${corpo}</div><div class="ap-rodape"><span>Trust Soluções Geológicas · BlastHole Manager</span><span>${n} / ${total}</span></div></div>`;
+  return `<div class="ap-slide"><div class="ap-topo"><div class="ap-tit">${titulo}</div><div class="ap-sub">${subtitulo()}</div>${logo(66)}</div><div class="ap-corpo">${corpo}</div><div class="ap-rodape"><span>Trust Soluções Geológicas · BlastHole Manager</span><span>${n} / ${total}</span></div></div>`;
 }
 function sCapa(){
   const nome = typeof nomeDoUsuario === 'function' ? nomeDoUsuario() : '';
   const hoje = new Date();
-  return `<div class="ap-slide ap-capa"><div class="ap-capa-faixa"></div><div class="ap-capa-txt"><div class="ap-capa-pre">TRUST SOLUÇÕES GEOLÓGICAS</div><div class="ap-capa-h">Relatório de produção</div><div class="ap-capa-p">${dma(ap.ini)} a ${dma(ap.fim)}</div><div class="ap-capa-s">Perfilagem de furos de lavra · ${esc(ap.proj || 'todos os projetos')}</div></div><div class="ap-capa-pe">Gerado em ${dma(iso(hoje))}${nome ? ' por ' + esc(nome) : ''} · BlastHole Manager</div></div>`;
+  return `<div class="ap-slide ap-capa"><div class="ap-capa-faixa"></div><div style="position:absolute;right:70px;top:60px">${logo(130)}</div><div class="ap-capa-txt"><div class="ap-capa-pre">TRUST SOLUÇÕES GEOLÓGICAS</div><div class="ap-capa-h">Relatório de produção</div><div class="ap-capa-p">${dma(ap.ini)} a ${dma(ap.fim)}</div><div class="ap-capa-s">Perfilagem de furos de lavra · ${esc(ap.proj || 'todos os projetos')}</div></div><div class="ap-capa-pe">Gerado em ${dma(iso(hoje))}${nome ? ' por ' + esc(nome) : ''} · BlastHole Manager</div></div>`;
 }
 function kpi(rot, v, un, cor, a, b, rotAnt){ return `<div class="ap-kpi" style="border-top-color:${cor}"><div class="ap-kpi-r">${rot}</div><div class="ap-kpi-v">${num(v)}<small>${un}</small></div><div class="ap-kpi-c">${pill(v, b)} <span>${rotAnt}: ${num(b)}</span></div></div>`; }
 function sProducao(n, t){
@@ -253,7 +254,7 @@ const CSS = `
 .ap-pontos{display:flex;gap:6px}.ap-pontos i{width:10px;height:10px;border-radius:50%;background:#555468;cursor:pointer}.ap-pontos i.on{background:#ff431d}
 .ap-slide{width:1280px;height:720px;background:#fff;color:#191231;font-family:"Segoe UI",system-ui,sans-serif;overflow:hidden;position:relative;box-sizing:border-box}
 .ap-topo{height:92px;background:#191231;color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 44px;border-bottom:5px solid #ff431d}
-.ap-tit{font-size:34px;font-weight:800;letter-spacing:.2px}.ap-sub{font-size:17px;color:#cfcde0}
+.ap-tit{font-size:34px;font-weight:800;letter-spacing:.2px;flex:1}.ap-sub{font-size:17px;color:#cfcde0;margin-right:22px}.ap-logo{display:inline-flex;align-items:center;justify-content:center;background:#fff;border-radius:50%;flex:none}.ap-logo img{width:86%;height:86%;display:block}
 .ap-corpo{padding:20px 44px 0;height:560px;box-sizing:border-box}
 .ap-rodape{position:absolute;left:0;right:0;bottom:0;height:40px;display:flex;justify-content:space-between;align-items:center;padding:0 44px;font-size:13px;color:#565668;border-top:1px solid #e0e0e7}
 .ap-capa{background:#191231;color:#fff}.ap-capa-faixa{position:absolute;left:0;top:0;bottom:0;width:26px;background:#ff431d}
