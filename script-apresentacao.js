@@ -211,27 +211,40 @@ function sUteis(n, t){
   ].join('');
   return moldura('Informações úteis', `<div class="ap-cards">${cards}</div><div class="ap-nota">Previsão = furos que faltam ÷ média por dia útil do período escolhido. É estimativa: muda com obstruções e plano de perfuração.</div>`, n, t);
 }
-function chaveNotas(){ return LS_NOTAS + ':' + ap.ini + ':' + ap.fim + ':' + (ap.proj || ''); }
-function lerNotas(){ try{ return localStorage.getItem(chaveNotas()) || ''; }catch(e){ return ''; } }
-function sNotas(n, t, editavel){
-  const txt = lerNotas();
-  const corpo = editavel
-    ? `<div class="ap-notas" id="ap-notas" contenteditable="true" spellcheck="false" data-ph="Toque para escrever: pontos de atenção, pendências, decisões e o que fica para a próxima semana…">${esc(txt)}</div>`
-    : `<div class="ap-notas">${esc(txt) || '<span style="color:#999">—</span>'}</div>`;
-  return moldura('Observações e próximos passos', corpo, n, t);
+const LS_TXT = 'perfilagem-apres-txt-v1';
+const CAMPOS = [['dif', '🚧', 'Maiores dificuldades da semana', '#c23b2f'], ['acoes', '💡', 'O que poderíamos fazer', '#2f6690'], ['passos', '🎯', 'Próximos passos da equipe', '#2f7d32']];
+function chaveTxt(){ return LS_TXT + ':' + ap.ini + ':' + ap.fim + ':' + (ap.proj || ''); }
+function lerTxt(){ try{ const o = JSON.parse(localStorage.getItem(chaveTxt()) || '{}'); return { dif:o.dif || '', acoes:o.acoes || '', passos:o.passos || '' }; }catch(e){ return { dif:'', acoes:'', passos:'' }; } }
+function gravarTxt(o){ try{ localStorage.setItem(chaveTxt(), JSON.stringify(o)); }catch(e){} }
+const temTxt = o => !!(o.dif.trim() || o.acoes.trim() || o.passos.trim());
+const itens = t => String(t || '').split(/\n+/).map(x=> x.replace(/^\s*[-•*–]\s*/, '').trim()).filter(Boolean);
+function sFinal(n, t){
+  const o = lerTxt();
+  const col = CAMPOS.map(([k, ic, tit, cor])=>{ const l = itens(o[k]);
+    return `<div class="ap-col"><div class="ap-col-h" style="background:${cor}">${ic} ${tit}</div><ul class="ap-col-l">${l.length ? l.map(x=> `<li>${esc(x)}</li>`).join('') : '<li class="vz">sem registro</li>'}</ul></div>`; }).join('');
+  return moldura('Dificuldades e próximos passos', `<div class="ap-cols">${col}</div>`, n, t);
+}
+function sugestaoDificuldades(){
+  const { P, Q } = ap.d, l = [];
+  const mot = Object.entries(P.motivos).sort((a, b)=> b[1] - a[1]);
+  if(P.obst) l.push(`${P.obst} furo(s) obstruído(s) no período` + (mot.length ? ': ' + mot.slice(0, 3).map(([m, q])=> `${m} (${q})`).join(', ') : ''));
+  const a = P.perf + P.topo, b = Q.perf + Q.topo;
+  if(b && a < b) l.push(`Produção de furos ${Math.round(((b - a) / b) * 100)}% menor que ${artAnt() === 'a' ? 'a' : 'o'} ${rotuloAnterior()} (${b} → ${a})`);
+  if(ap.d.prontos) l.push(`${ap.d.prontos} leque(s) liberado(s) aguardando tratamento`);
+  return l.join('\n');
 }
 function montarSlides(editavel){
   if(!ap.d) calcTudo();
   const eq = sEquipes(0, 0), fr = slidesFrentes(0, 0);
-  const lista = [sCapa(), null, null, ...fr.map(()=> null), ...(eq ? [null] : []), null, null];
-  const total = lista.length;
+  const comFinal = editavel || temTxt(lerTxt());
+  const total = 1 + 2 + fr.length + (eq ? 1 : 0) + 1 + (comFinal ? 1 : 0);
   const out = [sCapa()];
   out.push(sProducao(2, total), sComparacao(3, total));
   slidesFrentes(4, total).forEach(h=> out.push(h));
   let n = 4 + fr.length;
   if(eq){ out.push(sEquipes(n, total).html); n++; }
   out.push(sUteis(n, total)); n++;
-  out.push(sNotas(n, total, editavel));
+  if(comFinal) out.push(sFinal(n, total));
   return out;
 }
 
@@ -289,8 +302,18 @@ const CSS = `
 .ap-card{border:1px solid #e0e0e7;border-radius:12px;padding:16px 18px;background:#fafafc;min-height:195px}
 .ap-card-i{font-size:28px}.ap-card-t{font-size:15px;font-weight:700;color:#565668;text-transform:uppercase;letter-spacing:.8px;margin-top:2px}
 .ap-card-v{font-size:34px;font-weight:800;margin:6px 0}.ap-card-d{font-size:15px;color:#565668;line-height:1.35}
-.ap-notas{border:2px dashed #cfcde0;border-radius:12px;padding:18px 22px;height:470px;box-sizing:border-box;font-size:22px;line-height:1.5;white-space:pre-wrap;overflow:hidden;outline:none}
-.ap-notas:empty:before{content:attr(data-ph);color:#9a99aa}
+.ap-cols{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.ap-col{border:1px solid #e0e0e7;border-radius:12px;overflow:hidden;background:#fff;height:490px}
+.ap-col-h{color:#fff;font-size:21px;font-weight:800;padding:14px 18px}
+.ap-col-l{margin:0;padding:14px 18px 0 38px;font-size:20px;line-height:1.35}.ap-col-l li{margin-bottom:10px}.ap-col-l li.vz{color:#9a99aa;list-style:none;margin-left:-20px}
+#ap-ed{position:absolute;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:5;padding:12px}
+#ap-ed.on{display:flex}#ap-ed .ap-ed-c{background:#1d1c27;border:1px solid #454456;border-radius:12px;padding:16px;width:min(900px,100%);max-height:100%;overflow:auto}
+#ap-ed h3{margin:0 0 4px;font-size:18px}#ap-ed p{margin:0 0 10px;font-size:13px;color:#a3a2b3}
+#ap-ed label{display:block;font-size:14px;font-weight:700;margin:10px 0 4px}
+#ap-ed textarea{width:100%;min-height:92px;box-sizing:border-box;border-radius:8px;border:1px solid #454456;background:#262533;color:#eee;padding:8px 10px;font-size:15px;font-family:inherit;resize:vertical}
+#ap-ed .ap-ed-b{display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap}
+#ap-ed button{min-height:40px;border-radius:8px;border:1px solid #5a5970;background:#262533;color:#eee;padding:0 14px;font-weight:600;cursor:pointer}
+#ap-ed button.ap-pri{background:#ff431d;border-color:#ff431d;color:#fff}
 @media print{#ap-overlay{display:none!important}}
 `;
 function injetarCss(){ if(document.getElementById('ap-css')) return; const s = document.createElement('style'); s.id = 'ap-css'; s.textContent = CSS; document.head.appendChild(s); }
@@ -307,10 +330,16 @@ function montarOverlay(){
     <button type="button" id="ap-mais" title="avança um período">▶</button>
     <label>Projeto da apresentação<select id="ap-proj"><option value="">Todos</option>${projs.map(p=> `<option value="${esc(p)}">${esc(p)}</option>`).join('')}</select></label>
     <span class="ap-esp"></span>
+    <button type="button" id="ap-txt" title="escrever as dificuldades, o que poderíamos fazer e os próximos passos">✎ Dificuldades e passos</button>
     <button type="button" id="ap-tela" title="tela cheia (F)">⛶ Tela cheia</button>
     <button type="button" class="ap-pri" id="ap-pdf">⬇ Baixar PDF</button>
     <button type="button" id="ap-fechar" title="Esc">✕ Fechar</button></div>
     <div id="ap-stage"><div id="ap-wrap"></div></div>
+    <div id="ap-ed"><div class="ap-ed-c"><h3>Dificuldades e próximos passos</h3><p>Uma linha por item. Aparece no último slide e no PDF deste período e projeto.</p>
+      <label for="ap-ed-dif">🚧 Maiores dificuldades da semana <button type="button" id="ap-ed-sug" style="min-height:28px;font-size:12px;margin-left:8px">sugerir com os dados</button></label><textarea id="ap-ed-dif"></textarea>
+      <label for="ap-ed-acoes">💡 O que poderíamos fazer</label><textarea id="ap-ed-acoes"></textarea>
+      <label for="ap-ed-passos">🎯 Próximos passos da equipe</label><textarea id="ap-ed-passos"></textarea>
+      <div class="ap-ed-b"><button type="button" id="ap-ed-cancel">Cancelar</button><button type="button" class="ap-pri" id="ap-ed-ok">Salvar</button></div></div></div>
     <div class="ap-nav"><button type="button" id="ap-ant">‹</button><div class="ap-pontos" id="ap-pontos"></div><button type="button" id="ap-prox">›</button></div>`;
   document.body.appendChild(o);
   const $ = id => document.getElementById(id);
@@ -321,12 +350,17 @@ function montarOverlay(){
   $('ap-menos').onclick = ()=> passo(-1); $('ap-mais').onclick = ()=> passo(1);
   $('ap-proj').onchange = ()=>{ ap.proj = $('ap-proj').value; salvarEstado(); recalcular(); };
   $('ap-ant').onclick = ()=> ir(ap.i - 1); $('ap-prox').onclick = ()=> ir(ap.i + 1);
+  const edAbrir = ()=>{ const t = lerTxt(); $('ap-ed-dif').value = t.dif; $('ap-ed-acoes').value = t.acoes; $('ap-ed-passos').value = t.passos; $('ap-ed').classList.add('on'); $('ap-ed-dif').focus(); };
+  const edFechar = ()=> $('ap-ed').classList.remove('on');
+  $('ap-txt').onclick = edAbrir; $('ap-ed-cancel').onclick = edFechar;
+  $('ap-ed-sug').onclick = ()=>{ const s0 = sugestaoDificuldades(); if(!s0){ showToast('Sem dados que indiquem dificuldades neste período.', { tipo:'aviso' }); return; } const e = $('ap-ed-dif'); e.value = (e.value.trim() ? e.value.trim() + '\n' : '') + s0; };
+  $('ap-ed-ok').onclick = ()=>{ gravarTxt({ dif:$('ap-ed-dif').value, acoes:$('ap-ed-acoes').value, passos:$('ap-ed-passos').value }); edFechar(); recalcular(); ir(ap.slides.length - 1); showToast('Salvo no último slide.', { tipo:'ok' }); };
   $('ap-fechar').onclick = fechar; $('ap-pdf').onclick = baixarPdf;
   $('ap-tela').onclick = ()=>{ if(document.fullscreenElement) document.exitFullscreen(); else if(o.requestFullscreen) o.requestFullscreen().catch(()=>{}); };
   document.addEventListener('keydown', e=>{
     if(!ap.aberto) return;
     const edit = e.target && (e.target.isContentEditable || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName));
-    if(e.key === 'Escape' && !document.fullscreenElement){ fechar(); return; }
+    if(e.key === 'Escape' && !document.fullscreenElement){ const ed = $('ap-ed'); if(ed && ed.classList.contains('on')) ed.classList.remove('on'); else fechar(); return; }
     if(edit) return;
     if(['ArrowRight', 'PageDown', ' '].includes(e.key)){ e.preventDefault(); ir(ap.i + 1); }
     else if(['ArrowLeft', 'PageUp'].includes(e.key)){ e.preventDefault(); ir(ap.i - 1); }
@@ -337,7 +371,6 @@ function montarOverlay(){
   st.addEventListener('touchstart', e=>{ x0 = e.touches[0].clientX; }, { passive:true });
   st.addEventListener('touchend', e=>{ if(x0 == null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null; if(Math.abs(dx) > 60 && !(e.target.isContentEditable)) ir(ap.i + (dx < 0 ? 1 : -1)); }, { passive:true });
   window.addEventListener('resize', ()=>{ if(ap.aberto) escalar(); });
-  $('ap-wrap').addEventListener('input', e=>{ if(e.target.id === 'ap-notas'){ try{ localStorage.setItem(chaveNotas(), e.target.innerText.replace(/\n{3,}/g, '\n\n')); }catch(err){} } });
 }
 function salvarEstado(){ try{ localStorage.setItem(LS, JSON.stringify({ preset:ap.preset, ini:ap.ini, fim:ap.fim, proj:ap.proj })); }catch(e){} }
 function lerEstado(){
