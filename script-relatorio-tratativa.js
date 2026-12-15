@@ -268,8 +268,10 @@ function dadosFechamentoPeriodo(ini, fim, ym, proj){
   const escopo = aneis.filter(a=> !proj || a.projeto === proj).map(a=>a.id);
   const tratados = [];
   dadosRelatorioTratativa(escopo).realces.forEach(r=> r.leques.forEach(l=>{ const d = l.status === 'Tratado' && l.tratadoEm ? dia(l.tratadoEm) : ''; if(d && d >= ini && d <= fim) tratados.push({ realce:r.realce.nome, codigo:l.codigo, metros:metrosDoLeque(l), por:l.tratadoPor || '', data:l.tratadoEm }); }));
+  // tratamentos feitos fora do sistema (Tratamentos manuais)
+  (typeof manuaisNoPeriodo === 'function' ? manuaisNoPeriodo(ini, fim, proj) : []).forEach(m=> tratados.push({ realce:m.realce || '—', codigo:m.leque || '—', metros:m.metragem, por:m.tratadoPor || '', data:m.data + 'T12:00:00', manual:true, qtd:m.qtd || 1, obs:m.observacao || '' }));
   tratados.sort((a,b)=> String(a.data).localeCompare(String(b.data)) || a.realce.localeCompare(b.realce, undefined, { numeric:true }) || a.codigo.localeCompare(b.codigo, undefined, { numeric:true }));
-  return { ym, ini, fim, proj:proj || '', envios, resumo:[...porRealce.values()], tratados,
+  return { ym, ini, fim, proj:proj || '', envios, resumo:[...porRealce.values()], tratados, nTratados: tratados.reduce((s,l)=> s + (l.qtd || 1), 0),
     metrosEnviados: envios.reduce((s,e)=> s + e.metragem, 0), metrosTratados: tratados.reduce((s,l)=> s + l.metros, 0) };
 }
 const dmaBR = s=> s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4);
@@ -300,7 +302,7 @@ async function exportarFechamentoPDF(d){
   doc.setFontSize(14); doc.setFont(undefined,'bold'); doc.text(R.nome, 15, y); y += 8;
   doc.setFontSize(10); doc.setFont(undefined,'normal');
   doc.text(`Metragem enviada: ${fmtM(d.metrosEnviados)} m em ${d.envios.length} ${d.envios.length === 1 ? 'envio' : 'envios'}`, 15, y); y += 6;
-  doc.text(`Leques tratados ${R.sufixo}: ${d.tratados.length}  ·  ${fmtM(d.metrosTratados)} m`, 15, y); y += 10;
+  doc.text(`Leques tratados ${R.sufixo}: ${d.nTratados}  ·  ${fmtM(d.metrosTratados)} m`, 15, y); y += 10;
 
   if(d.resumo.length){
     titulo('Total por realce (envios)');
@@ -308,6 +310,12 @@ async function exportarFechamentoPDF(d){
     d.resumo.forEach(r=>{ garante(6); doc.text(r.realce, 17, y, { maxWidth:90 }); doc.text(String(r.envios), 130, y, { align:'right' }); doc.text(fmtM(r.metros), 175, y, { align:'right' }); y += 5.5; });
     doc.setDrawColor(150); doc.line(15, y - 3.8, 195, y - 3.8); doc.setFont(undefined,'bold');
     doc.text('Total', 17, y); doc.text(String(d.envios.length), 130, y, { align:'right' }); doc.text(fmtM(d.metrosEnviados), 175, y, { align:'right' }); doc.setFont(undefined,'normal'); y += 10;
+  }
+  const man = d.tratados.filter(l=> l.manual);
+  if(man.length){
+    titulo('Tratamentos registrados manualmente (fora do sistema)');
+    man.forEach(l=>{ garante(6); doc.setFontSize(8.5); doc.text(fmtDataBR(l.data), 17, y); doc.text(l.realce, 38, y, { maxWidth:62 }); doc.text(l.codigo + (l.qtd > 1 ? ` (${l.qtd} leques)` : ''), 102, y, { maxWidth:42 }); doc.text(l.por || '—', 146, y, { maxWidth:28 }); doc.setFont(undefined,'bold'); doc.text(fmtM(l.metros), 195, y, { align:'right' }); doc.setFont(undefined,'normal'); y += 5; });
+    y += 5; doc.setFontSize(9);
   }
   titulo(R.env);
   if(!d.envios.length){ doc.text(d.ym ? 'Nenhum envio registrado neste mês.' : 'Nenhum envio registrado neste período.', 17, y); y += 8; }
@@ -340,8 +348,8 @@ function exportarFechamentoCSV(d){
   const R = rotuloFechamento(d), n = v => String(Math.round(Number(v || 0) * 10) / 10).replace('.', ','), q = v => { const s = String(v ?? ''); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g,'""') + '"' : s; };
   const L = [[`${d.ym ? 'FECHAMENTO MENSAL' : 'FECHAMENTO DO PERÍODO'} — ${R.nome}`], [], ['ENVIOS'], ['Data','Realce','Leques','Metragem (m)','Observação']];
   d.envios.forEach(e=> L.push([e.data.slice(8,10) + '/' + e.data.slice(5,7) + '/' + e.data.slice(0,4), e.anelRotulo, e.leques, n(e.metragem), e.observacao]));
-  L.push(['Total enviado','','',n(d.metrosEnviados)], [], [R.trat], ['Data','Realce','Leque','Metros','Tratado por']);
-  d.tratados.forEach(l=> L.push([fmtDataBR(l.data), l.realce, l.codigo, n(l.metros), l.por]));
+  L.push(['Total enviado','','',n(d.metrosEnviados)], [], [R.trat], ['Data','Realce','Leque','Metros','Tratado por','Origem']);
+  d.tratados.forEach(l=> L.push([fmtDataBR(l.data), l.realce, l.codigo + (l.qtd > 1 ? ` (${l.qtd} leques)` : ''), n(l.metros), l.por, l.manual ? 'Manual' : 'Sistema']));
   L.push(['Total tratado','','',n(d.metrosTratados)]);
   const url = URL.createObjectURL(new Blob(['﻿' + L.map(r=> r.map(q).join(';')).join('\r\n')], { type:'text/csv;charset=utf-8' }));
   const a = document.createElement('a'); a.href = url; a.download = `tratamentos_${R.arq}.csv`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=> URL.revokeObjectURL(url), 1000);
@@ -356,7 +364,7 @@ function abrirExportarMes(ym){
     <div class="hint" id="mes-resumo" style="margin:10px 0 12px;"></div>
     <div class="modal-actions"><button class="ghost" id="mes-cancelar">Cancelar</button><button class="ghost" id="mes-csv">Planilha (CSV)</button><button class="steel" id="mes-pdf">Baixar PDF</button></div></div></div>`;
   const dados = ()=> dadosFechamentoMensal(ym, el('mes-proj').value);
-  const resumo = ()=>{ const d = dados(); el('mes-resumo').textContent = `${fmtM(d.metrosEnviados)} m enviados em ${d.envios.length} ${d.envios.length === 1 ? 'envio' : 'envios'} · ${d.tratados.length} ${d.tratados.length === 1 ? 'leque tratado' : 'leques tratados'} (${fmtM(d.metrosTratados)} m). Traz o total por realce, a lista de envios e os leques tratados no mês.`; };
+  const resumo = ()=>{ const d = dados(); el('mes-resumo').textContent = `${fmtM(d.metrosEnviados)} m enviados em ${d.envios.length} ${d.envios.length === 1 ? 'envio' : 'envios'} · ${d.nTratados} ${d.nTratados === 1 ? 'leque tratado' : 'leques tratados'} (${fmtM(d.metrosTratados)} m). Traz o total por realce, a lista de envios e os leques tratados no mês.`; };
   resumo(); el('mes-proj').onchange = resumo;
   const fechar = ()=>{ root.innerHTML = ''; };
   el('mes-cancelar').onclick = fechar; el('modal-overlay').addEventListener('click', e=>{ if(e.target.id === 'modal-overlay') fechar(); });
@@ -380,7 +388,7 @@ function abrirExportarPeriodo(){
   const ini = el('per-ini'), fim = el('per-fim');
   const valido = ()=> ini.value && fim.value && ini.value <= fim.value;
   const resumo = ()=>{ const r = el('per-resumo'); if(!valido()){ r.textContent = ini.value && fim.value ? 'A data final precisa ser igual ou depois da inicial.' : 'Escolha as duas datas.'; return; }
-    const d = dadosFechamentoPeriodo(ini.value, fim.value, null, el('per-proj').value); r.textContent = `${fmtM(d.metrosEnviados)} m enviados em ${d.envios.length} ${d.envios.length === 1 ? 'envio' : 'envios'} · ${d.tratados.length} ${d.tratados.length === 1 ? 'leque tratado' : 'leques tratados'} (${fmtM(d.metrosTratados)} m).`; };
+    const d = dadosFechamentoPeriodo(ini.value, fim.value, null, el('per-proj').value); r.textContent = `${fmtM(d.metrosEnviados)} m enviados em ${d.envios.length} ${d.envios.length === 1 ? 'envio' : 'envios'} · ${d.nTratados} ${d.nTratados === 1 ? 'leque tratado' : 'leques tratados'} (${fmtM(d.metrosTratados)} m).`; };
   const aplicar = k=>{ [ini.value, fim.value] = faixas[k]; resumo(); };
   root.querySelectorAll('[data-faixa]').forEach(b=> b.onclick = ()=> aplicar(b.dataset.faixa));
   ini.onchange = resumo; fim.onchange = resumo; el('per-proj').onchange = resumo; aplicar('mes');

@@ -73,6 +73,9 @@ function calcPeriodo(sc, a, b){
     sc.furos.forEach(f=>{ const d = f.perfilado ? diaDe(f.perfiladoEm) : ''; if(dentro(d, a, b) && Number(f.metragem) > 0){ r.metros += Number(f.metragem); r.porDia[d].metros += Number(f.metragem); } });
   }
   sc.leques.forEach(c=>{ if(c.tratado && dentro(diaDe(c.tratadoEm), a, b)) r.tratados++; });
+  r.manuais = 0; r.manuaisM = 0;   // tratamentos registrados à mão (fora do sistema)
+  (typeof manuaisNoPeriodo === 'function' ? manuaisNoPeriodo(a, b, ap.proj) : []).forEach(m=>{ r.manuais += m.qtd || 1; r.manuaisM += m.metragem || 0; });
+  r.tratados += r.manuais;
   return r;
 }
 function calcFrentes(sc, P){
@@ -205,7 +208,7 @@ function sUteis(n, t){
     card('⭐', 'Melhor dia', melhor ? `${dsem(melhor)} ${dm(melhor)}` : '—', melhor ? `${P.porDia[melhor].perf + P.porDia[melhor].topo} furos (${P.porDia[melhor].perf} perf. · ${P.porDia[melhor].topo} topo.)` : 'sem produção no período'),
     card('📅', 'Dias com produção', `${comProd.length} de ${P.dias.length}`, `média de ${num(media)} furos por dia útil (seg–sáb)`),
     card('🚧', 'Obstruídos / detonados', `${P.obst} furo(s)`, motivos ? 'Principais causas: ' + motivos : 'nenhum novo no período'),
-    card('⚡', 'Tratamento', `${prontos} pronto(s)`, `${P.tratados} leque(s) tratado(s) no período · ${prontos} aguardando tratamento agora`),
+    card('⚡', 'Tratamento', `${prontos} pronto(s)`, `${P.tratados} leque(s) tratado(s) no período${P.manuais ? ' (' + P.manuais + ' manual · ' + num(P.manuaisM) + ' m)' : ''} · ${prontos} aguardando tratamento agora`),
     card('🎯', 'Falta no total', `${resto.perf} perf. · ${resto.topo} topo.`, `de ${resto.total} furos no checklist (sem contar obstruídos)`),
     card('⏱', 'Previsão no ritmo atual', prev(resto.perf, rPerf), `perfilagem · topografia: ${prev(resto.topo, rTopo)}`)
   ].join('');

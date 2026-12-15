@@ -208,12 +208,14 @@ function drawHeaderTabelaPDF(doc, y){
 // Numera todas as páginas do documento no formato "Página X de Y" — só pode
 // ser chamada no final, depois que todas as páginas já foram criadas.
 function adicionarNumeracaoPaginas(doc){
+  if(doc.__numerado) return;   // evita numerar duas vezes (a exportação numera sozinha o que ainda não foi numerado)
+  doc.__numerado = true;
   const totalPaginas = doc.internal.getNumberOfPages();
-  if(totalPaginas <= 1) return;
+  const larg = doc.internal.pageSize.getWidth(), alt = doc.internal.pageSize.getHeight();
   for(let i = 1; i <= totalPaginas; i++){
     doc.setPage(i);
     doc.setFontSize(9); doc.setFont(undefined,'normal'); doc.setTextColor(120);
-    doc.text(`Página ${i} de ${totalPaginas}`, 195, 289, { align:'right' });
+    doc.text(`Página ${i} de ${totalPaginas}`, larg - 15, alt - 8, { align:'right' });
     doc.setTextColor(0);
   }
 }
@@ -311,6 +313,7 @@ async function desenharCabecalhoTurnoPDF(doc, opcoes={}){
 // Quando o navegador suporta Web Share API com arquivos, abre o menu nativo de compartilhamento.
 // Caso contrário, cai no download tradicional (o arquivo vai para a pasta de Downloads do aparelho).
 async function baixarOuCompartilharPDF(doc, nomeArquivo, forcarDownload){
+  try{ adicionarNumeracaoPaginas(doc); }catch(e){}   // todo PDF exportado sai com "Página X de Y" no rodapé
   const blob = doc.output('blob');
 
   try{

@@ -2766,7 +2766,7 @@ body.modo-leitura .alerta-falhas{ top:62px !important; }
 }
 
 /* ===== Tratamento dos dados (aba Perfilagem) ===== */
-#view-perfilagem.com-tratativa > :not(#tratativa-root):not(#envios-root){ display:none !important; }
+#view-perfilagem.com-tratativa > :not(#tratativa-root):not(#envios-root):not(#manuais-root){ display:none !important; }
 #tratativa-root{ display:block; }
 .trat-topo{ display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin:4px 0 12px; }
 .trat-topo h2{ margin:0; font-size:1.25rem; }
@@ -2857,6 +2857,7 @@ body.modo-leitura .trat-faixa button, body.modo-leitura .trat-pronto .steel, bod
 
 /* ---- Envios do tratamento (por mês) ---- */
 #envios-root{ margin:18px 0 24px; }
+#manuais-root{ margin:0 0 24px; }
 .env-topo{ display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; margin-bottom:10px; }
 .env-topo h2{ margin:0; font-size:18px; }
 .env-add{ width:100%; min-height:48px; margin-bottom:10px; font-weight:600; background:var(--surface); color:var(--text); border:1px dashed var(--steel); border-radius:12px; cursor:pointer; }
