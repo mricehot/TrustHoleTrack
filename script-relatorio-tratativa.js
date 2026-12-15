@@ -77,7 +77,7 @@ async function exportarRelatorioTratativaPDF(anelIds, opc){
   if(!window.jspdf){ showToast('Biblioteca de PDF ainda carregando, tente novamente em 1s.'); return false; }
   const grupos = opc.lequeIds ? linhasDoEnvio(anelIds, opc.lequeIds) : linhasTratados(anelIds);
   if(!grupos.length){ if(!opc.silencioso) showToast('Nenhum leque tratado nos realces escolhidos.', { tipo:'aviso' }); return false; }
-  const doc = new window.jspdf.jsPDF(), PROJ = configApp.projetoAtivo || '';
+  const doc = new window.jspdf.jsPDF(), PROJ = [...new Set(grupos.map(g=> (g.realce && g.realce.projeto) || '').filter(Boolean))].join(', ') || opc.projeto || configApp.projetoAtivo || '';
   const hoje = new Date().toLocaleDateString('pt-BR'), quem = (typeof nomeDoUsuario === 'function' ? nomeDoUsuario() : '') || '';
   const todos = grupos.flatMap(g=>g.leques);
   const soma = (k, f)=> todos.reduce((t,l)=> t + (f ? f(l) : l[k]), 0);

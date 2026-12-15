@@ -260,7 +260,7 @@ async function gerarPDFEnvio(e){
   if(!ids.length && e.anelId) ids = checklistLeques.filter(c=> c.anelId === e.anelId && c.tratado && c.tratadoEm && dataISOLocal(new Date(c.tratadoEm)) === e.data).map(c=>c.id);
   if(e.anelId && ids.length && typeof exportarRelatorioTratativaPDF === 'function'){
     const nome = `leques_tratados_${String(e.anelRotulo || 'realce').replace(/[^\w-]+/g, '_')}_${e.data}_${String(Math.round(e.metragem * 10) / 10).replace('.', 'p')}m.pdf`;
-    if(await exportarRelatorioTratativaPDF([e.anelId], { lequeIds: ids, envio: e, nomeArquivo: nome, silencioso: true })) return;
+    if(await exportarRelatorioTratativaPDF([e.anelId], { lequeIds: ids, envio: e, projeto: e.projeto, nomeArquivo: nome, silencioso: true })) return;
   }
   await gerarPDFEnvioSimples(e); // envio sem realce/leques marcados: folha simples
 }
