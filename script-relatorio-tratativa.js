@@ -254,17 +254,24 @@ function abrirExportarTratativa(){
 
 // ---------- Fechamento mensal dos tratamentos (somatório do mês) ----------
 // Reúne o que foi ENVIADO no mês (Envios do tratamento) e os leques TRATADOS no mês, com totais por realce.
-function dadosFechamentoMensal(ym){
-  const envios = tratativaEnvios.filter(e=> envioNoEscopo(e) && e.data.slice(0,7) === ym).sort((a,b)=> a.data.localeCompare(b.data));
+function ultimoDiaDoMes(ym){ const [y, m] = ym.split('-').map(Number); return ym + '-' + String(new Date(y, m, 0).getDate()).padStart(2, '0'); }
+function dadosFechamentoMensal(ym){ return dadosFechamentoPeriodo(ym + '-01', ultimoDiaDoMes(ym), ym); }
+// ini/fim = 'AAAA-MM-DD' (inclusive). Envios pela data do envio; leques pela data em que foram tratados.
+function dadosFechamentoPeriodo(ini, fim, ym){
+  const dia = v=> { if(!v) return ''; try{ return typeof chaveDia === 'function' ? chaveDia(v) : String(v).slice(0, 10); }catch(e){ return String(v).slice(0, 10); } };
+  const envios = tratativaEnvios.filter(e=> envioNoEscopo(e) && e.data >= ini && e.data <= fim).sort((a,b)=> a.data.localeCompare(b.data));
   const porRealce = new Map();
   envios.forEach(e=>{ const k = e.anelRotulo || 'Sem realce'; const r = porRealce.get(k) || { realce:k, envios:0, metros:0 }; r.envios++; r.metros += e.metragem; porRealce.set(k, r); });
   const escopo = aneis.map(a=>a.id); // todos os projetos
   const tratados = [];
-  dadosRelatorioTratativa(escopo).realces.forEach(r=> r.leques.forEach(l=>{ if(l.status === 'Tratado' && l.tratadoEm && l.tratadoEm.slice(0,7) === ym) tratados.push({ realce:r.realce.nome, codigo:l.codigo, metros:metrosDoLeque(l), por:l.tratadoPor || '', data:l.tratadoEm }); }));
+  dadosRelatorioTratativa(escopo).realces.forEach(r=> r.leques.forEach(l=>{ const d = l.status === 'Tratado' && l.tratadoEm ? dia(l.tratadoEm) : ''; if(d && d >= ini && d <= fim) tratados.push({ realce:r.realce.nome, codigo:l.codigo, metros:metrosDoLeque(l), por:l.tratadoPor || '', data:l.tratadoEm }); }));
   tratados.sort((a,b)=> String(a.data).localeCompare(String(b.data)) || a.realce.localeCompare(b.realce, undefined, { numeric:true }) || a.codigo.localeCompare(b.codigo, undefined, { numeric:true }));
-  return { ym, envios, resumo:[...porRealce.values()], tratados,
+  return { ym, ini, fim, envios, resumo:[...porRealce.values()], tratados,
     metrosEnviados: envios.reduce((s,e)=> s + e.metragem, 0), metrosTratados: tratados.reduce((s,l)=> s + l.metros, 0) };
 }
+const dmaBR = s=> s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4);
+// rótulo e nome de arquivo de um fechamento: mês fechado ('2026-12') ou período livre
+function rotuloFechamento(d){ return d.ym ? { titulo:'FECHAMENTO MENSAL DOS TRATAMENTOS', nome:rotuloMesEnvio(d.ym), arq:d.ym, sufixo:'no mês', env:'Envios do mês', trat:'LEQUES TRATADOS NO MÊS' } : { titulo:'FECHAMENTO DOS TRATAMENTOS', nome:`${dmaBR(d.ini)} a ${dmaBR(d.fim)}`, arq:`${d.ini}_a_${d.fim}`, sufixo:'no período', env:'Envios do período', trat:'LEQUES TRATADOS NO PERÍODO' }; }
 
 // "SL01, SL02, SL03, SL04" -> "SL01 a SL04" (só junta sequências de 3+ com o mesmo prefixo; texto livre fica como está)
 function compactarLequesEnvio(txt){
@@ -279,16 +286,17 @@ function compactarLequesEnvio(txt){
   return out.join(', ');
 }
 
-async function exportarFechamentoMensalPDF(ym){
+async function exportarFechamentoMensalPDF(ym){ return exportarFechamentoPDF(dadosFechamentoMensal(ym)); }
+async function exportarFechamentoPDF(d){
   if(!window.jspdf){ showToast('Biblioteca de PDF ainda carregando, tente novamente em 1s.'); return; }
-  const d = dadosFechamentoMensal(ym), doc = new window.jspdf.jsPDF();
-  let y = await desenharCabecalhoTurnoPDF(doc, { titulo:'FECHAMENTO MENSAL DOS TRATAMENTOS' });
+  const R = rotuloFechamento(d), doc = new window.jspdf.jsPDF();
+  let y = await desenharCabecalhoTurnoPDF(doc, { titulo:R.titulo });
   const garante = h => { if(y + h > 282){ doc.addPage(); y = 20; } };
   const titulo = t => { garante(14); doc.setFontSize(12); doc.setFont(undefined,'bold'); doc.text(t, 15, y); y += 7; doc.setFont(undefined,'normal'); doc.setFontSize(9); };
-  doc.setFontSize(14); doc.setFont(undefined,'bold'); doc.text(rotuloMesEnvio(ym), 15, y); y += 8;
+  doc.setFontSize(14); doc.setFont(undefined,'bold'); doc.text(R.nome, 15, y); y += 8;
   doc.setFontSize(10); doc.setFont(undefined,'normal');
   doc.text(`Metragem enviada: ${fmtM(d.metrosEnviados)} m em ${d.envios.length} ${d.envios.length === 1 ? 'envio' : 'envios'}`, 15, y); y += 6;
-  doc.text(`Leques tratados no mês: ${d.tratados.length}  ·  ${fmtM(d.metrosTratados)} m`, 15, y); y += 10;
+  doc.text(`Leques tratados ${R.sufixo}: ${d.tratados.length}  ·  ${fmtM(d.metrosTratados)} m`, 15, y); y += 10;
 
   if(d.resumo.length){
     titulo('Total por realce (envios)');
@@ -297,8 +305,8 @@ async function exportarFechamentoMensalPDF(ym){
     doc.setDrawColor(150); doc.line(15, y - 3.8, 195, y - 3.8); doc.setFont(undefined,'bold');
     doc.text('Total', 17, y); doc.text(String(d.envios.length), 130, y, { align:'right' }); doc.text(fmtM(d.metrosEnviados), 175, y, { align:'right' }); doc.setFont(undefined,'normal'); y += 10;
   }
-  titulo('Envios do mês');
-  if(!d.envios.length){ doc.text('Nenhum envio registrado neste mês.', 17, y); y += 8; }
+  titulo(R.env);
+  if(!d.envios.length){ doc.text(d.ym ? 'Nenhum envio registrado neste mês.' : 'Nenhum envio registrado neste período.', 17, y); y += 8; }
   else{
     // uma linha por ENVIO: data, realce, leques enviados, o que foi feito e a metragem
     const X = { data:17, realce:31, leques:88, feito:124, m:195 }, LH = 4.3;
@@ -319,19 +327,20 @@ async function exportarFechamentoMensalPDF(ym){
     doc.text(`Total (${d.envios.length} ${d.envios.length === 1 ? 'envio' : 'envios'})`, X.data, y + 1); doc.text(fmtM(d.metrosEnviados), X.m, y + 1, { align:'right' }); doc.setFont(undefined,'normal'); y += 8;
   }
   adicionarMarcaDaguaPDF(doc, 0.09); adicionarNumeracaoPaginas(doc);
-  await baixarOuCompartilharPDF(doc, `tratamentos_${ym}.pdf`, true);
-  showToast('Fechamento mensal gerado.', { tipo:'ok' });
+  await baixarOuCompartilharPDF(doc, `tratamentos_${R.arq}.pdf`, true);
+  showToast(d.ym ? 'Fechamento mensal gerado.' : 'Fechamento do período gerado.', { tipo:'ok' });
 }
 
-function exportarFechamentoMensalCSV(ym){
-  const d = dadosFechamentoMensal(ym), n = v => String(Math.round(Number(v || 0) * 10) / 10).replace('.', ','), q = v => { const s = String(v ?? ''); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g,'""') + '"' : s; };
-  const L = [[`FECHAMENTO MENSAL — ${rotuloMesEnvio(ym)}`], [], ['ENVIOS'], ['Data','Realce','Leques','Metragem (m)','Observação']];
+function exportarFechamentoMensalCSV(ym){ exportarFechamentoCSV(dadosFechamentoMensal(ym)); }
+function exportarFechamentoCSV(d){
+  const R = rotuloFechamento(d), n = v => String(Math.round(Number(v || 0) * 10) / 10).replace('.', ','), q = v => { const s = String(v ?? ''); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g,'""') + '"' : s; };
+  const L = [[`${d.ym ? 'FECHAMENTO MENSAL' : 'FECHAMENTO DO PERÍODO'} — ${R.nome}`], [], ['ENVIOS'], ['Data','Realce','Leques','Metragem (m)','Observação']];
   d.envios.forEach(e=> L.push([e.data.slice(8,10) + '/' + e.data.slice(5,7) + '/' + e.data.slice(0,4), e.anelRotulo, e.leques, n(e.metragem), e.observacao]));
-  L.push(['Total enviado','','',n(d.metrosEnviados)], [], ['LEQUES TRATADOS NO MÊS'], ['Data','Realce','Leque','Metros','Tratado por']);
+  L.push(['Total enviado','','',n(d.metrosEnviados)], [], [R.trat], ['Data','Realce','Leque','Metros','Tratado por']);
   d.tratados.forEach(l=> L.push([fmtDataBR(l.data), l.realce, l.codigo, n(l.metros), l.por]));
   L.push(['Total tratado','','',n(d.metrosTratados)]);
   const url = URL.createObjectURL(new Blob(['﻿' + L.map(r=> r.map(q).join(';')).join('\r\n')], { type:'text/csv;charset=utf-8' }));
-  const a = document.createElement('a'); a.href = url; a.download = `tratamentos_${ym}.csv`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=> URL.revokeObjectURL(url), 1000);
+  const a = document.createElement('a'); a.href = url; a.download = `tratamentos_${R.arq}.csv`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=> URL.revokeObjectURL(url), 1000);
   showToast('Planilha gerada.', { tipo:'ok' });
 }
 
@@ -345,4 +354,32 @@ function abrirExportarMes(ym){
   el('mes-cancelar').onclick = fechar; el('modal-overlay').addEventListener('click', e=>{ if(e.target.id === 'modal-overlay') fechar(); });
   el('mes-pdf').onclick = async ()=>{ try{ await exportarFechamentoMensalPDF(ym); fechar(); }catch(e){ showToast('Não consegui gerar o PDF.', { tipo:'erro' }); } };
   el('mes-csv').onclick = ()=>{ exportarFechamentoMensalCSV(ym); fechar(); };
+}
+
+
+// ---------- Exportar um intervalo de dias escolhido (De / Até) ----------
+function abrirExportarPeriodo(){
+  const root = el('modal-root'), hoje = new Date(), h = dataISOLocal(hoje);
+  const seg = new Date(hoje); seg.setDate(seg.getDate() - ((seg.getDay() + 6) % 7)); seg.setHours(0, 0, 0, 0);
+  const mais = (d, n)=> { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+  const faixas = { atual:[dataISOLocal(seg), h], ant:[dataISOLocal(mais(seg, -7)), dataISOLocal(mais(seg, -1))], '7d':[dataISOLocal(mais(hoje, -6)), h], mes:[dataISOLocal(new Date(hoje.getFullYear(), hoje.getMonth(), 1)), h], mesant:[dataISOLocal(new Date(hoje.getFullYear(), hoje.getMonth() - 1, 1)), dataISOLocal(new Date(hoje.getFullYear(), hoje.getMonth(), 0))] };
+  root.innerHTML = `<div class="modal-overlay" id="modal-overlay"><div class="modal-box">
+    <p style="font-weight:700;margin:0 0 8px;">Exportar período</p>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">${[['atual', 'Esta semana'], ['ant', 'Semana passada'], ['7d', 'Últimos 7 dias'], ['mes', 'Mês atual'], ['mesant', 'Mês passado']].map(([k, t])=> `<button type="button" class="ghost" data-faixa="${k}" style="min-height:36px;padding:0 10px">${t}</button>`).join('')}</div>
+    <div class="grid-2"><div class="field"><label for="per-ini">De</label><input type="date" id="per-ini"></div><div class="field"><label for="per-fim">Até</label><input type="date" id="per-fim"></div></div>
+    <div class="hint" id="per-resumo" style="margin:8px 0 12px"></div>
+    <div class="modal-actions" style="flex-wrap:wrap"><button class="ghost" id="per-cancelar">Cancelar</button><button class="ghost" id="per-pdfs" title="baixa um PDF para cada envio do período">PDF de cada envio</button><button class="ghost" id="per-csv">Planilha (CSV)</button><button class="steel" id="per-pdf">Baixar PDF</button></div></div></div>`;
+  const fechar = ()=>{ root.innerHTML = ''; };
+  const ini = el('per-ini'), fim = el('per-fim');
+  const valido = ()=> ini.value && fim.value && ini.value <= fim.value;
+  const resumo = ()=>{ const r = el('per-resumo'); if(!valido()){ r.textContent = ini.value && fim.value ? 'A data final precisa ser igual ou depois da inicial.' : 'Escolha as duas datas.'; return; }
+    const d = dadosFechamentoPeriodo(ini.value, fim.value); r.textContent = `${fmtM(d.metrosEnviados)} m enviados em ${d.envios.length} ${d.envios.length === 1 ? 'envio' : 'envios'} · ${d.tratados.length} ${d.tratados.length === 1 ? 'leque tratado' : 'leques tratados'} (${fmtM(d.metrosTratados)} m).`; };
+  const aplicar = k=>{ [ini.value, fim.value] = faixas[k]; resumo(); };
+  root.querySelectorAll('[data-faixa]').forEach(b=> b.onclick = ()=> aplicar(b.dataset.faixa));
+  ini.onchange = resumo; fim.onchange = resumo; aplicar('mes');
+  el('per-cancelar').onclick = fechar; el('modal-overlay').addEventListener('click', e=>{ if(e.target.id === 'modal-overlay') fechar(); });
+  const exige = fn => async ()=>{ if(!valido()){ showToast('Escolha um intervalo válido.', { tipo:'aviso' }); return; } try{ await fn(); }catch(e){ showToast('Não consegui gerar: ' + (e.message || e), { tipo:'erro' }); } };
+  el('per-pdf').onclick = exige(async ()=>{ await exportarFechamentoPDF(dadosFechamentoPeriodo(ini.value, fim.value)); fechar(); });
+  el('per-csv').onclick = exige(async ()=>{ exportarFechamentoCSV(dadosFechamentoPeriodo(ini.value, fim.value)); fechar(); });
+  el('per-pdfs').onclick = exige(async ()=>{ const a = ini.value, b = fim.value; fechar(); await exportarEnviosPeriodoPDFs(a, b); });
 }

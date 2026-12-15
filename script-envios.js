@@ -75,7 +75,7 @@ function renderEnvios(){
       <div class="field"><label for="env-obs">Observação (opcional)</label><input id="env-obs" type="text" maxlength="400" value="${ed ? e2(ed.observacao) : ''}" autocomplete="off"></div>
       <div class="env-btns"><button type="submit" class="steel">${ed ? 'Salvar alterações' : 'Registrar envio'}</button><button type="button" class="ghost" onclick="envioForm=null;renderEnvios()">Cancelar</button></div></form>`
     : `<button type="button" class="env-add" onclick="abrirFormEnvio()">＋ Registrar envio</button>`;
-  root.innerHTML = `<div class="env-topo"><h2>Envios do tratamento</h2><span class="hint">data e metragem enviada, por mês</span></div>${form}${blocos || (f ? '' : '<div class="trat-vazio">Nenhum envio registrado ainda.</div>')}`;
+  root.innerHTML = `<div class="env-topo"><h2>Envios do tratamento</h2><span class="hint">data e metragem enviada, por mês</span><button type="button" class="env-exp" style="margin-left:auto" onclick="abrirExportarPeriodo()" title="exporta os envios e leques tratados de um intervalo de dias que você escolher">⬇ Exportar período</button></div>${form}${blocos || (f ? '' : '<div class="trat-vazio">Nenhum envio registrado ainda.</div>')}`;
   if(f) envioRenderChips();
 }
 function lequesDoRealceEnvio(anelId){
@@ -258,9 +258,10 @@ async function exportarEnvioPDF(id){
   showToast('Gerando o PDF do envio de ' + fmtDiaEnvio(e.data) + '…');
   try{ await gerarPDFEnvio(e); showToast('PDF do envio de ' + fmtDiaEnvio(e.data) + ' gerado. Veja a pasta Downloads.', { tipo:'ok' }); }catch(x){ console.error(x); showToast('Não foi possível gerar o PDF: ' + (x.message || x), { tipo:'aviso' }); }
 }
-async function exportarEnviosMesPDFs(ym){
-  const es = tratativaEnvios.filter(e=> e.data.slice(0, 7) === ym).sort((a,b)=> a.data.localeCompare(b.data) || String(a.ts).localeCompare(String(b.ts)));
-  if(!es.length){ showToast('Nenhum envio neste mês.', { tipo:'aviso' }); return; }
+async function exportarEnviosMesPDFs(ym){ return exportarEnviosPeriodoPDFs(ym + '-01', ym + '-31', 'neste mês'); }
+async function exportarEnviosPeriodoPDFs(ini, fim, onde){
+  const es = tratativaEnvios.filter(e=> e.data >= ini && e.data <= fim).sort((a,b)=> a.data.localeCompare(b.data) || String(a.ts).localeCompare(String(b.ts)));
+  if(!es.length){ showToast('Nenhum envio ' + (onde || 'neste período') + '.', { tipo:'aviso' }); return; }
   showToast(`Gerando ${es.length} PDF(s)… se o navegador perguntar, permita baixar vários arquivos.`);
   try{ for(const e of es){ await gerarPDFEnvio(e); await new Promise(r=> setTimeout(r, 700)); } showToast(`${es.length} PDF(s) gerado(s).`, { tipo:'ok' }); }
   catch(x){ showToast('Não foi possível gerar todos: ' + (x.message || x), { tipo:'aviso' }); }
