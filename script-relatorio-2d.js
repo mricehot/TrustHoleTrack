@@ -56,7 +56,15 @@ function r2dLequesDoRealce(anelId){
   return checklistLeques.filter(c=>c.anelId === anelId).map(estadoTratativaLeque)
     .sort((x,y)=> codigoLequeCk(x.c).localeCompare(codigoLequeCk(y.c), undefined, { numeric:true }));
 }
-function r2dObsAuto(f){ return f.obsTratamento || (f.obstruido ? (furoDetonado(f) ? 'Detonado' : 'Obstruído') : ''); }
+// Situação automática do furo: obstruído/detonado marcado no checklist; senão, com executado lançado: 2,5 m ou mais a menos que o planejado = Obstruído, senão Livre. O texto digitado à mão sempre vale mais.
+const R2D_LIM_OBSTRUIDO = 2.5;
+function r2dObsAuto(f){
+  if(f.obsTratamento) return f.obsTratamento;
+  if(f.obstruido) return furoDetonado(f) ? 'Detonado' : 'Obstruído';
+  const esp = Number(f.metragemEsperada), real = Number(f.metragem);
+  if(esp > 0 && real > 0) return (esp - real >= R2D_LIM_OBSTRUIDO - 0.001) ? 'Obstruído' : 'Livre';
+  return '';
+}
 const r2dNum = v => (v === null || v === undefined || v === '' || isNaN(Number(v))) ? '' : String(Math.round(Number(v) * 100) / 100).replace('.', ',');
 const r2dLer = s => { const t = String(s).trim().replace(',', '.'); return t === '' || isNaN(Number(t)) ? null : Number(t); };
 
@@ -177,7 +185,7 @@ function r2dSalvarCampoFuro(t, campo){
   const f = checklistFuros.find(x=>x.id === t.closest('tr').dataset.furo); if(!f) return;
   const reg = { id: f.id };
   if(campo === 'obsTratamento'){ const v = t.value.trim(); f.obsTratamento = (v === r2dObsAuto({ ...f, obsTratamento:'' })) ? '' : v; reg.obs_tratamento = f.obsTratamento || null; }
-  else { const v = r2dLer(t.value); if(campo === 'metragem'){ f.metragem = v; reg.metragem = v; } else { f.desvioCm = v; reg.desvio_cm = v; } t.value = r2dNum(v); }
+  else { const v = r2dLer(t.value); if(campo === 'metragem'){ f.metragem = v; reg.metragem = v; const tr = t.closest('tr'), oi = tr && tr.querySelector('[data-dl-campo=obsTratamento],[data-r2d-campo=obsTratamento]'); if(oi && !f.obsTratamento) oi.value = r2dObsAuto(f); } else { f.desvioCm = v; reg.desvio_cm = v; } t.value = r2dNum(v); }
   enfileirar('checklist_furos', 'update', reg); salvarChecklistFurosLocal();
 }
 
