@@ -58,7 +58,7 @@ function dadosHomeInicio(offset, modo){
     const ult = fs.reduce((m, f)=>{ [f.perfiladoEm, f.topografadoEm, f.azimuteEm].forEach(x=>{ if(x){ const c = chaveDia(x); if(c > m) m = c; } }); return m; }, '');
     const semana = fs.reduce((s, f)=> s + [[f.perfilado, f.perfiladoEm], [f.topografado, f.topografadoEm], [furoTemAzimute(f), f.azimuteEm]].filter(([ok, dt])=> ok && dt && chaveDia(dt) >= iniISO && chaveDia(dt) <= fimISO).length, 0);
     const n = es.length, trat = es.filter(e=>e.tratado).length;
-    return { a, n, trat, prontos: es.filter(e=>e.pronto).length, nU: u.length, perf: u.filter(f=>f.perfilado).length, topo: u.filter(f=>f.topografado).length, az: u.filter(f=>furoTemAzimute(f)).length,
+    return { a, n, trat, prontos: es.filter(e=>e.pronto).length, esperaTopo: u.filter(f=>f.perfilado && !f.topografado).length, esperaAz: u.filter(f=>f.topografado && !furoTemAzimute(f)).length, nU: u.length, perf: u.filter(f=>f.perfilado).length, topo: u.filter(f=>f.topografado).length, az: u.filter(f=>furoTemAzimute(f)).length,
       ult, semana, completo: n > 0 && trat === n,
       parado: n > 0 && trat < n ? (ult ? Math.floor((new Date(hojeISO) - new Date(ult)) / 86400000) : null) : 0 };
   }).filter(r=>r.n > 0);
@@ -73,6 +73,14 @@ const homePassado = () => homeModo === 'mes' ? 'mês passado' : 'semana passada'
 const setaHome = v => v === null ? `<small class="home-var neutro">sem base no ${homePassado()}</small>` : v === 0 ? `<small class="home-var neutro">= ${homePassado()}</small>` : `<small class="home-var ${v > 0 ? 'sobe' : 'desce'}">${v > 0 ? '▲ +' : '▼ '}${v}% vs ${homePassado()}</small>`;
 const fmtHM = n => (Math.round(Number(n) * 10) / 10).toLocaleString('pt-BR', { minimumFractionDigits:1, maximumFractionDigits:1 });
 
+// Abre a tela escolhida já no realce certo: troca o realce ativo, vai para a aba e redesenha (antes a aba abria com o realce anterior).
+function irParaRealceHome(anelId, view){
+  if(anelId && anelId !== anelAtivoId && typeof definirAnelAtivo === 'function') definirAnelAtivo(anelId);
+  mostrarView(view);
+  try{ if(typeof renderAll === 'function') renderAll(); }catch(e){ console.error(e); }
+  window.scrollTo(0, 0);
+}
+
 function renderHome(){
   const view = document.getElementById('view-home'); if(!view) return;
   const d = dadosHomeInicio(homeOffset), e2 = escHtml, p = d.pipe, mensal = d.mensal;
@@ -83,17 +91,21 @@ function renderHome(){
   const linhasDia = d.dias.map(x=> `<tr><th>${x.nome}<small>${x.dd}</small></th>${x.folga && !x.perf && !x.topo && !x.az && !x.trat ? '<td colspan="4" class="folga-t">folga</td>' : celula(x,'perf') + celula(x,'topo') + celula(x,'az') + celula(x,'trat')}</tr>`).join('');
   // O que fazer agora
   const acoes = [];
-  if(d.prontos) acoes.push({ t:'ok', icone:'✓', txt:`<b>${d.prontos}</b> ${d.prontos === 1 ? 'leque pronto' : 'leques prontos'} para tratar${d.prontosSemAz ? ` · <b>${d.prontosSemAz}</b> ainda sem azimute completo` : ''}`, ir:"mostrarView('perfilagem')", rot:'Tratar' });
-  if(p.esperaTopo) acoes.push({ t:'av', icone:'⏳', txt:`<b>${p.esperaTopo}</b> furos perfilados esperando topografia`, ir:"mostrarView('checklist')", rot:'Checklist' });
-  if(p.esperaAz) acoes.push({ t:'av', icone:'⏳', txt:`<b>${p.esperaAz}</b> furos topografados esperando azimute`, ir:"mostrarView('checklist')", rot:'Checklist' });
-  if(d.semArquivos.length) acoes.push({ t:'av', icone:'📁', txt:`Arquivos ainda não recebidos: <b>${d.semArquivos.map(e2).join(', ')}</b>`, ir:"mostrarView('perfilagem')", rot:'Ver' });
-  d.porRealce.filter(r=> !r.completo && r.parado !== null && r.parado >= 3).forEach(r=> acoes.push({ t:'ruim', icone:'⚠', txt:`<b>${e2(r.a.nome)}</b> sem movimento há ${r.parado} dias`, ir:`definirAnelAtivo('${r.a.id}'); mostrarView('checklist')`, rot:'Abrir' }));
+  const maior = (k, filtro)=> d.porRealce.filter(r=> !r.completo && (filtro ? filtro(r) : r[k] > 0)).sort((x, y)=> (y[k] || 0) - (x[k] || 0))[0];
+  const irPara = (r, view, lequeId)=> r ? `irParaRealceHome('${r.a.id}','${view}')` : `mostrarView('${view}')`;
+  const em = r=> r && d.porRealce.filter(x=> !x.completo).length > 1 ? ` · mais em <b>${e2(r.a.nome)}</b>` : '';
+  const rPronto = maior('prontos'), rTopo = maior('esperaTopo'), rAz = maior('esperaAz'), rArq = d.porRealce.find(r=> !r.completo && !r.a.arquivosOk);
+  if(d.prontos) acoes.push({ t:'ok', icone:'✓', txt:`<b>${d.prontos}</b> ${d.prontos === 1 ? 'leque pronto' : 'leques prontos'} para tratar${d.prontosSemAz ? ` · <b>${d.prontosSemAz}</b> ainda sem azimute completo` : ''}${em(rPronto)}`, ir:irPara(rPronto, 'perfilagem'), rot:'Tratar' });
+  if(p.esperaTopo) acoes.push({ t:'av', icone:'⏳', txt:`<b>${p.esperaTopo}</b> furos perfilados esperando topografia${em(rTopo)}`, ir:irPara(rTopo, 'checklist'), rot:'Checklist' });
+  if(p.esperaAz) acoes.push({ t:'av', icone:'⏳', txt:`<b>${p.esperaAz}</b> furos topografados esperando azimute${em(rAz)}`, ir:irPara(rAz, 'checklist'), rot:'Checklist' });
+  if(d.semArquivos.length) acoes.push({ t:'av', icone:'📁', txt:`Arquivos ainda não recebidos: <b>${d.semArquivos.map(e2).join(', ')}</b>`, ir:irPara(rArq, 'perfilagem'), rot:'Ver' });
+  d.porRealce.filter(r=> !r.completo && r.parado !== null && r.parado >= 3).forEach(r=> acoes.push({ t:'ruim', icone:'⚠', txt:`<b>${e2(r.a.nome)}</b> sem movimento há ${r.parado} dias`, ir:irPara(r, 'checklist'), rot:'Abrir' }));
   if(p.obst) acoes.push({ t:'info', icone:'⛔', txt:`<b>${p.obst}</b> ${p.obst === 1 ? 'furo obstruído' : 'furos obstruídos'} (não contam nas etapas)`, ir:'', rot:'' });
   const prev = (k, rot, rest)=>{ const r = d.ritmo[k]; return rest > 0 && r > 0 ? `<li>${rot}: ritmo de <b>${fmtHM(r)}</b> furos/dia nos últimos 7 dias → faltam <b>${rest}</b> furos, cerca de <b>${Math.ceil(rest / r)}</b> ${Math.ceil(rest / r) === 1 ? 'dia' : 'dias'} de trabalho.</li>` : rest > 0 ? `<li>${rot}: <b>${rest}</b> furos faltando, sem marcações nos últimos 7 dias.</li>` : ''; };
   const previsao = [prev('perf', 'Perfilagem', p.semPerf), prev('topo', 'Topografia', p.total - p.topoFeito), prev('az', 'Azimute', p.total - p.azFeito)].join('');
   const pct = (v, n)=> n ? Math.round(v / n * 100) : 0;
   const seg = (v, cor, rot)=> p.total ? `<i style="width:${v / p.total * 100}%;background:${cor}" title="${rot}: ${v}"></i>` : '';
-  const tabelaRealces = d.porRealce.map(r=>`<tr onclick="definirAnelAtivo('${r.a.id}'); mostrarView('perfilagem')" tabindex="0" onkeydown="if(event.key==='Enter'){ this.click(); }">
+  const tabelaRealces = d.porRealce.map(r=>`<tr onclick="irParaRealceHome('${r.a.id}','perfilagem')" tabindex="0" onkeydown="if(event.key==='Enter'){ this.click(); }">
       <th>${e2(r.a.nome)}<small>${e2(r.a.nivel || '')}</small></th><td class="n">${pct(r.perf, r.nU)}%</td><td class="n">${pct(r.topo, r.nU)}%</td><td class="n">${pct(r.az, r.nU)}%</td>
       <td class="n"><b>${r.trat}</b>/${r.n}${r.prontos ? `<small class="home-pronto"> +${r.prontos} prontos</small>` : ''}</td><td class="n">${r.semana || '·'}</td><td class="n">${r.completo ? '—' : r.a.arquivosOk ? '✓' : '<span class="home-sem-arq">não</span>'}</td></tr>`).join('');
   view.innerHTML = `<div class="home-topo">
