@@ -259,8 +259,9 @@ async function exportarEnvioPDF(id){
   try{ await gerarPDFEnvio(e); showToast('PDF do envio de ' + fmtDiaEnvio(e.data) + ' gerado. Veja a pasta Downloads.', { tipo:'ok' }); }catch(x){ console.error(x); showToast('Não foi possível gerar o PDF: ' + (x.message || x), { tipo:'aviso' }); }
 }
 async function exportarEnviosMesPDFs(ym){ return exportarEnviosPeriodoPDFs(ym + '-01', ym + '-31', 'neste mês'); }
-async function exportarEnviosPeriodoPDFs(ini, fim, onde){
-  const es = tratativaEnvios.filter(e=> e.data >= ini && e.data <= fim).sort((a,b)=> a.data.localeCompare(b.data) || String(a.ts).localeCompare(String(b.ts)));
+async function exportarEnviosPeriodoPDFs(ini, fim, onde, proj){
+  const projDe = id => { const a = aneis.find(x=> x.id === id); return a ? (a.projeto || '') : ''; };
+  const es = tratativaEnvios.filter(e=> e.data >= ini && e.data <= fim && (!proj || projDe(e.anelId) === proj)).sort((a,b)=> a.data.localeCompare(b.data) || String(a.ts).localeCompare(String(b.ts)));
   if(!es.length){ showToast('Nenhum envio ' + (onde || 'neste período') + '.', { tipo:'aviso' }); return; }
   showToast(`Gerando ${es.length} PDF(s)… se o navegador perguntar, permita baixar vários arquivos.`);
   try{ for(const e of es){ await gerarPDFEnvio(e); await new Promise(r=> setTimeout(r, 700)); } showToast(`${es.length} PDF(s) gerado(s).`, { tipo:'ok' }); }
