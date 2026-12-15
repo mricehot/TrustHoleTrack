@@ -66,10 +66,14 @@ function renderEnvios(){
   const padraoId = favs.length ? (favs.some(a=>a.id === anelAtivoId) ? anelAtivoId : favs[0].id) : anelAtivoId;
   const realces = aneis.slice() // todos os realces, de qualquer projeto e tipo de área
     .sort((a,b)=> (ids.has(b.id) - ids.has(a.id)) || String(a.nome).localeCompare(String(b.nome), undefined, { numeric:true }));
+  const projsEnv = (typeof projetos !== 'undefined' ? projetos : []).map(p=> p.nome); aneis.forEach(a=>{ if(a.projeto && !projsEnv.includes(a.projeto)) projsEnv.push(a.projeto); });
+  const projEdEnv = ed ? (ed.projeto || '') : ((typeof configApp !== 'undefined' && configApp.projetoAtivo) || '');
   const form = f ? `<form class="env-form" onsubmit="event.preventDefault();salvarEnvio()">
       <div class="grid-2"><div class="field"><label for="env-data">Data (feita e enviada)</label><input id="env-data" type="date" value="${e2(ed ? ed.data : dataISOLocal(new Date()))}" required></div>
         <div class="field"><label for="env-met">Metragem enviada (m)</label><input id="env-met" type="text" inputmode="decimal" placeholder="ex.: 1250,5" value="${ed ? e2(String(ed.metragem).replace('.', ',')) : ''}" autocomplete="off" required><small class="hint" id="env-met-dica"></small></div></div>
       <div class="field"><label for="env-anel">Realce</label><select id="env-anel" onchange="envioTrocouRealce()"><option value="">— nenhum —</option>${realces.map(a=>`<option value="${a.id}" ${ed && ed.anelId === a.id ? 'selected' : (!ed && a.id === padraoId ? 'selected' : '')}>${ids.has(a.id) ? '⭐ ' : ''}${e2(a.nome)}</option>`).join('')}</select></div>
+      <div class="grid-2"><div class="field"><label for="env-realce-livre">Envio fora do sistema: nome do realce (se não está na lista)</label><input id="env-realce-livre" type="text" maxlength="80" placeholder="ex.: Realce Antigo 01" value="${ed && !ed.anelId ? e2(ed.anelRotulo) : ''}" autocomplete="off"></div>
+        <div class="field"><label for="env-proj">Projeto (usado quando não há realce da lista)</label><select id="env-proj"><option value="">— sem projeto —</option>${projsEnv.map(p=> `<option value="${e2(p)}" ${p === projEdEnv ? 'selected' : ''}>${e2(p)}</option>`).join('')}</select></div></div>
       <div class="field"><label>Leques tratados</label><div id="env-chips" class="env-chips"></div></div>
       <div class="field"><label for="env-leques">Outros leques / texto livre (opcional)</label><input id="env-leques" type="text" maxlength="200" placeholder="ex.: complemento do LQ04" value="${ed ? e2((ed.lequeIds || []).length ? (ed.leques.split(' · ')[1] || '') : ed.leques) : ''}" autocomplete="off"></div>
       <div class="field"><label for="env-obs">Observação (opcional)</label><input id="env-obs" type="text" maxlength="400" value="${ed ? e2(ed.observacao) : ''}" autocomplete="off"></div>
@@ -145,14 +149,16 @@ function salvarEnvio(){
   const lequeIds = anelId ? [...envioForm.sel].filter(id=> !jaEnvSalvar.has(id)) : [];
   const rotulos = lequesDoRealceEnvio(anelId).filter(c=>lequeIds.includes(c.id)).map(c=>codigoLequeCk(c));
   const leques = [rotulos.join(', '), livre].filter(Boolean).join(' · ').slice(0,200);
-  const campos = { data, metragem: Math.round(met*100)/100, leques, lequeIds, observacao: obs, anelId, anelRotulo: a ? a.nome : '' };
-  const regCampos = { data, metragem: campos.metragem, leques, leque_ids: lequeIds, observacao: obs, anel_rotulo: campos.anelRotulo, anel_id: anelId || null };
+  const livreRealce = (document.getElementById('env-realce-livre').value || '').trim().slice(0,80), projSel = document.getElementById('env-proj').value || '';
+  if(!anelId && !livreRealce){ showToast('Escolha um realce da lista ou digite o nome do realce fora do sistema.', { tipo:'aviso' }); return; }
+  const campos = { data, metragem: Math.round(met*100)/100, leques, lequeIds, observacao: obs, anelId, anelRotulo: a ? a.nome : livreRealce };
+  const regCampos = { data, metragem: campos.metragem, leques, leque_ids: lequeIds, observacao: obs, anel_rotulo: campos.anelRotulo, anel_id: anelId || null, projeto: a ? (a.projeto || '') : projSel };
   if(envioForm && envioForm.id){
     const e = tratativaEnvios.find(x=>x.id === envioForm.id); if(!e){ envioForm = null; renderEnvios(); return; }
-    Object.assign(e, campos); enfileirar('tratativa_envios', 'update', Object.assign({ id:e.id }, regCampos));
+    Object.assign(e, campos); e.projeto = regCampos.projeto; enfileirar('tratativa_envios', 'update', Object.assign({ id:e.id }, regCampos));
     showToast('Envio atualizado.', { tipo:'ok' });
   }else{
-    const e = Object.assign({ id: uuidv4(), projeto: (a && a.projeto) || configApp.projetoAtivo || '', criadoPor: nomeDoUsuario(), ts: new Date().toISOString() }, campos);
+    const e = Object.assign({ id: uuidv4(), projeto: a ? (a.projeto || '') : projSel, criadoPor: nomeDoUsuario(), ts: new Date().toISOString() }, campos);
     tratativaEnvios.push(e);
     const reg = Object.assign({ id:e.id, projeto:e.projeto, criado_por:e.criadoPor, criado_em:e.ts }, regCampos); if(!anelId) delete reg.anel_id;
     enfileirar('tratativa_envios', 'insert', reg);
@@ -260,8 +266,8 @@ async function exportarEnvioPDF(id){
 }
 async function exportarEnviosMesPDFs(ym){ return exportarEnviosPeriodoPDFs(ym + '-01', ym + '-31', 'neste mês'); }
 async function exportarEnviosPeriodoPDFs(ini, fim, onde, proj){
-  const projDe = id => { const a = aneis.find(x=> x.id === id); return a ? (a.projeto || '') : ''; };
-  const es = tratativaEnvios.filter(e=> e.data >= ini && e.data <= fim && (!proj || projDe(e.anelId) === proj)).sort((a,b)=> a.data.localeCompare(b.data) || String(a.ts).localeCompare(String(b.ts)));
+  const projDe = e => { const a = aneis.find(x=> x.id === e.anelId); return a ? (a.projeto || '') : (e.projeto || ''); };
+  const es = tratativaEnvios.filter(e=> e.data >= ini && e.data <= fim && (!proj || projDe(e) === proj)).sort((a,b)=> a.data.localeCompare(b.data) || String(a.ts).localeCompare(String(b.ts)));
   if(!es.length){ showToast('Nenhum envio ' + (onde || 'neste período') + '.', { tipo:'aviso' }); return; }
   showToast(`Gerando ${es.length} PDF(s)… se o navegador perguntar, permita baixar vários arquivos.`);
   try{ for(const e of es){ await gerarPDFEnvio(e); await new Promise(r=> setTimeout(r, 700)); } showToast(`${es.length} PDF(s) gerado(s).`, { tipo:'ok' }); }

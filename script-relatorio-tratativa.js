@@ -261,8 +261,8 @@ function seletorProjetoExportar(id){ const at = (typeof configApp !== 'undefined
 // ini/fim = 'AAAA-MM-DD' (inclusive). Envios pela data do envio; leques pela data em que foram tratados.
 function dadosFechamentoPeriodo(ini, fim, ym, proj){
   const dia = v=> { if(!v) return ''; try{ return typeof chaveDia === 'function' ? chaveDia(v) : String(v).slice(0, 10); }catch(e){ return String(v).slice(0, 10); } };
-  const projDe = id => { const a = aneis.find(x=> x.id === id); return a ? (a.projeto || '') : ''; };
-  const envios = tratativaEnvios.filter(e=> envioNoEscopo(e) && e.data >= ini && e.data <= fim && (!proj || projDe(e.anelId) === proj)).sort((a,b)=> a.data.localeCompare(b.data));
+  const projDe = e => { const a = aneis.find(x=> x.id === e.anelId); return a ? (a.projeto || '') : (e.projeto || ''); };
+  const envios = tratativaEnvios.filter(e=> envioNoEscopo(e) && e.data >= ini && e.data <= fim && (!proj || projDe(e) === proj)).sort((a,b)=> a.data.localeCompare(b.data));
   const porRealce = new Map();
   envios.forEach(e=>{ const k = e.anelRotulo || 'Sem realce'; const r = porRealce.get(k) || { realce:k, envios:0, metros:0 }; r.envios++; r.metros += e.metragem; porRealce.set(k, r); });
   const escopo = aneis.filter(a=> !proj || a.projeto === proj).map(a=>a.id);
