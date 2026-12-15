@@ -43,9 +43,12 @@ function dadosHomeInicio(offset, modo){
     if(iso >= iniISO && iso <= fimISO) tratadosSemana.push({ realce: r.realce.nome, codigo: l.codigo, metros: m, iso });
     marca(iso, 'trat'); marca(iso, 'metros', m); if(iso.slice(0,7) === ymAtual){ metrosMes += m; tratMes++; } }));
   // Situação atual (não depende da semana escolhida)
-  const est = leques.map(estadoTratativaLeque);
-  const uteis = furos.filter(f=>!f.obstruido), nU = uteis.length;
-  const pipe = { total: nU, obst: furos.length - nU, semPerf: uteis.filter(f=>!f.perfilado).length,
+  // Realce detonado não precisa mais de acompanhamento: sai de pendências, previsão e tabela (a produção já feita continua contando nos KPIs da semana).
+  const idsAtivos = new Set(realcesEsc.filter(a=> !a.detonado).map(a=>a.id)), lequesAtivos = leques.filter(c=> idsAtivos.has(c.anelId)), idsLqAtivos = new Set(lequesAtivos.map(c=>c.id));
+  const furosAtivos = furos.filter(f=> idsLqAtivos.has(f.checklistLequeId));
+  const est = lequesAtivos.map(estadoTratativaLeque);
+  const uteis = furosAtivos.filter(f=>!f.obstruido), nU = uteis.length;
+  const pipe = { total: nU, obst: furosAtivos.length - nU, semPerf: uteis.filter(f=>!f.perfilado).length,
     esperaTopo: uteis.filter(f=>f.perfilado && !f.topografado).length, esperaAz: uteis.filter(f=>f.topografado && !furoTemAzimute(f)).length,
     azFeito: uteis.filter(f=>furoTemAzimute(f)).length, perfFeito: uteis.filter(f=>f.perfilado).length, topoFeito: uteis.filter(f=>f.topografado).length };
   const hojeISO = dataISOLocal(new Date());
@@ -53,7 +56,7 @@ function dadosHomeInicio(offset, modo){
   const d7 = dataISOLocal(new Date(Date.now() - 6 * 86400000));
   const ult7 = k => furos.filter(f=>{ const dt = k === 'perf' ? f.perfiladoEm : k === 'topo' ? f.topografadoEm : f.azimuteEm; const ok = k === 'perf' ? f.perfilado : k === 'topo' ? f.topografado : furoTemAzimute(f); return ok && dt && chaveDia(dt) >= d7; }).length;
   const ritmo = { perf: ult7('perf') / 6, topo: ult7('topo') / 6, az: ult7('az') / 6 };
-  const porRealce = realcesEsc.map(a=>{
+  const porRealce = realcesEsc.filter(a=> !a.detonado).map(a=>{
     const es = est.filter(e=>e.c.anelId === a.id), fs = furos.filter(f=> es.some(e=>e.c.id === f.checklistLequeId)), u = fs.filter(f=>!f.obstruido);
     const ult = fs.reduce((m, f)=>{ [f.perfiladoEm, f.topografadoEm, f.azimuteEm].forEach(x=>{ if(x){ const c = chaveDia(x); if(c > m) m = c; } }); return m; }, '');
     const semana = fs.reduce((s, f)=> s + [[f.perfilado, f.perfiladoEm], [f.topografado, f.topografadoEm], [furoTemAzimute(f), f.azimuteEm]].filter(([ok, dt])=> ok && dt && chaveDia(dt) >= iniISO && chaveDia(dt) <= fimISO).length, 0);
