@@ -297,20 +297,26 @@ async function gerarRelatorio2DPDF(){
     const colH = (tem ? 13 + (fs.length + 1) * hB + 1 : 11) + coordH;
     // Se a tabela de furos + a de collar não deixam espaço decente para a imagem (muitos furos), a de collar vai para a página seguinte.
     const linhaH = 6.2, tabH = (fs.length + 1) * linhaH, colSep = (tem || coordH > 0) && ((285 - colH) - tabH - 15 - 6 - 38 < 75), fimPag = colSep ? 285 : 285 - colH, yTab = fimPag - tabH, yLeg = yTab - 15;
+    // Muitos furos: a tabela não cabe junto da imagem (ela cobriria o desenho). Imagem numa página, tabelas nas seguintes (com quebra e cabeçalho repetido).
+    const tabSep = (285 - tabH - 15 - 6 - 38) < 75;
     const reg = await r2dImg('get', 'leque:' + e.c.id);
-    await imagem(reg, 15, 38, 180, Math.max(40, yLeg - 6 - 38));
-    legenda(yLeg); let y = yTab;
+    let y = yTab;
+    const quebra = (h, rec)=>{ if(y + h > 285.5){ novaPagina(); cab(codigoLequeCk(e.c)); infoLinha(); y = 42; if(rec) rec(); } };
+    if(tabSep){ const hI = await imagem(reg, 15, 38, 180, 285 - 38 - 20); legenda(38 + hI + 8); novaPagina(); cab(codigoLequeCk(e.c)); infoLinha(); y = 42; }
+    else { await imagem(reg, 15, 38, 180, Math.max(40, yLeg - 6 - 38)); legenda(yLeg); }
     const COLS = [['FURO',15],['PLANEJADO (m)',34],['EXECUTADO (m)',34],['DESVIO (CM)',28],['OBSERVAÇÃO',69]];
     doc.setLineWidth(0.2); doc.setDrawColor(0); doc.setFontSize(8);
-    let x = 15; doc.setFont(undefined,'bold'); COLS.forEach(([t,w])=>{ doc.rect(x, y, w, linhaH); doc.text(t, x + w/2, y + 4.2, { align:'center' }); x += w; }); y += linhaH;
-    doc.setFont(undefined,'normal'); doc.setFontSize(9);
+    let x = 15;
+    const cabTab = ()=>{ x = 15; doc.setLineWidth(0.2); doc.setDrawColor(0); doc.setFont(undefined,'bold'); doc.setFontSize(8); COLS.forEach(([t,w])=>{ doc.rect(x, y, w, linhaH); doc.text(t, x + w/2, y + 4.2, { align:'center' }); x += w; }); y += linhaH; doc.setFont(undefined,'normal'); doc.setFontSize(9); };
+    cabTab();
     fs.forEach(f=>{
+      quebra(linhaH, cabTab);
       const cel = [String(f.numero), r2dNum(f.metragemEsperada), r2dNum(f.metragem > 0 ? f.metragem : ''), r2dNum(f.desvioCm), r2dObsAuto(f)];
       x = 15; COLS.forEach(([,w],i)=>{ doc.rect(x, y, w, linhaH); doc.setFont(undefined, i === 3 && cel[i] ? 'bold' : 'normal'); doc.text(cel[i], x + w/2, y + 4.3, { align:'center', maxWidth: w - 2 }); x += w; }); y += linhaH;
     });
     // ---- diferença de collar ----
-    if(colSep){ novaPagina(); cab(codigoLequeCk(e.c)); infoLinha(); }
-    y = colSep ? 42 : 285 - colH + 10;
+    if(tabSep){ y += 8; if(y + 40 > 285){ novaPagina(); cab(codigoLequeCk(e.c)); infoLinha(); y = 42; } }
+    else { if(colSep){ novaPagina(); cab(codigoLequeCk(e.c)); infoLinha(); } y = colSep ? 42 : 285 - colH + 10; }
     const yCol0 = y; doc.setFont(undefined,'bold'); doc.setFontSize(9); doc.setTextColor(0);
     if(!tem){ doc.setFont(undefined,'normal'); doc.setFontSize(8); doc.setTextColor(120); doc.text('Diferença de collar: não conferida (Conferência de Bocas > Gravar no realce).', 15, y); doc.setTextColor(0); }
     else {
@@ -320,8 +326,10 @@ async function gerarRelatorio2DPDF(){
       doc.text('DIFERENÇA DE COLLAR (levantado - projeto, em m)  ·  ' + (fora ? fora + ' fora da tolerância (2D até ' + ft(tp) + ' / 3D até ' + ft(t3) + ')' : 'todos dentro da tolerância'), 15, y); y += 3;
       const CB = [['FURO',15],['DIF. X',30],['DIF. Y',30],['DIF. Z',30],['2D',25],['3D',25],['STATUS',25]];
       doc.setLineWidth(0.2); doc.setDrawColor(0); doc.setFontSize(8);
-      x = 15; doc.setFont(undefined,'bold'); CB.forEach(([t,w])=>{ doc.rect(x, y, w, hB); doc.text(t, x + w/2, y + 3.8, { align:'center' }); x += w; }); y += hB;
+      const cabCol = ()=>{ x = 15; doc.setLineWidth(0.2); doc.setDrawColor(0); doc.setFontSize(8); doc.setFont(undefined,'bold'); CB.forEach(([t,w])=>{ doc.rect(x, y, w, hB); doc.text(t, x + w/2, y + 3.8, { align:'center' }); x += w; }); y += hB; };
+      cabCol();
       fs.forEach(f=>{
+        quebra(hB, cabCol);
         const ok0 = f.bocaDx != null && f.bocaDy != null && f.bocaDz != null, pl = ok0 ? Math.hypot(f.bocaDx, f.bocaDy) : 0, d3 = ok0 ? Math.hypot(f.bocaDx, f.bocaDy, f.bocaDz) : 0, fp = pl > tp + 1e-9 || d3 > t3 + 1e-9;
         const cel = [String(f.numero), ok0 ? fs3(f.bocaDx) : '', ok0 ? fs3(f.bocaDy) : '', ok0 ? fs3(f.bocaDz) : '', ok0 ? ft(pl) : '', ok0 ? ft(d3) : '', ok0 ? (fp ? 'FORA' : 'OK') : ''];
         if(ok0 && fp){ doc.setFillColor(253, 236, 234); doc.rect(15, y, 180, hB, 'F'); }
@@ -332,12 +340,14 @@ async function gerarRelatorio2DPDF(){
     }
     if(coordH > 0){
       const fc = v=> (typeof bcFmt === 'function' ? bcFmt(v) : Number(v).toFixed(3).replace('.', ',')).replace(/\u2212/g, '-');
-      y += tem ? 7 : 6; doc.setFont(undefined,'bold'); doc.setFontSize(9); doc.setTextColor(0);
+      y += tem ? 7 : 6; if(tabSep) quebra(hB * 4 + 6);
+      doc.setFont(undefined,'bold'); doc.setFontSize(9); doc.setTextColor(0);
       doc.text('COORDENADAS (m)  ·  projeto (Datamine) e levantado (estação)', 15, y); y += 3;
       const CC = [['FURO',15],['X PROJ.',27.5],['Y PROJ.',27.5],['Z PROJ.',27.5],['X LEV.',27.5],['Y LEV.',27.5],['Z LEV.',27.5]];
       doc.setLineWidth(0.2); doc.setDrawColor(0); doc.setFontSize(8);
-      x = 15; doc.setFont(undefined,'bold'); CC.forEach(([t,w])=>{ doc.rect(x, y, w, hB); doc.text(t, x + w/2, y + 3.8, { align:'center' }); x += w; }); y += hB;
-      fs.forEach(f=>{ const d = loc[parseInt(f.numero, 10)], ok1 = d && d.proj && d.lev;
+      const cabCoord = ()=>{ x = 15; doc.setLineWidth(0.2); doc.setDrawColor(0); doc.setFontSize(8); doc.setFont(undefined,'bold'); CC.forEach(([t,w])=>{ doc.rect(x, y, w, hB); doc.text(t, x + w/2, y + 3.8, { align:'center' }); x += w; }); y += hB; };
+      cabCoord();
+      fs.forEach(f=>{ quebra(hB, cabCoord); const d = loc[parseInt(f.numero, 10)], ok1 = d && d.proj && d.lev;
         const cel = [String(f.numero), ...(ok1 ? [d.proj.x, d.proj.y, d.proj.z, d.lev.x, d.lev.y, d.lev.z].map(fc) : ['', '', '', '', '', ''])];
         x = 15; CC.forEach(([,w],i)=>{ doc.rect(x, y, w, hB); doc.setFont(undefined, 'normal'); doc.setFontSize(8.5); doc.text(cel[i], x + w/2, y + 3.9, { align:'center' }); x += w; }); y += hB; });
     }
