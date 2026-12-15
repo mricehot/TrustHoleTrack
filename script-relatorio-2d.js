@@ -241,9 +241,9 @@ document.addEventListener('change', async ev=>{
 
 // Lê um CSV com a metragem executada (real) de cada furo e grava em "Exec." — o desvio continua para preencher à mão.
 // Aceita: "furo;metragem" (vale para o leque aberto) · "leque;furo;metragem" · "LQ13-F01;metragem" · com ou sem cabeçalho; separador ; , tab ou espaço.
-function dlImportarExecutadoCSV(texto){
-  const st = dlEstado; if(!st) return;
-  const aberto = checklistLeques.find(x=>x.id === st.id); if(!aberto) return;
+function dlImportarExecutadoCSV(texto, lequeId){
+  const alvoId = lequeId || (dlEstado && dlEstado.id); if(!alvoId) return;
+  const aberto = checklistLeques.find(x=>x.id === alvoId); if(!aberto) return;
   const norm = t=>{ const m = String(t || '').trim().toUpperCase().replace(/\s+/g, '').match(/^([A-Z]*)0*(\d+)$/); return m ? m[1] + parseInt(m[2], 10) : String(t || '').trim().toUpperCase(); };
   const lequesRealce = checklistLeques.filter(x=> x.anelId === aberto.anelId), porCod = new Map(lequesRealce.map(x=> [norm(codigoLequeCk(x)), x]));
   const num = t=>{ const v = parseFloat(String(t).trim().replace(/\./g, (m, i, str)=> (str.includes(',') ? '' : '.')).replace(',', '.')); return isNaN(v) ? null : v; };

@@ -215,6 +215,7 @@ function htmlCardChecklist(c, agrupado){
             </tbody>
           </table>
           ${(()=>{ const num = v => Number(v) > 0 ? Number(v) : 0, t = furos.reduce((s,f)=> s + num(f.metragemEsperada), 0), r = furos.reduce((s,f)=> s + num(f.metragem), 0), n = furos.filter(f=> num(f.metragem) > 0).length; return (t > 0 || r > 0) ? `<div class="ck-total-esp"><span>${c.tipo === 'cava' ? 'Total planejado' : 'Total esperado do leque'}</span><b>${fmtMetCk(t)} m</b></div><div class="ck-total-real"><span>Total real até agora <small>(${n} de ${furos.length} furos)</small></span><b>${fmtMetCk(r)} m</b></div>` : ''; })()}
+          ${furos.length ? `<div class="ck-csv-real" style="margin:8px 0"><button type="button" class="ghost" onclick="puxarRealCSV('${c.id}')" title="preenche a profundidade real dos furos deste leque a partir de um CSV (furo;metragem ou leque;furo;metragem)">⬆ Profundidade real (CSV)</button></div>` : ''}
           ${(()=>{
             const linhas = furos.map(f=>({ f, t: textoQuemQuando(f) })).filter(x=>x.t);
             return linhas.length ? `<details class="ck-quem"><summary>Quem marcou (${linhas.length})</summary>${linhas.map(x=>`<div><b>F${escHtml(x.f.numero)}</b> ${escHtml(x.t)}</div>`).join('')}</details>` : '';
@@ -1674,6 +1675,11 @@ function toggleChecklistFuro(id){
   avisoDesfazerFuro(f, antes, `F${f.numero} ${f.perfilado ? 'perfilado' : 'perfilado desmarcado'}.${divergente ? ' ⚠ Leque da ' + nomeDaEquipeId(divergente) + '.' : ''}`);
 }
 // Modal da metragem real: abre ao tocar no botão "+ REAL" / "REAL x m" da linha do furo.
+function puxarRealCSV(lequeId){
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.csv,.txt,text/csv,text/plain';
+  inp.onchange = async ()=>{ const arq = inp.files && inp.files[0]; if(!arq) return; const txt = await arq.text(); dlImportarExecutadoCSV(txt, lequeId); renderChecklist(); };
+  inp.click();
+}
 function pedirMetragemFuro(id){
   const f = checklistFuros.find(x=>x.id===id); if(!f) return;
   const _cv = (checklistLeques.find(c=>c.id===f.checklistLequeId) || {}).tipo === 'cava';
