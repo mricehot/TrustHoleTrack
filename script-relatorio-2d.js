@@ -206,13 +206,14 @@ async function dlRender(){
         <td><input type="text" data-dl-campo="obsTratamento" maxlength="60" value="${escHtml(r2dObsAuto(f))}" placeholder="Obstruído, Varado…" aria-label="Observação do furo ${escHtml(String(f.numero))}"></td></tr>`).join('') || '<tr><td colspan="5">Esse leque ainda não tem furos.</td></tr>'}
     </tbody></table></div>
     </div>
-    <input type="file" id="dl-arq" accept="image/*" hidden>
-    <div class="modal-actions"><button class="ghost" id="dl-fechar">Fechar</button><button class="ghost dl-salvar" id="dl-salvar" title="guarda o que já foi preenchido, sem marcar o leque como tratado">Salvar parcial</button>${c.tratado ? '' : '<button class="steel" id="dl-tratar">Marcar como tratado</button>'}</div>
+    <input type="file" id="dl-arq" accept="image/*" hidden><input type="file" id="dl-csv" accept=".csv,.txt,text/csv,text/plain" hidden>
+    <div class="modal-actions"><button class="ghost" id="dl-fechar">Fechar</button><button class="ghost" id="dl-puxar-csv" title="preenche o executado (metragem real) de cada furo a partir de um CSV: furo;metragem ou leque;furo;metragem">⬆ Puxar executado (CSV)</button><button class="ghost dl-salvar" id="dl-salvar" title="guarda o que já foi preenchido, sem marcar o leque como tratado">Salvar parcial</button>${c.tratado ? '' : '<button class="steel" id="dl-tratar">Marcar como tratado</button>'}</div>
   </div></div>`;
 }
 document.addEventListener('click', async ev=>{
   const t = ev.target; if(!dlEstado || !t.closest) return;
   if(t.id === 'modal-overlay' || t.id === 'dl-fechar') return dlFechar();
+  if(t.id === 'dl-puxar-csv'){ const inp = el('dl-csv'); inp.value = ''; inp.click(); return; }
   if(t.id === 'dl-salvar'){ const n = dlContarPreenchidos(); if(document.activeElement && document.activeElement.blur) document.activeElement.blur(); dlFechar(); showToast(n ? `Dados parciais salvos (${n} ${n === 1 ? 'campo preenchido' : 'campos preenchidos'}). O leque continua como está.` : 'Nada preenchido ainda.', { tipo: n ? 'ok' : 'aviso' }); return; }
   if(t.id === 'dl-tratar'){ const id = dlEstado.id; dlFechar(); return marcarLequeTratado(id); }
   if(t.closest('[data-dl-anexar-tab]')){ const inp = el('dl-arq-tab'); inp.value = ''; inp.click(); return; }
@@ -234,8 +235,46 @@ document.addEventListener('change', async ev=>{
     catch(e){ showToast(e.message || 'Não consegui anexar a imagem.', { tipo:'erro' }); }
     return dlRender();
   }
+  if(t.id === 'dl-csv' && t.files && t.files[0]){ const txt = await t.files[0].text(); dlImportarExecutadoCSV(txt); return dlRender(); }
   const campo = t.dataset && t.dataset.dlCampo; if(campo) r2dSalvarCampoFuro(t, campo);
 });
+
+// Lê um CSV com a metragem executada (real) de cada furo e grava em "Exec." — o desvio continua para preencher à mão.
+// Aceita: "furo;metragem" (vale para o leque aberto) · "leque;furo;metragem" · "LQ13-F01;metragem" · com ou sem cabeçalho; separador ; , tab ou espaço.
+function dlImportarExecutadoCSV(texto){
+  const st = dlEstado; if(!st) return;
+  const aberto = checklistLeques.find(x=>x.id === st.id); if(!aberto) return;
+  const norm = t=>{ const m = String(t || '').trim().toUpperCase().replace(/\s+/g, '').match(/^([A-Z]*)0*(\d+)$/); return m ? m[1] + parseInt(m[2], 10) : String(t || '').trim().toUpperCase(); };
+  const lequesRealce = checklistLeques.filter(x=> x.anelId === aberto.anelId), porCod = new Map(lequesRealce.map(x=> [norm(codigoLequeCk(x)), x]));
+  const num = t=>{ const v = parseFloat(String(t).trim().replace(/\./g, (m, i, str)=> (str.includes(',') ? '' : '.')).replace(',', '.')); return isNaN(v) ? null : v; };
+  const linhas = String(texto || '').replace(/^\uFEFF/, '').split(/\r?\n/).map(l=> l.trim()).filter(Boolean);
+  const sep = l=> (l.includes(';') ? l.split(';') : l.includes('\t') ? l.split('\t') : l.split(',').length >= 2 && !/^[^,]*\d,\d+$/.test(l) ? l.split(',') : l.split(/\s+/)).map(x=> x.trim().replace(/^"|"$/g, ''));
+  let cab = null; const aplic = [], semFuro = [], invalidas = [];
+  linhas.forEach(l=>{
+    const q = sep(l), lower = q.map(t=> t.toLowerCase().replace(/[^a-z]/g, ''));
+    if(!cab && !aplic.length && q.some(t=> /[A-Za-z]{3,}/.test(t)) && !q.some((t, k)=> k === q.length - 1 && num(t) != null && /\d/.test(t) && q.length < 2)){
+      const o = {}; lower.forEach((n, k)=>{ if(/^(leque|lq|sl|fan|ring|anel)/.test(n)) o.leque = k; else if(/^(furo|hole|numero|num|id|nome)/.test(n)) o.furo = k; else if(/(prof|metrag|real|exec|compr|length|depth|total)/.test(n) || n === 'm') o.met = k; });
+      if(o.met != null || o.furo != null){ cab = o; return; }
+    }
+    let lq = null, fr = null, met = null;
+    if(cab && cab.met != null){ met = num(q[cab.met]); if(cab.leque != null) lq = q[cab.leque]; fr = cab.furo != null ? q[cab.furo] : q[0]; }
+    else { const nums = q.map(num); const ult = q.length - 1; met = nums[ult]; const ids = q.slice(0, ult); if(ids.length >= 2){ lq = ids[0]; fr = ids[1]; } else fr = ids[0]; }
+    if(fr == null || met == null){ invalidas.push(l.slice(0, 40)); return; }
+    const idt = String(fr).trim().toUpperCase().replace(/\s+/g, '');
+    const m = idt.match(/^F?0*(\d+)$/) ? [idt, undefined, idt.match(/^F?0*(\d+)$/)[1]] : idt.match(/^([A-Z]+\d+)[-_.:/]?F0*(\d+)$/) || idt.match(/^([A-Z]+\d+)[-_.:/]0*(\d+)$/);
+    if(!m){ invalidas.push(l.slice(0, 40)); return; }
+    if(m[1]) lq = m[1];
+    const alvo = lq ? porCod.get(norm(lq)) : aberto;
+    if(!alvo){ semFuro.push((lq || '?') + ' F' + m[2]); return; }
+    const f = checklistFurosDoLequeTodos(alvo.id).find(x=> parseInt(x.numero, 10) === parseInt(m[2], 10) && String(x.numero).replace(/\d+/g, '') === '') || checklistFurosDoLequeTodos(alvo.id).find(x=> String(x.numero).replace(/^\D+/, '').replace(/^0+/, '') === String(parseInt(m[2], 10)));
+    if(!f){ semFuro.push(codigoLequeCk(alvo) + ' F' + m[2]); return; }
+    if(met < 0 || met > 500){ invalidas.push(l.slice(0, 40)); return; }
+    f.metragem = Math.round(met * 100) / 100; enfileirar('checklist_furos', 'update', { id:f.id, metragem:f.metragem }); aplic.push(f.id);
+  });
+  salvarChecklistFurosLocal();
+  const extra = (semFuro.length ? ` ${semFuro.length} sem furo correspondente (${semFuro.slice(0, 3).join(', ')}${semFuro.length > 3 ? '…' : ''}).` : '') + (invalidas.length ? ` ${invalidas.length} linha(s) ignorada(s).` : '');
+  showToast(aplic.length ? `Executado preenchido em ${aplic.length} ${aplic.length === 1 ? 'furo' : 'furos'}. Falta só o desvio.${extra}` : 'Nenhum furo preenchido. Use colunas: furo;metragem (ou leque;furo;metragem).' + extra, { tipo: aplic.length ? 'ok' : 'aviso' });
+}
 
 async function gerarRelatorio2DPDF(){
   const st = r2dEstado; if(!st) return;
