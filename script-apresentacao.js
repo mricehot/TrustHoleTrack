@@ -318,10 +318,10 @@ const CSS = `
 #ap-overlay{position:fixed;inset:0;z-index:9990;background:#0f0d18;display:none;flex-direction:column;color:#eee;font-family:"Segoe UI",system-ui,sans-serif}
 #ap-overlay.on{display:flex}
 #ap-overlay.ap-fs .ap-bar-topo,#ap-overlay:fullscreen .ap-bar-topo{display:none!important}#ap-overlay:-webkit-full-screen .ap-bar-topo{display:none}
-.ap-bar-topo{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 12px;background:#1d1c27;border-bottom:1px solid #383746}
+.ap-bar-topo{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;padding:8px 12px;background:#1d1c27;border-bottom:1px solid #383746}
 .ap-bar-topo label{font-size:12px;color:#a3a2b3;display:flex;flex-direction:column;gap:2px}
-.ap-bar-topo select,.ap-bar-topo input{min-height:36px;border-radius:8px;border:1px solid #454456;background:#262533;color:#eee;padding:0 8px;font-size:14px}
-.ap-bar-topo button{min-height:36px;border-radius:8px;border:1px solid #5a5970;background:#262533;color:#eee;padding:0 12px;font-size:14px;font-weight:600;cursor:pointer}
+.ap-bar-topo select,.ap-bar-topo input{height:40px;box-sizing:border-box;border-radius:8px;border:1px solid #454456;background:#262533;color:#eee;padding:0 8px;font-size:14px}
+.ap-bar-topo button{height:40px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;border-radius:8px;border:1px solid #5a5970;background:#262533;color:#eee;padding:0 12px;font-size:14px;font-weight:600;cursor:pointer}
 .ap-bar-topo button.ap-pri{background:#ff431d;border-color:#ff431d;color:#fff}
 .ap-bar-topo .ap-esp{flex:1}
 #ap-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative}
