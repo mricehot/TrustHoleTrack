@@ -317,6 +317,7 @@ function montarSlides(editavel){
 const CSS = `
 #ap-overlay{position:fixed;inset:0;z-index:9990;background:#0f0d18;display:none;flex-direction:column;color:#eee;font-family:"Segoe UI",system-ui,sans-serif}
 #ap-overlay.on{display:flex}
+#ap-overlay:fullscreen .ap-bar-topo{display:none}#ap-overlay:-webkit-full-screen .ap-bar-topo{display:none}
 .ap-bar-topo{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 12px;background:#1d1c27;border-bottom:1px solid #383746}
 .ap-bar-topo label{font-size:12px;color:#a3a2b3;display:flex;flex-direction:column;gap:2px}
 .ap-bar-topo select,.ap-bar-topo input{min-height:36px;border-radius:8px;border:1px solid #454456;background:#262533;color:#eee;padding:0 8px;font-size:14px}
@@ -446,6 +447,7 @@ function montarOverlay(){
   $('ap-ed-sug').onclick = ()=>{ const s0 = sugestaoDificuldades(); if(!s0){ showToast('Sem dados que indiquem dificuldades neste período.', { tipo:'aviso' }); return; } const e = $('ap-ed-dif'); e.value = (e.value.trim() ? e.value.trim() + '\n' : '') + s0; };
   $('ap-ed-ok').onclick = ()=>{ const mot = lerMotivos(); $('ap-ed-mot').querySelectorAll('input[data-id]').forEach(i=>{ const v = i.value.trim(); if(v) mot[i.dataset.id] = v; else delete mot[i.dataset.id]; }); gravarTxt({ dif:$('ap-ed-dif').value, acoes:$('ap-ed-acoes').value, passos:$('ap-ed-passos').value, motivos:mot }); edFechar(); recalcular(); ir(ap.slides.length - 1); showToast('Salvo no último slide.', { tipo:'ok' }); };
   $('ap-fechar').onclick = fechar; $('ap-pdf').onclick = baixarPdf;
+  document.addEventListener('fullscreenchange', ()=>{ if(ap.aberto) setTimeout(escalar, 60); });
   $('ap-tela').onclick = ()=>{ if(document.fullscreenElement) document.exitFullscreen(); else if(o.requestFullscreen) o.requestFullscreen().catch(()=>{}); };
   document.addEventListener('keydown', e=>{
     if(!ap.aberto) return;
