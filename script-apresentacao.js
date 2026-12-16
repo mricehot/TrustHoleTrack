@@ -266,11 +266,11 @@ async function puxarTxtNuvem(){
   }catch(e){ return false; }
 }
 const temTxt = o => !!((o.dif || '').trim() || (o.acoes || '').trim() || (o.passos || '').trim());
-const itens = t => String(t || '').split(/\n+/).map(x=> x.replace(/^\s*[-•*–]\s*/, '').trim()).filter(Boolean);
+const itens = t => String(t || '').split(/\n+/).map(x=> x.replace(/^\s*(?:[-•*–]|\d+\s*[.)\-–])\s*/, '').trim()).filter(Boolean);
 function sFinal(n, t){
   const o = lerTxt();
   const col = CAMPOS.map(([k, ic, tit, cor])=>{ const l = itens(o[k]);
-    return `<div class="ap-col"><div class="ap-col-h" style="background:${cor}">${ic} ${tit}</div><ul class="ap-col-l">${l.length ? l.map(x=> `<li>${esc(x)}</li>`).join('') : '<li class="vz">sem registro</li>'}</ul></div>`; }).join('');
+    return `<div class="ap-col"><div class="ap-col-h" style="background:${cor}">${ic} ${tit}</div><ol class="ap-col-l">${l.length ? l.map(x=> `<li>${esc(x)}</li>`).join('') : '<li class="vz">sem registro</li>'}</ol></div>`; }).join('');
   return moldura('Dificuldades e próximos passos', `<div class="ap-cols">${col}</div>`, n, t);
 }
 function sugestaoDificuldades(){
@@ -353,7 +353,7 @@ const CSS = `
 .ap-cols{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
 .ap-col{border:1px solid #e0e0e7;border-radius:12px;overflow:hidden;background:#fff;height:490px}
 .ap-col-h{color:#fff;font-size:21px;font-weight:800;padding:0 18px;height:84px;box-sizing:border-box;display:flex;align-items:center;line-height:1.2}
-.ap-col-l{margin:0;padding:14px 18px 0 38px;font-size:20px;line-height:1.35}.ap-col-l li{margin-bottom:10px}.ap-col-l li.vz{color:#9a99aa;list-style:none;margin-left:-20px}
+.ap-col-l{margin:0;padding:14px 18px 0 38px;font-size:20px;line-height:1.35}.ap-col-l li{margin-bottom:10px}.ap-col-l li::marker{font-weight:800}.ap-col-l li.vz{color:#9a99aa;list-style:none;margin-left:-20px}
 #ap-ed{position:absolute;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:5;padding:12px}
 #ap-ed.on{display:flex}#ap-ed .ap-ed-c{background:#1d1c27;border:1px solid #454456;border-radius:12px;padding:16px;width:min(900px,100%);max-height:100%;overflow:auto}
 #ap-ed h3{margin:0 0 4px;font-size:18px}#ap-ed p{margin:0 0 10px;font-size:13px;color:#a3a2b3}
