@@ -128,9 +128,9 @@ function svgBarrasDia(r, series, w, h){
   });
   return s + '</svg>';
 }
-function svgLinhas(r, q, w, h){
+function svgLinhas(r, q, w, h, k){
   const pL = 34, pB = 40, pT = 22, pR = 14, n = r.dias.length, iw = w - pL - pR, ih = h - pT - pB;
-  const tot = (R, d) => R.porDia[d] ? R.porDia[d].perf + R.porDia[d].topo : 0;
+  const tot = (R, d) => R.porDia[d] ? (k ? Math.round(R.porDia[d][k]) : R.porDia[d].perf + R.porDia[d].topo) : 0;
   const ser = r.dias.map((d, i)=> tot(r, d)), ant = r.dias.map((d, i)=> q.dias[i] ? tot(q, q.dias[i]) : 0);
   const max = teto(Math.max(1, ...ser, ...ant)), x = i => pL + (n === 1 ? iw / 2 : (iw * i) / (n - 1)), y = v => pT + ih - (v / max) * ih;
   let s = `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, system-ui, sans-serif">`;
@@ -158,6 +158,11 @@ function sProducao(n, t){
   const ks = kpi('Furos perfilados', P.perf, 'furos', COR.perf, P.perf, Q.perf, ra) + kpi('Furos topografados', P.topo, 'furos', COR.topo, P.topo, Q.topo, ra) + kpi('Furos azimutados', P.az, 'furos', COR.az, P.az, Q.az, ra) + kpi('Metros perfilados', P.metros, 'm', COR.navy, P.metros, Q.metros, ra) + kpi('Leques tratados', P.tratados, 'leques', '#6b5b95', P.tratados, Q.tratados, ra);
   const leg = `<div class="ap-leg"><i style="background:${COR.perf}"></i>Perfilados <i style="background:${COR.topo}"></i>Topografados <i style="background:${COR.az}"></i>Azimutados</div>`;
   return moldura('Produção do período', `<div class="ap-kpis">${ks}</div><div class="ap-bloco"><div class="ap-bloco-t">Furos por dia ${leg}</div>${svgBarrasDia(P, [{ k:'perf', cor:COR.perf }, { k:'topo', cor:COR.topo }, { k:'az', cor:COR.az }], 1180, 300)}</div>`, n, t);
+}
+function sMetros(n, t){
+  const { P, Q } = ap.d, ra = rotuloAnterior(), mP = Math.round(P.metros), mQ = Math.round(Q.metros);
+  const frase = mQ ? `No total, ${mP > mQ ? 'houve <b>aumento</b>' : mP < mQ ? 'houve <b>queda</b>' : 'os metros ficaram <b>iguais</b>'} de <b>${num(Math.abs(mP - mQ))} m</b> (${num(mQ)} → ${num(mP)} m) em relação ${artAnt() === 'a' ? 'à' : 'ao'} ${ra}.` : (mP ? `Foram <b>${num(mP)} m</b> no período; não há metros registrados n${artAnt()} ${ra} para comparar.` : 'Sem metros registrados no período.');
+  return moldura('Metros por dia', `<div class="ap-bloco-t">Metros perfilados por dia</div><div style="display:flex;justify-content:center">${svgLinhas(P, Q, 1120, 380, 'metros')}</div><div class="ap-leg" style="justify-content:center"><i style="background:${COR.navy}"></i>Atual <i style="background:${COR.ant}"></i>${ra[0].toUpperCase() + ra.slice(1)} (${dm(Q.a)} a ${dm(Q.b)})</div><div class="ap-frase">${frase}</div>`, n, t);
 }
 function sComparacao(n, t){
   const { P, Q } = ap.d, ra = rotuloAnterior();
@@ -218,9 +223,41 @@ function sUteis(n, t){
 const LS_TXT = 'perfilagem-apres-txt-v1';
 const CAMPOS = [['dif', '🚧', 'Maiores dificuldades da semana', '#c23b2f'], ['acoes', '💡', 'Oportunidades de alinhamento com a operação', '#2f6690'], ['passos', '🎯', 'Próximos passos da equipe', '#2f7d32']];
 function chaveTxt(){ return LS_TXT + ':' + ap.ini + ':' + ap.fim + ':' + (ap.proj || ''); }
-function lerTxt(){ try{ const o = JSON.parse(localStorage.getItem(chaveTxt()) || '{}'); return { dif:o.dif || '', acoes:o.acoes || '', passos:o.passos || '' }; }catch(e){ return { dif:'', acoes:'', passos:'' }; } }
-function gravarTxt(o){ try{ localStorage.setItem(chaveTxt(), JSON.stringify(o)); }catch(e){} }
-const temTxt = o => !!(o.dif.trim() || o.acoes.trim() || o.passos.trim());
+const vazioTxt = o => !(o && ((o.dif || '').trim() || (o.acoes || '').trim() || (o.passos || '').trim()));
+function lerLS(k){ try{ return JSON.parse(localStorage.getItem(k) || 'null'); }catch(e){ return null; } }
+// Texto do período; se esse período ainda não tem texto, mostra o último salvo (assim nada some ao mudar a semana, o projeto ou os realces).
+function lerTxt(){ const o = lerLS(chaveTxt()), u = lerLS(LS_TXT + ':ultimo'), x = !vazioTxt(o) ? o : (u || {}); return { dif:x.dif || '', acoes:x.acoes || '', passos:x.passos || '' }; }
+function gravarTxt(o){
+  const reg = { dif:o.dif, acoes:o.acoes, passos:o.passos, ts:new Date().toISOString() };
+  try{ localStorage.setItem(chaveTxt(), JSON.stringify(reg)); localStorage.setItem(LS_TXT + ':ultimo', JSON.stringify(reg)); }catch(e){}
+  enviarTxtNuvem(chaveTxt(), reg); enviarTxtNuvem('ultimo', reg);
+}
+// Nuvem: tabela apresentacao_textos (uma linha por chave). Falhas ficam só no aparelho e tentam de novo na próxima vez.
+async function enviarTxtNuvem(chave, reg){
+  try{
+    if(typeof db === 'undefined' || !navigator.onLine) return;
+    const campos = { dif:reg.dif, acoes:reg.acoes, passos:reg.passos, atualizado_em:reg.ts };
+    const ex = await db.from('apresentacao_textos').select('id').eq('chave', chave).limit(1);
+    if(ex.error) return;
+    if(ex.data && ex.data[0]) await db.from('apresentacao_textos').update(campos).eq('id', ex.data[0].id);
+    else await db.from('apresentacao_textos').insert({ chave, ...campos });
+  }catch(e){}
+}
+async function puxarTxtNuvem(){
+  try{
+    if(typeof db === 'undefined' || !navigator.onLine) return false;
+    const r = await db.from('apresentacao_textos').select('chave,dif,acoes,passos,atualizado_em').limit(500);
+    if(r.error || !r.data) return false;
+    let mudou = false;
+    r.data.forEach(l=>{
+      const k = l.chave === 'ultimo' ? LS_TXT + ':ultimo' : l.chave, loc = lerLS(k);
+      if(!loc || !loc.ts || loc.ts < l.atualizado_em){ try{ localStorage.setItem(k, JSON.stringify({ dif:l.dif, acoes:l.acoes, passos:l.passos, ts:l.atualizado_em })); mudou = true; }catch(e){} }
+      else if(loc.ts > l.atualizado_em) enviarTxtNuvem(l.chave, loc);
+    });
+    return mudou;
+  }catch(e){ return false; }
+}
+const temTxt = o => !!((o.dif || '').trim() || (o.acoes || '').trim() || (o.passos || '').trim());
 const itens = t => String(t || '').split(/\n+/).map(x=> x.replace(/^\s*[-•*–]\s*/, '').trim()).filter(Boolean);
 function sFinal(n, t){
   const o = lerTxt();
@@ -241,11 +278,11 @@ function montarSlides(editavel){
   if(!ap.d) calcTudo();
   const eq = null, fr = slidesFrentes(0, 0); // "Produção por equipe" foi retirada da apresentação
   const comFinal = editavel || temTxt(lerTxt());
-  const total = 1 + 2 + fr.length + (comFinal ? 1 : 0);
+  const total = 1 + 3 + fr.length + (comFinal ? 1 : 0);
   const out = [sCapa()];
-  out.push(sProducao(2, total), sComparacao(3, total));
-  slidesFrentes(4, total).forEach(h=> out.push(h));
-  let n = 4 + fr.length;
+  out.push(sProducao(2, total), sComparacao(3, total), sMetros(4, total));
+  slidesFrentes(5, total).forEach(h=> out.push(h));
+  let n = 5 + fr.length;
   // "Produção por equipe" e "Informações úteis" foram retiradas da apresentação
   if(comFinal) out.push(sFinal(n, total));
   return out;
@@ -433,6 +470,7 @@ function abrir(){
   const sp = document.getElementById('ap-proj'); if(sp) sp.innerHTML = '<option value="">Todos os projetos</option>' + listaProjetos().map(p=> `<option value="${esc(p)}">${esc(p)}</option>`).join(''); ap.i = 0; ap.aberto = true;
   document.getElementById('ap-overlay').classList.add('on'); document.body.style.overflow = 'hidden';
   recalcular();
+  puxarTxtNuvem().then(m=>{ if(m && ap.aberto && !document.getElementById('ap-ed').classList.contains('on')) recalcular(); });
   if(window.innerHeight > window.innerWidth) showToast('Gire o aparelho para ver o slide maior.', { tipo:'aviso' });
 }
 function fechar(){ ap.aberto = false; if(document.fullscreenElement) document.exitFullscreen(); const o = document.getElementById('ap-overlay'); if(o) o.classList.remove('on'); document.body.style.overflow = ''; }
