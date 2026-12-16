@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="BlastHole">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=l200">
+<link rel="stylesheet" href="style.css?v=l202">
 
 </head>
 <body>
@@ -115,10 +115,12 @@
       </div>
     </div>
     <div class="header-right">
-      <div class="readout-label" id="usuario-logado-label" style="margin-bottom:2px;"></div>
-      <div class="readout-label" id="readout-label">realce ativo: —</div>
-      <div class="readout-label" id="ultima-sync-label" style="margin-top:2px;"></div>
-      <span class="sync-badge" id="sync-badge"><span class="sync-dot"></span>sincronizando...</span>
+      <div class="header-chips">
+        <div class="readout-label hd-chip" id="usuario-logado-label"></div>
+        <div class="readout-label hd-chip" id="readout-label">realce ativo: —</div>
+        <div class="readout-label hd-chip" id="ultima-sync-label"></div>
+        <span class="sync-badge" id="sync-badge"><span class="sync-dot"></span>sincronizando...</span>
+      </div>
       <div class="header-actions">
         <button type="button" id="btn-atualizar" class="ghost" title="buscar os dados mais recentes do servidor" aria-label="Atualizar dados"><svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg><span class="btn-texto">Atualizar</span></button>
         <div class="menu-mais-wrap">

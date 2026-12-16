@@ -3567,3 +3567,24 @@ body.area-ceu-aberto #painel-leque, body.area-ceu-aberto #leque-faixa, body.area
 @keyframes bc-alerta{ 0%,100%{ box-shadow:inset 6px 0 0 #d6453d, 0 0 0 0 rgba(214,69,61,0); } 50%{ box-shadow:inset 6px 0 0 #d6453d, 0 0 14px 2px rgba(214,69,61,.5); } }
 @keyframes bc-tremer{ 0%,86%,100%{ transform:translateX(0); } 90%{ transform:translateX(-3px); } 94%{ transform:translateX(3px); } 98%{ transform:translateX(-2px); } }
 @media (prefers-reduced-motion: reduce){ .bc-gleque.conf-ok::after{ display:none; } .bc-gleque.conf-ok .bc-gres, .bc-gleque.conf-fora, .bc-gleque.conf-fora .bc-gres{ animation:none; } }
+
+/* Cabeçalho no estilo das páginas: etiquetas em "chips" e totais em cartões com faixa colorida (como os KPIs do Início). */
+header .readout{ gap:8px; font-family:var(--sans); }
+header .readout > div{ background:var(--surface); border:1px solid var(--line); border-top:4px solid var(--steel); border-radius:12px; padding:7px 14px 8px; min-width:92px; text-align:left; }
+header .readout > div:nth-child(3){ border-top-color:var(--moss); }
+header .readout > div.alert{ border-top-color:var(--rust); }
+header .readout > div span{ display:block; font-size:10.5px; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; white-space:nowrap; }
+header .readout b{ font-family:var(--mono); font-size:19px; font-weight:700; line-height:1.15; margin-top:1px; }
+@media (min-width:701px){
+  header .header-right{ gap:10px; align-items:flex-end; min-width:0; }
+  header .header-chips{ display:flex; flex-wrap:wrap; justify-content:flex-end; gap:6px; }
+  header .header-chips .hd-chip{ display:inline-flex; align-items:center; background:var(--surface); border:1px solid var(--line); border-radius:999px; padding:5px 12px; font-size:12.5px; font-weight:600; color:var(--text); text-align:left; line-height:1.2; max-width:100%; white-space:nowrap; flex:0 0 auto; }
+  header .header-chips .hd-chip:empty{ display:none; }
+  header .header-chips #readout-label{ border-color:var(--steel); color:var(--steel); }
+}
+@media (max-width:700px){
+  header .header-chips{ display:contents; }
+  header .readout > div{ min-width:0; padding:6px 6px 7px; text-align:center; border-radius:10px; border-top-width:3px; }
+  header .readout > div span{ font-size:9.5px; letter-spacing:.02em; white-space:normal; }
+  header .readout b{ font-size:15px; }
+}
