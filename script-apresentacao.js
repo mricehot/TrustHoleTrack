@@ -102,11 +102,23 @@ function frentesParadas(){
   const hoje = dataISOLocal(new Date());
   return ap.d.frentes.filter(f=> !f.detonado && f.pct < 100 && f.ult).map(f=> ({ ...f, dias: Math.floor((new Date(hoje) - new Date(f.ult)) / 86400000) })).filter(f=> f.dias >= DIAS_PARADA).sort((a, b)=> b.dias - a.dias);
 }
+function realcesComObs(){
+  const mot = lerMotivos();
+  return ap.d.frentes.map(f=> ({ ...f, obs:String(mot['obs:' + f.id] || '').trim() })).filter(f=> f.obs);
+}
 function sParadas(n, t){
-  const lst = frentesParadas().slice(0, 7), mot = lerMotivos();
-  const lin = lst.map(f=> { const m = String(mot[f.id] || '').trim(); return `<div class="ap-fr ap-pr"><div class="ap-fr-n"><b>${esc(f.nome)}</b><small>${esc([f.nivel, f.projeto].filter(Boolean).join(' · '))}</small></div><div class="ap-fr-p"><div class="ap-prog"><div style="width:${Math.min(100, f.pct)}%;background:${COR.topo}"></div></div><b>${f.pct}%</b></div><div class="ap-fr-m"><b>${dma(f.ult)}</b><small>última movimentação</small></div><div class="ap-fr-g"><b style="color:${f.dias >= 7 ? COR.ruim : '#a8710a'}">${f.dias} dias</b><small>sem movimento</small></div><div class="ap-fr-mo ${m ? '' : 'vz'}">${m ? esc(m) : 'motivo não informado'}</div></div>`; }).join('');
-  const cab = `<div class="ap-fr ap-pr ap-fr-h"><div>Frente (realce)</div><div>Progresso</div><div>Última movimentação</div><div>Parada há</div><div>Motivo da parada</div></div>`;
-  return moldura('Frentes paradas', cab + lin + `<div class="ap-nota"><b>Aviso:</b> frentes lançadas no sistema, sem perfilagem, topografia, azimute ou tratamento há ${DIAS_PARADA} dias ou mais, contados até hoje. Não inclui realces concluídos ou detonados. O motivo é preenchido em ✎ Dificuldades e passos.</div>`, n, t);
+  const par = frentesParadas(), obs = realcesComObs(), dois = par.length && obs.length, mot = lerMotivos();
+  const lst = par.slice(0, dois ? 3 : 7);
+  const barra = f=> `<div class="ap-fr-p"><div class="ap-prog"><div style="width:${Math.min(100, f.pct)}%;background:${f.pct >= 100 ? COR.bom : COR.topo}"></div></div><b>${f.pct}%</b></div>`;
+  const nome = f=> `<div class="ap-fr-n"><b>${esc(f.nome)}</b><small>${esc([f.nivel, f.projeto].filter(Boolean).join(' · '))}</small></div>`;
+  const linP = lst.map(f=> { const m = String(mot[f.id] || '').trim(); return `<div class="ap-fr ap-pr">${nome(f)}${barra(f)}<div class="ap-fr-m"><b>${dma(f.ult)}</b><small>última movimentação</small></div><div class="ap-fr-g"><b style="color:${f.dias >= 7 ? COR.ruim : '#a8710a'}">${f.dias} dias</b><small>sem movimento</small></div><div class="ap-fr-mo ${m ? '' : 'vz'}">${m ? esc(m) : 'motivo não informado'}</div></div>`; }).join('');
+  const cabP = `<div class="ap-fr ap-pr ap-fr-h"><div>Frente (realce)</div><div>Progresso</div><div>Última movimentação</div><div>Parada há</div><div>Motivo da parada</div></div>`;
+  const linO = obs.slice(0, dois ? 3 : 7).map(f=> `<div class="ap-fr ap-ob">${nome(f)}${barra(f)}<div class="ap-fr-mo">${esc(f.obs)}</div></div>`).join('');
+  const cabO = `<div class="ap-fr ap-ob ap-fr-h"><div>Frente (realce)</div><div>Progresso</div><div>Observação</div></div>`;
+  const secP = par.length ? `<div class="ap-sec-t">Frentes paradas</div>${cabP}${linP}` : '';
+  const secO = obs.length ? `<div class="ap-sec-t">Realces com observação</div>${cabO}${linO}` : '';
+  const nota = par.length ? `<div class="ap-nota"><b>Aviso:</b> frentes sem perfilagem, topografia, azimute ou tratamento há ${DIAS_PARADA} dias ou mais, contados até hoje (não inclui concluídos ou detonados). Motivos e observações são preenchidos em ✎ Dificuldades e passos.</div>` : '';
+  return moldura(par.length ? 'Frentes paradas' : 'Realces com observação', secP + (dois ? '<div class="ap-div"></div>' : '') + secO + nota, n, t);
 }
 function calcTudo(){
   const sc = escopo(ap.proj), P = calcPeriodo(sc, ap.ini, ap.fim), [pa, pb] = faixaAnterior(), Q = calcPeriodo(sc, pa, pb);
@@ -302,7 +314,7 @@ function montarSlides(editavel){
   if(!ap.d) calcTudo();
   const eq = null, fr = slidesFrentes(0, 0); // "Produção por equipe" foi retirada da apresentação
   const comFinal = editavel || temTxt(lerTxt());
-  const par = frentesParadas().length > 0, total = 1 + 3 + fr.length + (par ? 1 : 0) + (comFinal ? 1 : 0);
+  const par = frentesParadas().length > 0 || realcesComObs().length > 0, total = 1 + 3 + fr.length + (par ? 1 : 0) + (comFinal ? 1 : 0);
   const out = [sCapa()];
   out.push(sProducao(2, total), sComparacao(3, total), sMetros(4, total));
   slidesFrentes(5, total).forEach(h=> out.push(h));
@@ -354,7 +366,7 @@ const CSS = `
 .ap-cmp-b{min-width:0}.ap-frase{margin-top:12px;font-size:17px;line-height:1.4;background:#f4f4f8;border-radius:10px;padding:12px 14px}
 .ap-vazio{padding:50px;text-align:center;color:#565668;font-size:20px}
 .ap-fr{display:grid;grid-template-columns:260px 1fr 118px 118px 118px 150px;gap:14px;align-items:center;padding:9px 0;border-bottom:1px solid #eee}
-.ap-pr{grid-template-columns:230px 150px 140px 110px 1fr;gap:14px}.ap-fr-mo{font-size:16px;line-height:1.3;color:#191231}.ap-fr-mo.vz{color:#9a99aa;font-style:italic}.ap-fr-h{font-size:13px;font-weight:700;color:#565668;text-transform:uppercase;letter-spacing:1px;padding-bottom:6px}
+.ap-pr{grid-template-columns:230px 150px 140px 110px 1fr;gap:14px}.ap-ob{grid-template-columns:230px 150px 1fr;gap:14px}.ap-sec-t{font-size:18px;font-weight:800;color:#191231;margin:2px 0 4px}.ap-div{height:0;border-top:3px solid #d9d7e6;margin:14px 0 10px}.ap-fr-mo{font-size:16px;line-height:1.3;color:#191231}.ap-fr-mo.vz{color:#9a99aa;font-style:italic}.ap-fr-h{font-size:13px;font-weight:700;color:#565668;text-transform:uppercase;letter-spacing:1px;padding-bottom:6px}
 .ap-fr-n{min-width:0}.ap-fr-n b{font-size:19px;display:block;overflow-wrap:anywhere;line-height:1.15}.ap-fr-t b{font-size:20px;display:block;color:#6b5b95}.ap-fr-t small{color:#565668;font-size:13px}.ap-fr-n small{color:#565668;font-size:13px}
 .ap-fr-p{display:flex;align-items:center;gap:10px}.ap-fr-p b{font-size:22px;min-width:56px;text-align:right}
 .ap-prog{flex:1;height:20px;background:#ececf2;border-radius:10px;overflow:hidden}.ap-prog div{height:100%;border-radius:10px}
@@ -415,6 +427,7 @@ function montarOverlay(){
       <label for="ap-ed-acoes">💡 Oportunidades de alinhamento com a operação</label><textarea id="ap-ed-acoes"></textarea>
       <label for="ap-ed-passos">🎯 Próximos passos da equipe</label><textarea id="ap-ed-passos"></textarea>
       <label>⏸ Motivo de cada realce parado <small style="font-weight:400;color:#a3a2b3">(aparece no slide "Frentes paradas")</small></label><div id="ap-ed-mot"></div>
+      <label>📝 Observação por realce <small style="font-weight:400;color:#a3a2b3">(só os realces com texto entram no slide "Frentes paradas", em uma seção abaixo. Ex.: realce em 100% porque só os perfilados foram lançados)</small></label><div id="ap-ed-obs"></div>
       <div class="ap-ed-b"><button type="button" id="ap-ed-cancel">Cancelar</button><button type="button" class="ap-pri" id="ap-ed-ok">Salvar</button></div></div></div>
     <div id="ap-rc"><div class="ap-ed-c"><h3>Realces no avanço das frentes</h3><p>Marque os realces que devem aparecer na página de avanço das frentes. Os totais de metros, topografia e azimute continuam contando todos.</p>
       <div class="ap-ed-b" style="justify-content:flex-start;margin:0 0 8px"><button type="button" id="ap-rc-todos">Marcar todos</button><button type="button" id="ap-rc-nenhum">Desmarcar todos</button></div>
@@ -441,11 +454,13 @@ function montarOverlay(){
   $('ap-ant').onclick = ()=> ir(ap.i - 1); $('ap-prox').onclick = ()=> ir(ap.i + 1);
   const edMotivos = ()=>{ const par = frentesParadas(), mot = lerMotivos();
     $('ap-ed-mot').innerHTML = par.length ? par.map(f=> `<div class="ap-mot"><span><b>${esc(f.nome)}</b> · parado há ${f.dias} dias</span><input type="text" maxlength="200" data-id="${esc(f.id)}" value="${esc(mot[f.id] || '')}" placeholder="ex.: área em contenção (infra) e Rock Bolt operando"></div>`).join('') : '<p style="margin:0">Nenhuma frente parada há ' + DIAS_PARADA + ' dias ou mais.</p>'; };
-  const edAbrir = ()=>{ const t = lerTxt(); $('ap-ed-dif').value = t.dif; $('ap-ed-acoes').value = t.acoes; $('ap-ed-passos').value = t.passos; edMotivos(); $('ap-ed').classList.add('on'); $('ap-ed-dif').focus(); };
+  const edObs = ()=>{ const mot = lerMotivos();
+    $('ap-ed-obs').innerHTML = ap.d.frentes.map(f=> `<div class="ap-mot"><span><b>${esc(f.nome)}</b> · ${f.pct}%</span><input type="text" maxlength="200" data-obs="${esc(f.id)}" value="${esc(mot['obs:' + f.id] || '')}" placeholder="sem observação"></div>`).join(''); };
+  const edAbrir = ()=>{ const t = lerTxt(); $('ap-ed-dif').value = t.dif; $('ap-ed-acoes').value = t.acoes; $('ap-ed-passos').value = t.passos; edMotivos(); edObs(); $('ap-ed').classList.add('on'); $('ap-ed-dif').focus(); };
   const edFechar = ()=> $('ap-ed').classList.remove('on');
   $('ap-txt').onclick = edAbrir; $('ap-ed-cancel').onclick = edFechar;
   $('ap-ed-sug').onclick = ()=>{ const s0 = sugestaoDificuldades(); if(!s0){ showToast('Sem dados que indiquem dificuldades neste período.', { tipo:'aviso' }); return; } const e = $('ap-ed-dif'); e.value = (e.value.trim() ? e.value.trim() + '\n' : '') + s0; };
-  $('ap-ed-ok').onclick = ()=>{ const mot = lerMotivos(); $('ap-ed-mot').querySelectorAll('input[data-id]').forEach(i=>{ const v = i.value.trim(); if(v) mot[i.dataset.id] = v; else delete mot[i.dataset.id]; }); gravarTxt({ dif:$('ap-ed-dif').value, acoes:$('ap-ed-acoes').value, passos:$('ap-ed-passos').value, motivos:mot }); edFechar(); recalcular(); ir(ap.slides.length - 1); showToast('Salvo no último slide.', { tipo:'ok' }); };
+  $('ap-ed-ok').onclick = ()=>{ const mot = lerMotivos(); $('ap-ed-mot').querySelectorAll('input[data-id]').forEach(i=>{ const v = i.value.trim(); if(v) mot[i.dataset.id] = v; else delete mot[i.dataset.id]; }); $('ap-ed-obs').querySelectorAll('input[data-obs]').forEach(i=>{ const v = i.value.trim(), k = 'obs:' + i.dataset.obs; if(v) mot[k] = v; else delete mot[k]; }); gravarTxt({ dif:$('ap-ed-dif').value, acoes:$('ap-ed-acoes').value, passos:$('ap-ed-passos').value, motivos:mot }); edFechar(); recalcular(); ir(ap.slides.length - 1); showToast('Salvo no último slide.', { tipo:'ok' }); };
   $('ap-fechar').onclick = fechar; $('ap-pdf').onclick = baixarPdf;
   document.addEventListener('fullscreenchange', ()=>{
     const fs = !!(document.fullscreenElement || document.webkitFullscreenElement);
