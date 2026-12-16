@@ -90,7 +90,7 @@ function calcFrentes(sc, P){
     const topoP = fs.filter(f=> f.topografado && dentro(diaDe(f.topografadoEm), P.a, P.b)).length;
     const lqs = sc.leques.filter(c=> c.anelId === a.id);
     const tratN = lqs.filter(c=> c.tratado).length, tratP = lqs.filter(c=> c.tratado && dentro(diaDe(c.tratadoEm), P.a, P.b)).length;
-    out.push({ tratN, tratP, lq:lqs.length, nome:a.nome, nivel:a.nivel, projeto:a.projeto, detonado:!!a.detonado, total:fs.length, perf:fs.filter(f=> f.perfilado).length, topo:fs.filter(f=> f.topografado).length, obst:fs.filter(f=> f.obstruido).length,
+    out.push({ id:a.id, tratN, tratP, lq:lqs.length, nome:a.nome, nivel:a.nivel, projeto:a.projeto, detonado:!!a.detonado, total:fs.length, perf:fs.filter(f=> f.perfilado).length, topo:fs.filter(f=> f.topografado).length, obst:fs.filter(f=> f.obstruido).length,
       metrosP: Math.round(fs.filter(f=> f.perfilado && dentro(diaDe(f.perfiladoEm), P.a, P.b)).reduce((t, f)=> t + metrosPerfilFuro(f), 0) * 10) / 10,
       ult: (()=>{ let m = ''; fs.forEach(f=>[f.perfiladoEm, f.topografadoEm, f.azimuteEm].forEach(x=>{ const c = x ? diaDe(x) : ''; if(c > m) m = c; })); lqs.forEach(c=>{ const d = c.tratado && c.tratadoEm ? diaDe(c.tratadoEm) : ''; if(d > m) m = d; }); return m; })(),
       pct:g.pct, perfP, topoP, ganho:Math.round(((perfP + topoP) / (2 * fs.length)) * 1000) / 10 });
@@ -103,10 +103,10 @@ function frentesParadas(){
   return ap.d.frentes.filter(f=> !f.detonado && f.pct < 100 && f.ult).map(f=> ({ ...f, dias: Math.floor((new Date(hoje) - new Date(f.ult)) / 86400000) })).filter(f=> f.dias >= DIAS_PARADA).sort((a, b)=> b.dias - a.dias);
 }
 function sParadas(n, t){
-  const lst = frentesParadas().slice(0, 9);
-  const lin = lst.map(f=> `<div class="ap-fr ap-pr"><div class="ap-fr-n"><b>${esc(f.nome)}</b><small>${esc([f.nivel, f.projeto].filter(Boolean).join(' · '))}</small></div><div class="ap-fr-p"><div class="ap-prog"><div style="width:${Math.min(100, f.pct)}%;background:${COR.topo}"></div></div><b>${f.pct}%</b></div><div class="ap-fr-m"><b>${dma(f.ult)}</b><small>última movimentação</small></div><div class="ap-fr-g"><b style="color:${f.dias >= 7 ? COR.ruim : '#a8710a'}">${f.dias} dias</b><small>sem movimento</small></div></div>`).join('');
-  const cab = `<div class="ap-fr ap-pr ap-fr-h"><div>Frente (realce)</div><div>Progresso geral</div><div>Última movimentação</div><div>Parada há</div></div>`;
-  return moldura('Frentes paradas', cab + lin + `<div class="ap-nota"><b>Aviso:</b> frentes lançadas no sistema, sem perfilagem, topografia, azimute ou tratamento há ${DIAS_PARADA} dias ou mais, contados até hoje. Não inclui realces concluídos ou detonados.</div>`, n, t);
+  const lst = frentesParadas().slice(0, 7), mot = lerMotivos();
+  const lin = lst.map(f=> { const m = String(mot[f.id] || '').trim(); return `<div class="ap-fr ap-pr"><div class="ap-fr-n"><b>${esc(f.nome)}</b><small>${esc([f.nivel, f.projeto].filter(Boolean).join(' · '))}</small></div><div class="ap-fr-p"><div class="ap-prog"><div style="width:${Math.min(100, f.pct)}%;background:${COR.topo}"></div></div><b>${f.pct}%</b></div><div class="ap-fr-m"><b>${dma(f.ult)}</b><small>última movimentação</small></div><div class="ap-fr-g"><b style="color:${f.dias >= 7 ? COR.ruim : '#a8710a'}">${f.dias} dias</b><small>sem movimento</small></div><div class="ap-fr-mo ${m ? '' : 'vz'}">${m ? esc(m) : 'motivo não informado'}</div></div>`; }).join('');
+  const cab = `<div class="ap-fr ap-pr ap-fr-h"><div>Frente (realce)</div><div>Progresso</div><div>Última movimentação</div><div>Parada há</div><div>Motivo da parada</div></div>`;
+  return moldura('Frentes paradas', cab + lin + `<div class="ap-nota"><b>Aviso:</b> frentes lançadas no sistema, sem perfilagem, topografia, azimute ou tratamento há ${DIAS_PARADA} dias ou mais, contados até hoje. Não inclui realces concluídos ou detonados. O motivo é preenchido em ✎ Dificuldades e passos.</div>`, n, t);
 }
 function calcTudo(){
   const sc = escopo(ap.proj), P = calcPeriodo(sc, ap.ini, ap.fim), [pa, pb] = faixaAnterior(), Q = calcPeriodo(sc, pa, pb);
@@ -249,8 +249,10 @@ function textoAntigo(){
   return melhor && melhor.o;
 }
 function lerTxt(){ const o = lerLS(chaveTxt()), u = lerLS(LS_TXT + ':ultimo'), x = !vazioTxt(o) ? o : (!vazioTxt(u) ? u : (textoAntigo() || {})); return { dif:x.dif || '', acoes:x.acoes || '', passos:x.passos || '' }; }
+// Motivo de cada realce parado (id do realce -> texto). Vale até ser trocado, mesmo mudando o período.
+function lerMotivos(){ const o = lerLS(chaveTxt()), u = lerLS(LS_TXT + ':ultimo'); return { ...((u && u.motivos) || {}), ...((o && o.motivos) || {}) }; }
 function gravarTxt(o){
-  const reg = { dif:o.dif, acoes:o.acoes, passos:o.passos, ts:new Date().toISOString() };
+  const reg = { dif:o.dif, acoes:o.acoes, passos:o.passos, motivos:o.motivos || lerMotivos(), ts:new Date().toISOString() };
   try{ localStorage.setItem(chaveTxt(), JSON.stringify(reg)); localStorage.setItem(LS_TXT + ':ultimo', JSON.stringify(reg)); }catch(e){}
   enviarTxtNuvem(chaveTxt(), reg); enviarTxtNuvem('ultimo', reg);
 }
@@ -258,7 +260,7 @@ function gravarTxt(o){
 async function enviarTxtNuvem(chave, reg){
   try{
     if(typeof db === 'undefined' || !navigator.onLine) return;
-    const campos = { dif:reg.dif, acoes:reg.acoes, passos:reg.passos, atualizado_em:reg.ts };
+    const campos = { dif:reg.dif, acoes:reg.acoes, passos:reg.passos, motivos:reg.motivos || {}, atualizado_em:reg.ts };
     const ex = await db.from('apresentacao_textos').select('id').eq('chave', chave).limit(1);
     if(ex.error) return;
     if(ex.data && ex.data[0]) await db.from('apresentacao_textos').update(campos).eq('id', ex.data[0].id);
@@ -268,12 +270,12 @@ async function enviarTxtNuvem(chave, reg){
 async function puxarTxtNuvem(){
   try{
     if(typeof db === 'undefined' || !navigator.onLine) return false;
-    const r = await db.from('apresentacao_textos').select('chave,dif,acoes,passos,atualizado_em').limit(500);
+    const r = await db.from('apresentacao_textos').select('chave,dif,acoes,passos,motivos,atualizado_em').limit(500);
     if(r.error || !r.data) return false;
     let mudou = false;
     r.data.forEach(l=>{
       const k = l.chave === 'ultimo' ? LS_TXT + ':ultimo' : l.chave, loc = lerLS(k);
-      if(!loc || !loc.ts || loc.ts < l.atualizado_em){ try{ localStorage.setItem(k, JSON.stringify({ dif:l.dif, acoes:l.acoes, passos:l.passos, ts:l.atualizado_em })); mudou = true; }catch(e){} }
+      if(!loc || !loc.ts || loc.ts < l.atualizado_em){ try{ localStorage.setItem(k, JSON.stringify({ dif:l.dif, acoes:l.acoes, passos:l.passos, motivos:l.motivos || {}, ts:l.atualizado_em })); mudou = true; }catch(e){} }
       else if(loc.ts > l.atualizado_em) enviarTxtNuvem(l.chave, loc);
     });
     return mudou;
@@ -351,7 +353,7 @@ const CSS = `
 .ap-cmp-b{min-width:0}.ap-frase{margin-top:12px;font-size:17px;line-height:1.4;background:#f4f4f8;border-radius:10px;padding:12px 14px}
 .ap-vazio{padding:50px;text-align:center;color:#565668;font-size:20px}
 .ap-fr{display:grid;grid-template-columns:260px 1fr 118px 118px 118px 150px;gap:14px;align-items:center;padding:9px 0;border-bottom:1px solid #eee}
-.ap-pr{grid-template-columns:300px 1fr 190px 150px}.ap-fr-h{font-size:13px;font-weight:700;color:#565668;text-transform:uppercase;letter-spacing:1px;padding-bottom:6px}
+.ap-pr{grid-template-columns:230px 150px 140px 110px 1fr;gap:14px}.ap-fr-mo{font-size:16px;line-height:1.3;color:#191231}.ap-fr-mo.vz{color:#9a99aa;font-style:italic}.ap-fr-h{font-size:13px;font-weight:700;color:#565668;text-transform:uppercase;letter-spacing:1px;padding-bottom:6px}
 .ap-fr-n{min-width:0}.ap-fr-n b{font-size:19px;display:block;overflow-wrap:anywhere;line-height:1.15}.ap-fr-t b{font-size:20px;display:block;color:#6b5b95}.ap-fr-t small{color:#565668;font-size:13px}.ap-fr-n small{color:#565668;font-size:13px}
 .ap-fr-p{display:flex;align-items:center;gap:10px}.ap-fr-p b{font-size:22px;min-width:56px;text-align:right}
 .ap-prog{flex:1;height:20px;background:#ececf2;border-radius:10px;overflow:hidden}.ap-prog div{height:100%;border-radius:10px}
@@ -371,7 +373,7 @@ const CSS = `
 .ap-col-l{margin:0;padding:14px 18px 0 38px;font-size:20px;line-height:1.35}.ap-col-l li{margin-bottom:10px}.ap-col-l li::marker{font-weight:800}.ap-col-l li.vz{color:#9a99aa;list-style:none;margin-left:-20px}
 #ap-ed{position:absolute;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:5;padding:12px}
 #ap-ed.on{display:flex}#ap-ed .ap-ed-c{background:#1d1c27;border:1px solid #454456;border-radius:12px;padding:16px;width:min(900px,100%);max-height:100%;overflow:auto}
-#ap-ed h3{margin:0 0 4px;font-size:18px}#ap-ed p{margin:0 0 10px;font-size:13px;color:#a3a2b3}
+#ap-ed .ap-mot{margin:6px 0}#ap-ed .ap-mot span{display:block;font-size:13px;font-weight:400;margin-bottom:3px;color:#d6d5e2}#ap-ed .ap-mot input{width:100%;box-sizing:border-box;border-radius:8px;border:1px solid #454456;background:#262533;color:#eee;padding:8px 10px;font-size:15px;font-family:inherit}#ap-ed h3{margin:0 0 4px;font-size:18px}#ap-ed p{margin:0 0 10px;font-size:13px;color:#a3a2b3}
 #ap-ed label{display:block;font-size:14px;font-weight:700;margin:10px 0 4px}
 #ap-ed textarea{width:100%;min-height:92px;box-sizing:border-box;border-radius:8px;border:1px solid #454456;background:#262533;color:#eee;padding:8px 10px;font-size:15px;font-family:inherit;resize:vertical}
 #ap-ed .ap-ed-b{display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap}
@@ -411,6 +413,7 @@ function montarOverlay(){
       <label for="ap-ed-dif">🚧 Maiores dificuldades da semana <button type="button" id="ap-ed-sug" style="min-height:28px;font-size:12px;margin-left:8px">sugerir com os dados</button></label><textarea id="ap-ed-dif"></textarea>
       <label for="ap-ed-acoes">💡 Oportunidades de alinhamento com a operação</label><textarea id="ap-ed-acoes"></textarea>
       <label for="ap-ed-passos">🎯 Próximos passos da equipe</label><textarea id="ap-ed-passos"></textarea>
+      <label>⏸ Motivo de cada realce parado <small style="font-weight:400;color:#a3a2b3">(aparece no slide "Frentes paradas")</small></label><div id="ap-ed-mot"></div>
       <div class="ap-ed-b"><button type="button" id="ap-ed-cancel">Cancelar</button><button type="button" class="ap-pri" id="ap-ed-ok">Salvar</button></div></div></div>
     <div id="ap-rc"><div class="ap-ed-c"><h3>Realces no avanço das frentes</h3><p>Marque os realces que devem aparecer na página de avanço das frentes. Os totais de metros, topografia e azimute continuam contando todos.</p>
       <div class="ap-ed-b" style="justify-content:flex-start;margin:0 0 8px"><button type="button" id="ap-rc-todos">Marcar todos</button><button type="button" id="ap-rc-nenhum">Desmarcar todos</button></div>
@@ -435,11 +438,13 @@ function montarOverlay(){
   $('ap-rc-nenhum').onclick = ()=>{ const ids = rcLista().map(a=> a.id); ap.excl = [...new Set([...ap.excl, ...ids])]; salvarEstado(); rcDesenhar(); rcRotulo(); recalcular(); };
   ap.rcRotulo = rcRotulo;
   $('ap-ant').onclick = ()=> ir(ap.i - 1); $('ap-prox').onclick = ()=> ir(ap.i + 1);
-  const edAbrir = ()=>{ const t = lerTxt(); $('ap-ed-dif').value = t.dif; $('ap-ed-acoes').value = t.acoes; $('ap-ed-passos').value = t.passos; $('ap-ed').classList.add('on'); $('ap-ed-dif').focus(); };
+  const edMotivos = ()=>{ const par = frentesParadas(), mot = lerMotivos();
+    $('ap-ed-mot').innerHTML = par.length ? par.map(f=> `<div class="ap-mot"><span><b>${esc(f.nome)}</b> · parado há ${f.dias} dias</span><input type="text" maxlength="200" data-id="${esc(f.id)}" value="${esc(mot[f.id] || '')}" placeholder="ex.: área em contenção (infra) e Rock Bolt operando"></div>`).join('') : '<p style="margin:0">Nenhuma frente parada há ' + DIAS_PARADA + ' dias ou mais.</p>'; };
+  const edAbrir = ()=>{ const t = lerTxt(); $('ap-ed-dif').value = t.dif; $('ap-ed-acoes').value = t.acoes; $('ap-ed-passos').value = t.passos; edMotivos(); $('ap-ed').classList.add('on'); $('ap-ed-dif').focus(); };
   const edFechar = ()=> $('ap-ed').classList.remove('on');
   $('ap-txt').onclick = edAbrir; $('ap-ed-cancel').onclick = edFechar;
   $('ap-ed-sug').onclick = ()=>{ const s0 = sugestaoDificuldades(); if(!s0){ showToast('Sem dados que indiquem dificuldades neste período.', { tipo:'aviso' }); return; } const e = $('ap-ed-dif'); e.value = (e.value.trim() ? e.value.trim() + '\n' : '') + s0; };
-  $('ap-ed-ok').onclick = ()=>{ gravarTxt({ dif:$('ap-ed-dif').value, acoes:$('ap-ed-acoes').value, passos:$('ap-ed-passos').value }); edFechar(); recalcular(); ir(ap.slides.length - 1); showToast('Salvo no último slide.', { tipo:'ok' }); };
+  $('ap-ed-ok').onclick = ()=>{ const mot = lerMotivos(); $('ap-ed-mot').querySelectorAll('input[data-id]').forEach(i=>{ const v = i.value.trim(); if(v) mot[i.dataset.id] = v; else delete mot[i.dataset.id]; }); gravarTxt({ dif:$('ap-ed-dif').value, acoes:$('ap-ed-acoes').value, passos:$('ap-ed-passos').value, motivos:mot }); edFechar(); recalcular(); ir(ap.slides.length - 1); showToast('Salvo no último slide.', { tipo:'ok' }); };
   $('ap-fechar').onclick = fechar; $('ap-pdf').onclick = baixarPdf;
   $('ap-tela').onclick = ()=>{ if(document.fullscreenElement) document.exitFullscreen(); else if(o.requestFullscreen) o.requestFullscreen().catch(()=>{}); };
   document.addEventListener('keydown', e=>{

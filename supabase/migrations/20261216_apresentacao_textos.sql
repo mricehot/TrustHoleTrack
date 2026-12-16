@@ -14,3 +14,6 @@ alter table public.apresentacao_textos enable row level security;
 create policy "somente empresa apresentacao_textos" on public.apresentacao_textos for all to authenticated
   using (empresa_id = (select public.empresa_do_usuario_atual()))
   with check (empresa_id = (select public.empresa_do_usuario_atual()));
+
+-- Motivo de cada realce parado (id do realce -> texto), mostrado no slide "Frentes paradas".
+alter table public.apresentacao_textos add column if not exists motivos jsonb not null default '{}'::jsonb;
