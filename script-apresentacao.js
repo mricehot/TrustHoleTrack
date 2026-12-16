@@ -9,7 +9,7 @@ const LS = 'perfilagem-apres-v1', LS_NOTAS = 'perfilagem-apres-notas-v1';
 const COR = { perf:'#4f7a3f', topo:'#2f6690', az:'#d9531e', navy:'#191231', muted:'#565668', linha:'#e0e0e7', suave:'#f4f4f8', bom:'#2f7d32', ruim:'#c23b2f', ant:'#a9a8bb' };
 const COR_EQ = ['#1f8a8a', '#6b5b95', '#a8710a', '#a23b72', '#4b4fb3', '#4f7a3f'];
 const DIAS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
-const ap = { aberto:false, preset:'ant', ini:'', fim:'', proj:'', i:0, slides:[], d:null };
+const ap = { aberto:false, preset:'ant', ini:'', fim:'', proj:'', excl:[], i:0, slides:[], d:null };
 
 const logo = (px) => (typeof LOGO_MARCA_DAGUA_B64 === 'string' ? `<span class="ap-logo" style="width:${px}px;height:${px}px"><img src="data:image/png;base64,${LOGO_MARCA_DAGUA_B64}" alt="Trust"></span>` : '');
 const marca = (op) => (typeof LOGO_MARCA_DAGUA_B64 === 'string' ? `<img class="ap-marca" style="opacity:${op}" alt="" src="data:image/png;base64,${LOGO_MARCA_DAGUA_B64}">` : '');
@@ -44,7 +44,7 @@ function faixaAnterior(){
 
 // ---------------- dados ----------------
 function escopo(proj){
-  const an = aneis.filter(a=> !a.foraEstatisticas && (!proj || a.projeto === proj));
+  const an = aneis.filter(a=> !a.foraEstatisticas && (!proj || a.projeto === proj) && !ap.excl.includes(a.id));
   const idsAn = new Set(an.map(a=> a.id));
   const leques = checklistLeques.filter(c=> idsAn.has(c.anelId));
   const idsLq = new Set(leques.map(c=> c.id));
@@ -238,7 +238,7 @@ function sugestaoDificuldades(){
 }
 function montarSlides(editavel){
   if(!ap.d) calcTudo();
-  const eq = sEquipes(0, 0), fr = slidesFrentes(0, 0);
+  const eq = null, fr = slidesFrentes(0, 0); // "Produção por equipe" foi retirada da apresentação
   const comFinal = editavel || temTxt(lerTxt());
   const total = 1 + 2 + fr.length + (eq ? 1 : 0) + 1 + (comFinal ? 1 : 0);
   const out = [sCapa()];
@@ -317,6 +317,14 @@ const CSS = `
 #ap-ed .ap-ed-b{display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap}
 #ap-ed button{min-height:40px;border-radius:8px;border:1px solid #5a5970;background:#262533;color:#eee;padding:0 14px;font-weight:600;cursor:pointer}
 #ap-ed button.ap-pri{background:#ff431d;border-color:#ff431d;color:#fff}
+#ap-rc{position:absolute;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:5;padding:12px}
+#ap-rc.on{display:flex}#ap-rc .ap-ed-c{background:#1d1c27;border:1px solid #454456;border-radius:12px;padding:16px;width:min(620px,100%);max-height:100%;overflow:auto}
+#ap-rc h3{margin:0 0 4px;font-size:18px}#ap-rc p{margin:0 0 10px;font-size:13px;color:#a3a2b3}
+#ap-rc .ap-ed-b{display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap}
+#ap-rc button{min-height:40px;border-radius:8px;border:1px solid #5a5970;background:#262533;color:#eee;padding:0 14px;font-weight:600;cursor:pointer}
+#ap-rc button.ap-pri{background:#ff431d;border-color:#ff431d;color:#fff}
+#ap-rc label.ap-rc-i{display:flex;align-items:center;gap:10px;padding:9px 4px;border-bottom:1px solid #3a394a;font-size:15px;cursor:pointer}
+#ap-rc label.ap-rc-i input{width:20px;height:20px;accent-color:#ff431d}#ap-rc label.ap-rc-i small{color:#a3a2b3;margin-left:auto}
 @media print{#ap-overlay{display:none!important}}
 `;
 function injetarCss(){ if(document.getElementById('ap-css')) return; const s = document.createElement('style'); s.id = 'ap-css'; s.textContent = CSS; document.head.appendChild(s); }
@@ -332,6 +340,7 @@ function montarOverlay(){
     <label>De<input type="date" id="ap-ini"></label><label>Até<input type="date" id="ap-fim"></label>
     <button type="button" id="ap-mais" title="avança um período">▶</button>
     <label>Projeto da apresentação<select id="ap-proj"><option value="">Todos</option>${projs.map(p=> `<option value="${esc(p)}">${esc(p)}</option>`).join('')}</select></label>
+    <button type="button" id="ap-rc-btn" title="escolher quais realces aparecem na apresentação">☑ Realces</button>
     <span class="ap-esp"></span>
     <button type="button" id="ap-txt" title="escrever as dificuldades, o que poderíamos fazer e os próximos passos">✎ Dificuldades e passos</button>
     <button type="button" id="ap-tela" title="tela cheia (F)">⛶ Tela cheia</button>
@@ -343,6 +352,10 @@ function montarOverlay(){
       <label for="ap-ed-acoes">💡 O que poderíamos fazer</label><textarea id="ap-ed-acoes"></textarea>
       <label for="ap-ed-passos">🎯 Próximos passos da equipe</label><textarea id="ap-ed-passos"></textarea>
       <div class="ap-ed-b"><button type="button" id="ap-ed-cancel">Cancelar</button><button type="button" class="ap-pri" id="ap-ed-ok">Salvar</button></div></div></div>
+    <div id="ap-rc"><div class="ap-ed-c"><h3>Realces da apresentação</h3><p>Marque os realces que devem aparecer. Vale para os números, o avanço das frentes e o PDF.</p>
+      <div class="ap-ed-b" style="justify-content:flex-start;margin:0 0 8px"><button type="button" id="ap-rc-todos">Marcar todos</button><button type="button" id="ap-rc-nenhum">Desmarcar todos</button></div>
+      <div id="ap-rc-lista"></div>
+      <div class="ap-ed-b"><button type="button" class="ap-pri" id="ap-rc-ok">Pronto</button></div></div></div>
     <div class="ap-nav"><button type="button" id="ap-ant">‹</button><div class="ap-pontos" id="ap-pontos"></div><button type="button" id="ap-prox">›</button></div>`;
   document.body.appendChild(o);
   const $ = id => document.getElementById(id);
@@ -352,6 +365,15 @@ function montarOverlay(){
   const passo = s => { const n = nDias(ap.ini, ap.fim); ap.preset = 'custom'; ap.ini = somaDias(ap.ini, s * n); ap.fim = somaDias(ap.fim, s * n); salvarEstado(); recalcular(); };
   $('ap-menos').onclick = ()=> passo(-1); $('ap-mais').onclick = ()=> passo(1);
   $('ap-proj').onchange = ()=>{ ap.proj = $('ap-proj').value; salvarEstado(); recalcular(); };
+  const rcLista = ()=> aneis.filter(a=> !a.foraEstatisticas && (!ap.proj || a.projeto === ap.proj)).sort((x, y)=> String(x.nome).localeCompare(String(y.nome), 'pt-BR', { numeric:true }));
+  const rcRotulo = ()=>{ const t = rcLista(), n = t.filter(a=> !ap.excl.includes(a.id)).length; $('ap-rc-btn').textContent = `☑ Realces (${n}/${t.length})`; };
+  const rcDesenhar = ()=>{ $('ap-rc-lista').innerHTML = rcLista().map(a=> `<label class="ap-rc-i"><input type="checkbox" data-id="${esc(a.id)}" ${ap.excl.includes(a.id) ? '' : 'checked'}><span>${esc(a.nome)}${a.detonado ? ' 💥' : ''}</span><small>${esc(a.projeto || '')}</small></label>`).join('') || '<p>Nenhum realce neste projeto.</p>';
+    $('ap-rc-lista').querySelectorAll('input').forEach(i=> i.onchange = ()=>{ const id = i.dataset.id; ap.excl = ap.excl.filter(x=> x !== id); if(!i.checked) ap.excl.push(id); salvarEstado(); rcRotulo(); recalcular(); }); };
+  $('ap-rc-btn').onclick = ()=>{ rcDesenhar(); $('ap-rc').classList.add('on'); };
+  $('ap-rc-ok').onclick = ()=> $('ap-rc').classList.remove('on');
+  $('ap-rc-todos').onclick = ()=>{ const ids = rcLista().map(a=> a.id); ap.excl = ap.excl.filter(x=> !ids.includes(x)); salvarEstado(); rcDesenhar(); rcRotulo(); recalcular(); };
+  $('ap-rc-nenhum').onclick = ()=>{ const ids = rcLista().map(a=> a.id); ap.excl = [...new Set([...ap.excl, ...ids])]; salvarEstado(); rcDesenhar(); rcRotulo(); recalcular(); };
+  ap.rcRotulo = rcRotulo;
   $('ap-ant').onclick = ()=> ir(ap.i - 1); $('ap-prox').onclick = ()=> ir(ap.i + 1);
   const edAbrir = ()=>{ const t = lerTxt(); $('ap-ed-dif').value = t.dif; $('ap-ed-acoes').value = t.acoes; $('ap-ed-passos').value = t.passos; $('ap-ed').classList.add('on'); $('ap-ed-dif').focus(); };
   const edFechar = ()=> $('ap-ed').classList.remove('on');
@@ -363,7 +385,7 @@ function montarOverlay(){
   document.addEventListener('keydown', e=>{
     if(!ap.aberto) return;
     const edit = e.target && (e.target.isContentEditable || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName));
-    if(e.key === 'Escape' && !document.fullscreenElement){ const ed = $('ap-ed'); if(ed && ed.classList.contains('on')) ed.classList.remove('on'); else fechar(); return; }
+    if(e.key === 'Escape' && !document.fullscreenElement){ const ed = $('ap-ed'), rc = $('ap-rc'); if(ed && ed.classList.contains('on')) ed.classList.remove('on'); else if(rc && rc.classList.contains('on')) rc.classList.remove('on'); else fechar(); return; }
     if(edit) return;
     if(['ArrowRight', 'PageDown', ' '].includes(e.key)){ e.preventDefault(); ir(ap.i + 1); }
     else if(['ArrowLeft', 'PageUp'].includes(e.key)){ e.preventDefault(); ir(ap.i - 1); }
@@ -375,17 +397,18 @@ function montarOverlay(){
   st.addEventListener('touchend', e=>{ if(x0 == null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null; if(Math.abs(dx) > 60 && !(e.target.isContentEditable)) ir(ap.i + (dx < 0 ? 1 : -1)); }, { passive:true });
   window.addEventListener('resize', ()=>{ if(ap.aberto) escalar(); });
 }
-function salvarEstado(){ try{ localStorage.setItem(LS, JSON.stringify({ preset:ap.preset, ini:ap.ini, fim:ap.fim, proj:ap.proj })); }catch(e){} }
+function salvarEstado(){ try{ localStorage.setItem(LS, JSON.stringify({ preset:ap.preset, ini:ap.ini, fim:ap.fim, proj:ap.proj, excl:ap.excl })); }catch(e){} }
 function lerEstado(){
   let s = null; try{ s = JSON.parse(localStorage.getItem(LS) || 'null'); }catch(e){}
   ap.proj = (s && typeof s.proj === 'string') ? s.proj : ((typeof configApp !== 'undefined' && configApp.projetoAtivo) || '');
+  ap.excl = (s && Array.isArray(s.excl)) ? s.excl : [];
   ap.preset = (s && s.preset) || 'ant';
   const f = ap.preset !== 'custom' ? faixaDoPreset(ap.preset) : null;
   if(f) [ap.ini, ap.fim] = f; else if(s && s.ini && s.fim){ ap.ini = s.ini; ap.fim = s.fim; ap.preset = 'custom'; } else { ap.preset = 'ant'; [ap.ini, ap.fim] = faixaDoPreset('ant'); }
 }
 function recalcular(){
   const $ = id => document.getElementById(id);
-  $('ap-preset').value = ap.preset; $('ap-ini').value = ap.ini; $('ap-fim').value = ap.fim; $('ap-proj').value = ap.proj;
+  $('ap-preset').value = ap.preset; $('ap-ini').value = ap.ini; $('ap-fim').value = ap.fim; $('ap-proj').value = ap.proj; if(ap.rcRotulo) ap.rcRotulo();
   calcTudo(); ap.slides = montarSlides(true); if(ap.i >= ap.slides.length) ap.i = ap.slides.length - 1;
   $('ap-pontos').innerHTML = ap.slides.map((_, i)=> `<i data-i="${i}" class="${i === ap.i ? 'on' : ''}"></i>`).join('');
   $('ap-pontos').querySelectorAll('i').forEach(i=> i.onclick = ()=> ir(+i.dataset.i));
