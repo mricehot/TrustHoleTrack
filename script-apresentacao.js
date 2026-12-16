@@ -11,8 +11,8 @@ const COR_EQ = ['#1f8a8a', '#6b5b95', '#a8710a', '#a23b72', '#4b4fb3', '#4f7a3f'
 const DIAS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 const ap = { aberto:false, preset:'ant', ini:'', fim:'', proj:'', excl:[], i:0, slides:[], d:null };
 
-const logo = (px) => (typeof LOGO_MARCA_DAGUA_B64 === 'string' ? `<span class="ap-logo" style="width:${px}px;height:${px}px"><img src="data:image/png;base64,${LOGO_MARCA_DAGUA_B64}" alt="Trust"></span>` : '');
-const marca = (op) => (typeof LOGO_MARCA_DAGUA_B64 === 'string' ? `<img class="ap-marca" style="opacity:${op}" alt="" src="data:image/png;base64,${LOGO_MARCA_DAGUA_B64}">` : '');
+const logo = (px) => (typeof LOGO_MARCA_DAGUA_B64 === 'string' ? `<span class="ap-logo" style="width:${px}px;height:${px}px;background:#fff url(data:image/png;base64,${LOGO_MARCA_DAGUA_B64}) center/86% 86% no-repeat"></span>` : '');
+const marca = (op) => (typeof LOGO_MARCA_DAGUA_B64 === 'string' ? `<span class="ap-marca" style="opacity:${op};background:url(data:image/png;base64,${LOGO_MARCA_DAGUA_B64}) center/contain no-repeat"></span>` : '');
 const esc = t => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const num = n => Number(n || 0).toLocaleString('pt-BR', { maximumFractionDigits:1 });
 const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
