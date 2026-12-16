@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="BlastHole">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=l202">
+<link rel="stylesheet" href="style.css?v=l203">
 
 </head>
 <body>
@@ -504,6 +504,8 @@
             </div>
             <div id="checklist-por-equipe" class="ck-por-equipe" hidden></div>
 
+            <div class="ck-data-lanc" id="ck-data-lanc-bar"><label for="ck-data-lanc">📅 Data do lançamento</label><input type="date" id="ck-data-lanc" onchange="ckAtualizarDataLanc(this.value)"><button type="button" class="ghost" onclick="ckAtualizarDataLanc('')">Hoje</button><span id="ck-data-lanc-txt"></span></div>
+
             <div class="ck-filtros" id="checklist-filtros">
               <div class="ck-chips" id="checklist-chips" role="group" aria-label="Filtrar leques"></div>
               <div class="ck-filtros-linha">
@@ -677,7 +679,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="script.js?v=l88"></script>
 <script src="script-leques.js?v=l112"></script>
-<script src="script-checklist.js?v=l139"></script>
+<script src="script-checklist.js?v=l140"></script>
 <script src="script-fotos.js?v="></script>
 <script src="script-relatorio-imagem.js?v=l90"></script>
 <script src="script-config.js?v=wm6"></script>
@@ -686,7 +688,7 @@
 <script src="script-lembretes.js?v=6"></script>
 <script src="script-lembretes-tela.js?v=5"></script>
 <script src="script-bocas.js?v=36"></script>
-<script src="script-collar-survey.js?v=2"></script>
+<script src="script-collar-survey.js?v=3"></script>
 <script src="script-cava-import.js?v=1"></script>
 <script src="script-plano.js?v=l3"></script>
 <script src="script-conforto.js?v=l85"></script>

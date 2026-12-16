@@ -87,6 +87,33 @@ function alternarGrupoChecklist(idx){
   renderChecklist();
 }
 
+
+// ---- Data do lançamento: nem sempre dá para lançar no dia; a data escolhida vale para novas marcações ----
+let ckDataLanc = '';
+const ckHojeYMD = ()=>{ const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); };
+function isoNoDia(ymd, base){
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd || ''); if(!m) return new Date().toISOString();
+  const b = base ? new Date(base) : new Date();
+  return new Date(+m[1], +m[2]-1, +m[3], b.getHours(), b.getMinutes(), b.getSeconds()).toISOString();
+}
+const agoraLanc = ()=> (ckDataLanc && ckDataLanc !== ckHojeYMD()) ? isoNoDia(ckDataLanc) : new Date().toISOString();
+function ckAtualizarDataLanc(v){
+  ckDataLanc = (v && v < ckHojeYMD()) ? v : '';
+  const el = document.getElementById('ck-data-lanc'), bar = document.getElementById('ck-data-lanc-bar');
+  if(el) el.value = ckDataLanc || ckHojeYMD();
+  if(bar) bar.classList.toggle('retro', !!ckDataLanc);
+  const t = document.getElementById('ck-data-lanc-txt'); if(t) t.textContent = ckDataLanc ? 'Marcações novas serão lançadas em ' + ckDataLanc.split('-').reverse().join('/') : 'Marcações novas entram com a data de hoje';
+}
+function alterarDataMarca(id, campo, ymd){
+  const f = checklistFuros.find(x=>x.id===id); if(!f || !ymd) return;
+  if(ymd > ckHojeYMD()){ showToast('A data não pode ser no futuro.', { tipo:'aviso' }); renderChecklist(); return; }
+  const reg = { id:f.id };
+  if(campo === 'perf'){ f.perfiladoEm = isoNoDia(ymd, f.perfiladoEm); reg.perfilado_em = f.perfiladoEm; }
+  else if(campo === 'topo'){ f.topografadoEm = isoNoDia(ymd, f.topografadoEm); reg.topografado_em = f.topografadoEm; }
+  else { f.azimuteEm = isoNoDia(ymd, f.azimuteEm); reg.azimute_em = f.azimuteEm; }
+  enfileirar('checklist_furos', 'update', reg);
+  salvarChecklistFurosLocal(); showToast('Data atualizada.'); renderChecklist();
+}
 function horaCurta(iso){
   if(!iso) return '';
   const d = new Date(iso);
@@ -219,6 +246,12 @@ function htmlCardChecklist(c, agrupado){
           ${(()=>{
             const linhas = furos.map(f=>({ f, t: textoQuemQuando(f) })).filter(x=>x.t);
             return linhas.length ? `<details class="ck-quem"><summary>Quem marcou (${linhas.length})</summary>${linhas.map(x=>`<div><b>F${escHtml(x.f.numero)}</b> ${escHtml(x.t)}</div>`).join('')}</details>` : '';
+          })()}
+          ${(()=>{
+            const ymd = iso => { if(!iso) return ''; const d = new Date(iso); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); };
+            const campo = (f, k, rot, ok, em)=> ok && em ? `<label class="ck-dt">${rot}<input type="date" max="${ckHojeYMD()}" value="${ymd(em)}" onchange="alterarDataMarca('${f.id}','${k}',this.value)"></label>` : '';
+            const lin = furos.map(f=>({ f, h: campo(f,'perf','Perf.',f.perfilado,f.perfiladoEm) + campo(f,'topo','Topo.',f.topografado,f.topografadoEm) + campo(f,'az','Az.',furoTemAzimute(f),f.azimuteEm) })).filter(x=>x.h);
+            return lin.length ? `<details class="ck-quem"><summary>📅 Datas dos lançamentos (${lin.length})</summary>${lin.map(x=>`<div class="ck-dt-lin"><b>F${escHtml(x.f.numero)}</b>${x.h}</div>`).join('')}</details>` : '';
           })()}`;
     corpo = `
       <div class="ck-corpo">
@@ -323,7 +356,7 @@ async function aplicarLoteChecklist(acao, idsExplicitos){
   if(!leques.length) return;
   if(acao === 'limpar' && !(await confirmDialog(`Limpar as marcas de perfilagem e topografia de ${leques.length} leque(s)?`, 'Limpar'))) return;
 
-  const agora = new Date().toISOString();
+  const agora = agoraLanc();
   const snapLeques = [], snapFuros = [];
   let furosAlterados = 0, puladosObstruidos = 0, bloqueadosLimpar = 0;
   leques.forEach(c=>{
@@ -380,7 +413,7 @@ function desfazerLoteChecklist(snapLeques, snapFuros){
     if(!f) return;
     f.perfilado = s.perfilado; f.perfiladoEm = s.perfiladoEm; f.topografado = s.topografado; f.topografadoEm = s.topografadoEm;
     const reg = { id:f.id, perfilado:f.perfilado, perfilado_em:f.perfiladoEm, topografado:f.topografado, topografado_em:f.topografadoEm };
-    if('azimuteOk' in s){ f.azimuteOk = !!s.azimuteOk; reg.azimute_ok = f.azimuteOk; if(f.azimuteOk && !f.azimuteEm) f.azimuteEm = new Date().toISOString(); if(!f.azimuteOk) f.azimuteEm = null; reg.azimute_em = f.azimuteEm || null; }
+    if('azimuteOk' in s){ f.azimuteOk = !!s.azimuteOk; reg.azimute_ok = f.azimuteOk; if(f.azimuteOk && !f.azimuteEm) f.azimuteEm = agoraLanc(); if(!f.azimuteOk) f.azimuteEm = null; reg.azimute_em = f.azimuteEm || null; }
     enfileirar('checklist_furos', 'update', reg);
   });
   salvarChecklistLocal();
@@ -1666,7 +1699,7 @@ function toggleChecklistFuro(id){
   // Guarda quando foi marcado (ou limpa, se desmarcar) — é isso que permite
   // depois calcular "quanto foi perfilado hoje/essa semana/esse mês" de
   // verdade, em vez de só o total acumulado até agora.
-  f.perfiladoEm = f.perfilado ? new Date().toISOString() : null;
+  f.perfiladoEm = f.perfilado ? agoraLanc() : null;
   enfileirar('checklist_furos', 'update', { id: f.id, perfilado: f.perfilado, perfilado_em: f.perfiladoEm });
   sincronizarLequePerfilado(f.checklistLequeId);
   salvarChecklistFurosLocal();
@@ -1717,7 +1750,7 @@ function toggleChecklistFuroTopografado(id){
   guardarEstadoLeque(f.checklistLequeId);
   f.topografado = !f.topografado;
   vibrarCurto(10);
-  f.topografadoEm = f.topografado ? new Date().toISOString() : null;
+  f.topografadoEm = f.topografado ? agoraLanc() : null;
   enfileirar('checklist_furos', 'update', { id: f.id, topografado: f.topografado, topografado_em: f.topografadoEm });
   salvarChecklistFurosLocal();
   renderChecklist();
@@ -2006,7 +2039,7 @@ function abrirMarcarFaixa(lequeId){
 }
 function aplicarFaixa(lequeId, tipo, alvo){
   if(!alvo.length){ showToast('Nenhum furo para marcar nessa faixa.'); return; }
-  const agora = new Date().toISOString();
+  const agora = agoraLanc();
   const snap = [];
   alvo.forEach(f=>{
     snap.push({ id:f.id, perfilado:f.perfilado, perfiladoEm:f.perfiladoEm, topografado:f.topografado, topografadoEm:f.topografadoEm, azimuteOk:f.azimuteOk });
@@ -2048,7 +2081,7 @@ function toggleChecklistFuroAzimute(id){
   if(f.obstruido){ renderChecklist(); return; }
   const vaiMarcar = !furoTemAzimute(f);
   f.azimuteOk = vaiMarcar;
-  f.azimuteEm = vaiMarcar ? (f.azimuteEm || new Date().toISOString()) : null;
+  f.azimuteEm = vaiMarcar ? (f.azimuteEm || agoraLanc()) : null;
   const reg = { id: f.id, azimute_ok: vaiMarcar, azimute_em: f.azimuteEm };
   if(!vaiMarcar && f.azimute != null){ f.azimute = null; reg.azimute = null; }
   vibrarCurto(10);
@@ -2062,7 +2095,7 @@ function definirAzimuteFuro(id, texto){
   const v = t === '' ? null : parseFloat(t);
   if(v != null && (isNaN(v) || v < 0 || v > 360)){ showToast('Azimute inválido. Use de 0 a 360, ex.: 215,5.', { tipo:'aviso' }); setTimeout(renderChecklist, 0); return; }
   f.azimute = v; f.azimuteOk = v != null;
-  f.azimuteEm = v != null ? (f.azimuteEm || new Date().toISOString()) : null;
+  f.azimuteEm = v != null ? (f.azimuteEm || agoraLanc()) : null;
   enfileirar('checklist_furos', 'update', { id: f.id, azimute: v, azimute_ok: v != null, azimute_em: f.azimuteEm });
   salvarChecklistFurosLocal();
   setTimeout(renderChecklist, 0);
@@ -2235,3 +2268,4 @@ function selCavaSalvar(){
   const vis = todos.filter(f=>!f.oculto).length;
   showToast(mudou.length ? `${vis} de ${todos.length} furos aparecem para tratar.` : 'Nenhuma mudança.', mudou.length ? { tipo:'ok', acaoLabel:'Desfazer', onAcao: ()=>{ mudou.forEach(({ f, antes })=>{ f.oculto = antes; enfileirar('checklist_furos', 'update', { id: f.id, oculto: antes }); }); salvarChecklistFurosLocal(); sincronizarLequePerfilado(st.grupoId); if(typeof renderAll === 'function') renderAll(); else renderChecklist(); } } : undefined);
 }
+if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', ()=> ckAtualizarDataLanc('')); else ckAtualizarDataLanc('');

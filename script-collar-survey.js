@@ -30,7 +30,7 @@ function csTodosOsFuros(anelIds){
 function csSetCollar(id, campo, texto){
   const f = checklistFuros.find(x=>x.id === id); if(!f) return;
   const v = csNum(texto);
-  if(campo === 'azimute'){ f.azimute = v; f.azimuteOk = v != null; f.azimuteEm = v != null ? (f.azimuteEm || new Date().toISOString()) : null; enfileirar('checklist_furos', 'update', { id, azimute: v, azimute_ok: f.azimuteOk, azimute_em: f.azimuteEm }); }
+  if(campo === 'azimute'){ f.azimute = v; f.azimuteOk = v != null; f.azimuteEm = v != null ? (f.azimuteEm || (typeof agoraLanc==='function' ? agoraLanc() : new Date().toISOString())) : null; enfileirar('checklist_furos', 'update', { id, azimute: v, azimute_ok: f.azimuteOk, azimute_em: f.azimuteEm }); }
   else if(campo === 'prof'){ f.metragem = v; enfileirar('checklist_furos', 'update', { id, metragem: v }); }
   else if(campo === 'profEsp'){ f.metragemEsperada = v; enfileirar('checklist_furos', 'update', { id, metragem_esperada: v }); }
   else { f[campo] = v; enfileirar('checklist_furos', 'update', { id, [campo]: v }); }
@@ -170,7 +170,7 @@ async function csLerArquivo(input){
         const idT = String(ln[mc.id] == null ? '' : ln[mc.id]).trim(); if(!idT) return;
         const f = csAcharFuro(idT); if(!f){ naoAchou.add(idT); return; }
         ['leste', 'norte', 'cota', 'mergulho'].forEach(c=>{ if(mc[c] != null){ const v = csNum(ln[mc[c]]); if(v != null){ f[c] = v; enfileirar('checklist_furos', 'update', { id: f.id, [c]: v }); } } });
-        if(mc.az != null){ const v = csNum(ln[mc.az]); if(v != null){ f.azimute = v; f.azimuteOk = true; f.azimuteEm = f.azimuteEm || new Date().toISOString(); enfileirar('checklist_furos', 'update', { id: f.id, azimute: v, azimute_ok: true, azimute_em: f.azimuteEm }); } }
+        if(mc.az != null){ const v = csNum(ln[mc.az]); if(v != null){ f.azimute = v; f.azimuteOk = true; f.azimuteEm = f.azimuteEm || (typeof agoraLanc==='function' ? agoraLanc() : new Date().toISOString()); enfileirar('checklist_furos', 'update', { id: f.id, azimute: v, azimute_ok: true, azimute_em: f.azimuteEm }); } }
         if(mc.profEsp != null){ const v = csNum(ln[mc.profEsp]); if(v != null){ f.metragemEsperada = v; enfileirar('checklist_furos', 'update', { id: f.id, metragem_esperada: v }); } }
         if(mc.prof != null){ const v = csNum(ln[mc.prof]); if(v != null){ f.metragem = v; enfileirar('checklist_furos', 'update', { id: f.id, metragem: v }); } }
         if(!tocados.has(f.id)){ tocados.add(f.id); atualizados++; }
