@@ -201,8 +201,8 @@ function slidesFrentes(n0, t){
       <div class="ap-fr-c"><span style="color:${COR.perf}">Perf.</span> ${f.perf}/${f.total}<br><span style="color:${COR.topo}">Topo.</span> ${f.topo}/${f.total}</div>
       <div class="ap-fr-t"><b>${f.tratN}/${f.lq}</b><small>${f.tratP ? '+' + f.tratP + ' no período' : 'leques tratados'}</small></div>
       <div class="ap-fr-m"><b>${f.metrosP > 0 ? num(f.metrosP) + ' m' : '—'}</b><small>perfilados</small></div>
-      <div class="ap-fr-g"><b>${f.ganho > 0 ? '+' + num(f.ganho) + ' p.p.' : '—'}</b><small>${f.perfP} perf. · ${f.topoP} topo.</small></div></div>`; }).join('');
-    const cab = `<div class="ap-fr ap-fr-h"><div>Frente (realce)</div><div>Progresso geral</div><div>Furos feitos</div><div>Leques tratados</div><div>Metros no período</div><div>Avanço no período</div></div>`;
+      <div class="ap-fr-g"><b>${f.ganho > 0 ? '+' + num(f.ganho) + '%' : '—'}</b><small>${f.ganho > 0 ? 'do realce concluído<br>' : ''}${f.perfP} perf. · ${f.topoP} topo.</small></div></div>`; }).join('');
+    const cab = `<div class="ap-fr ap-fr-h"><div>Frente (realce)</div><div>Progresso geral</div><div>Furos feitos</div><div>Leques tratados</div><div>Metros no período</div><div>Avanço no período<br><span style="font-weight:500;font-size:.8em">(% do realce)</span></div></div>`;
     const rod = `<div class="ap-nota">${concl ? `${concl} frente(s) já concluída(s) ou sem pendência não aparecem aqui. ` : ''}<b>Aviso:</b> esta página considera apenas os realces lançados no sistema.</div>`;
     return moldura(`Avanço das frentes${pg.length > 1 ? ` (${k + 1}/${pg.length})` : ''}`, lst.length ? cab + lin + rod : '<div class="ap-vazio">Nenhuma frente com furos no checklist.</div>' + rod, n0 + k, t);
   });
