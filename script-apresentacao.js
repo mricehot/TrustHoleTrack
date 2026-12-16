@@ -189,8 +189,8 @@ function slidesFrentes(n0, t){
       <div class="ap-fr-t"><b>${f.tratN}/${f.lq}</b><small>${f.tratP ? '+' + f.tratP + ' no período' : 'leques tratados'}</small></div>
       <div class="ap-fr-g"><b>${f.ganho > 0 ? '+' + num(f.ganho) + ' p.p.' : '—'}</b><small>${f.perfP} perf. · ${f.topoP} topo.</small></div></div>`; }).join('');
     const cab = `<div class="ap-fr ap-fr-h"><div>Frente (realce)</div><div>Progresso geral</div><div>Furos feitos</div><div>Leques tratados</div><div>Avanço no período</div></div>`;
-    const rod = concl ? `<div class="ap-nota">${concl} frente(s) já concluída(s) ou sem pendência não aparecem aqui.</div>` : '';
-    return moldura(`Avanço das frentes${pg.length > 1 ? ` (${k + 1}/${pg.length})` : ''}`, lst.length ? cab + lin + rod : '<div class="ap-vazio">Nenhuma frente com furos no checklist.</div>', n0 + k, t);
+    const rod = `<div class="ap-nota">${concl ? `${concl} frente(s) já concluída(s) ou sem pendência não aparecem aqui. ` : ''}<b>Aviso:</b> esta página considera apenas os realces lançados no sistema.</div>`;
+    return moldura(`Avanço das frentes${pg.length > 1 ? ` (${k + 1}/${pg.length})` : ''}`, lst.length ? cab + lin + rod : '<div class="ap-vazio">Nenhuma frente com furos no checklist.</div>' + rod, n0 + k, t);
   });
 }
 function sEquipes(n, t){
@@ -344,7 +344,7 @@ const CSS = `
 .ap-card-v{font-size:34px;font-weight:800;margin:6px 0}.ap-card-d{font-size:15px;color:#565668;line-height:1.35}
 .ap-cols{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
 .ap-col{border:1px solid #e0e0e7;border-radius:12px;overflow:hidden;background:#fff;height:490px}
-.ap-col-h{color:#fff;font-size:21px;font-weight:800;padding:14px 18px}
+.ap-col-h{color:#fff;font-size:21px;font-weight:800;padding:0 18px;height:84px;box-sizing:border-box;display:flex;align-items:center;line-height:1.2}
 .ap-col-l{margin:0;padding:14px 18px 0 38px;font-size:20px;line-height:1.35}.ap-col-l li{margin-bottom:10px}.ap-col-l li.vz{color:#9a99aa;list-style:none;margin-left:-20px}
 #ap-ed{position:absolute;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:5;padding:12px}
 #ap-ed.on{display:flex}#ap-ed .ap-ed-c{background:#1d1c27;border:1px solid #454456;border-radius:12px;padding:16px;width:min(900px,100%);max-height:100%;overflow:auto}
