@@ -104,15 +104,15 @@ function ckAtualizarDataLanc(v){
   if(bar) bar.classList.toggle('retro', !!ckDataLanc);
   const t = document.getElementById('ck-data-lanc-txt'); if(t) t.textContent = ckDataLanc ? 'Marcações novas serão lançadas em ' + ckDataLanc.split('-').reverse().join('/') : 'Marcações novas entram com a data de hoje';
 }
-function alterarDataMarca(id, campo, ymd){
+function alterarDataMarca(id, campo, ymd, ev){
   const f = checklistFuros.find(x=>x.id===id); if(!f || !ymd) return;
-  if(ymd > ckHojeYMD()){ showToast('A data não pode ser no futuro.', { tipo:'aviso' }); renderChecklist(); return; }
+  if(ymd > ckHojeYMD()){ showToast('A data não pode ser no futuro.', { tipo:'aviso' }); if(ev && ev.target){ const b = campo === 'perf' ? f.perfiladoEm : campo === 'topo' ? f.topografadoEm : f.azimuteEm; const d = new Date(b); ev.target.value = d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); } return; }
   const reg = { id:f.id };
   if(campo === 'perf'){ f.perfiladoEm = isoNoDia(ymd, f.perfiladoEm); reg.perfilado_em = f.perfiladoEm; }
   else if(campo === 'topo'){ f.topografadoEm = isoNoDia(ymd, f.topografadoEm); reg.topografado_em = f.topografadoEm; }
   else { f.azimuteEm = isoNoDia(ymd, f.azimuteEm); reg.azimute_em = f.azimuteEm; }
   enfileirar('checklist_furos', 'update', reg);
-  salvarChecklistFurosLocal(); showToast('Data atualizada.'); renderChecklist();
+  salvarChecklistFurosLocal(); showToast('Data atualizada.'); // sem renderChecklist: não perde a posição da página
 }
 function horaCurta(iso){
   if(!iso) return '';
@@ -249,7 +249,7 @@ function htmlCardChecklist(c, agrupado){
           })()}
           ${(()=>{
             const ymd = iso => { if(!iso) return ''; const d = new Date(iso); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); };
-            const campo = (f, k, rot, ok, em)=> ok && em ? `<label class="ck-dt">${rot}<input type="date" max="${ckHojeYMD()}" value="${ymd(em)}" onchange="alterarDataMarca('${f.id}','${k}',this.value)"></label>` : '';
+            const campo = (f, k, rot, ok, em)=> ok && em ? `<label class="ck-dt">${rot}<input type="date" max="${ckHojeYMD()}" value="${ymd(em)}" onchange="alterarDataMarca('${f.id}','${k}',this.value,event)"></label>` : '';
             const lin = furos.map(f=>({ f, h: campo(f,'perf','Perf.',f.perfilado,f.perfiladoEm) + campo(f,'topo','Topo.',f.topografado,f.topografadoEm) + campo(f,'az','Az.',furoTemAzimute(f),f.azimuteEm) })).filter(x=>x.h);
             return lin.length ? `<details class="ck-quem"><summary>📅 Datas dos lançamentos (${lin.length})</summary>${lin.map(x=>`<div class="ck-dt-lin"><b>F${escHtml(x.f.numero)}</b>${x.h}</div>`).join('')}</details>` : '';
           })()}`;
