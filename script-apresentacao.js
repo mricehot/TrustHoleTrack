@@ -240,13 +240,12 @@ function montarSlides(editavel){
   if(!ap.d) calcTudo();
   const eq = null, fr = slidesFrentes(0, 0); // "Produção por equipe" foi retirada da apresentação
   const comFinal = editavel || temTxt(lerTxt());
-  const total = 1 + 2 + fr.length + (eq ? 1 : 0) + 1 + (comFinal ? 1 : 0);
+  const total = 1 + 2 + fr.length + (comFinal ? 1 : 0);
   const out = [sCapa()];
   out.push(sProducao(2, total), sComparacao(3, total));
   slidesFrentes(4, total).forEach(h=> out.push(h));
   let n = 4 + fr.length;
-  if(eq){ out.push(sEquipes(n, total).html); n++; }
-  out.push(sUteis(n, total)); n++;
+  // "Produção por equipe" e "Informações úteis" foram retiradas da apresentação
   if(comFinal) out.push(sFinal(n, total));
   return out;
 }
