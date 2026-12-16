@@ -69,8 +69,8 @@ function calcPeriodo(sc, a, b){
   });
   const idsEq = new Set(sc.eqs.map(e=> e.id));
   lancamentosEfetivos().forEach(l=>{ if(idsEq.has(l.equipeId) && l.metros && dentro(l.data, a, b)){ r.metros += l.metros; r.porDia[l.data].metros += l.metros; eq(l.equipeId).metros += l.metros; } });
-  if(!r.metros){   // sem lançamento das equipes: usa a metragem real digitada nos furos
-    sc.furos.forEach(f=>{ const d = f.perfilado ? diaDe(f.perfiladoEm) : ''; if(dentro(d, a, b) && Number(f.metragem) > 0){ r.metros += Number(f.metragem); r.porDia[d].metros += Number(f.metragem); } });
+  if(!r.metros){   // sem lançamento das equipes: usa a metragem real digitada nos furos (perfilado sem real conta o planejado)
+    sc.furos.forEach(f=>{ const d = f.perfilado ? diaDe(f.perfiladoEm) : ''; const m = metrosPerfilFuro(f); if(dentro(d, a, b) && m > 0){ r.metros += m; r.porDia[d].metros += m; } });
   }
   sc.leques.forEach(c=>{ if(c.tratado && dentro(diaDe(c.tratadoEm), a, b)) r.tratados++; });
   r.manuais = 0; r.manuaisM = 0;   // tratamentos registrados à mão (fora do sistema)

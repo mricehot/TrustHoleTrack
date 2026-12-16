@@ -10,8 +10,8 @@ function dadosRelatorioTratativa(anelIds){
     const leques = cks.map(e=>{
       const fs = checklistFurosDoLeque(e.c.id), fsB = bocaDosFuros(e.c, fs);
       const obst = fs.filter(f=>f.obstruido).length, uteis = fs.filter(f=>!f.obstruido);
-      const esp = uteis.reduce((s,f)=> s + Number(f.metragemEsperada || 0), 0), real = uteis.reduce((s,f)=> s + Number(f.metragem || 0), 0);
-      const espMed = uteis.filter(f=>Number(f.metragem) > 0).reduce((s,f)=> s + Number(f.metragemEsperada || 0), 0); // esperada só dos furos já medidos (base justa p/ variação)
+      const esp = uteis.reduce((s,f)=> s + Number(f.metragemEsperada || 0), 0), real = uteis.reduce((s,f)=> s + metrosPerfilFuro(f), 0);
+      const espMed = uteis.filter(f=>metrosPerfilFuro(f) > 0).reduce((s,f)=> s + Number(f.metragemEsperada || 0), 0); // esperada só dos furos já medidos (base justa p/ variação)
       const status = e.tratado ? 'Tratado' : e.pronto ? 'Pronto p/ tratar' : !e.tem ? 'Sem furos' : (fs.some(f=>f.perfilado || f.topografado) ? 'Em andamento' : 'Não iniciado');
       const furosLista = fsB.slice().sort((x,y)=> String(x.numero).localeCompare(String(y.numero), undefined, { numeric:true })).map(f=>({ numero: String(f.numero), obst: !!f.obstruido, metros: Number(f.metragem) > 0 ? Number(f.metragem) : Number(f.metragemEsperada || 0),
         plan: Number(f.metragemEsperada || 0), exec: Number(f.metragem) > 0 ? Number(f.metragem) : null, desvio: f.desvioCm != null && f.desvioCm !== '' ? Number(f.desvioCm) : null,

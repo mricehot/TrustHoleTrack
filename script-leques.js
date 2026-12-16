@@ -1208,6 +1208,11 @@ function checklistDoAnelAtivo(){
 // Realces dentro do escopo atual — respeita o "Projeto ativo" já usado na
 // aba Realce. Sem projeto escolhido, o escopo é todos os realces.
 // Realce marcado como "fora das estatísticas" (ex.: já detonado) continua guardado, mas não entra em nenhuma conta.
+// Metros de um furo perfilado: a metragem real, se houver; senão assume a planejada (vira a real quando for digitada no tratamento).
+function metrosPerfilFuro(f){
+  const r = Number(f.metragem); if(r > 0) return r;
+  const e = Number(f.metragemEsperada); return f.perfilado && !f.obstruido && e > 0 ? e : 0;
+}
 function aneisNoEscopoAtual(){
   const lista = aneis.filter(a=>!a.foraEstatisticas);
   return configApp.projetoAtivo ? lista.filter(a=>a.projeto===configApp.projetoAtivo) : lista;

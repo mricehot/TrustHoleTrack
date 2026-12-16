@@ -98,7 +98,7 @@ function enviosPorLeque(anelId, ignorarId){
   return m;
 }
 const fmtMetCampo = v => String(Math.round(Number(v) * 100) / 100).replace('.', ',');
-function metragemExecutadaLeque(id){ return checklistFuros.filter(f=>f.checklistLequeId === id).reduce((t, f)=> t + (Number(f.metragem) || 0), 0); }
+function metragemExecutadaLeque(id){ return checklistFuros.filter(f=>f.checklistLequeId === id).reduce((t, f)=> t + metrosPerfilFuro(f), 0); }
 function envioSomaSelecionados(){ let t = 0; if(!envioForm) return t; envioForm.sel.forEach(id=>{ t += metragemExecutadaLeque(id); }); return Math.round(t * 100) / 100; }
 // Preenche a metragem com a soma do executado dos leques marcados — sem sobrescrever o que foi digitado à mão.
 function envioAtualizarMetragem(){
