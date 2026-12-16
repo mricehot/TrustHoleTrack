@@ -215,7 +215,7 @@ function sUteis(n, t){
   return moldura('Informações úteis', `<div class="ap-cards">${cards}</div><div class="ap-nota">Previsão = furos que faltam ÷ média por dia útil do período escolhido. É estimativa: muda com obstruções e plano de perfuração.</div>`, n, t);
 }
 const LS_TXT = 'perfilagem-apres-txt-v1';
-const CAMPOS = [['dif', '🚧', 'Maiores dificuldades da semana', '#c23b2f'], ['acoes', '💡', 'O que poderíamos fazer', '#2f6690'], ['passos', '🎯', 'Próximos passos da equipe', '#2f7d32']];
+const CAMPOS = [['dif', '🚧', 'Maiores dificuldades da semana', '#c23b2f'], ['acoes', '💡', 'Oportunidades de alinhamento com a operação', '#2f6690'], ['passos', '🎯', 'Próximos passos da equipe', '#2f7d32']];
 function chaveTxt(){ return LS_TXT + ':' + ap.ini + ':' + ap.fim + ':' + (ap.proj || ''); }
 function lerTxt(){ try{ const o = JSON.parse(localStorage.getItem(chaveTxt()) || '{}'); return { dif:o.dif || '', acoes:o.acoes || '', passos:o.passos || '' }; }catch(e){ return { dif:'', acoes:'', passos:'' }; } }
 function gravarTxt(o){ try{ localStorage.setItem(chaveTxt(), JSON.stringify(o)); }catch(e){} }
@@ -341,14 +341,14 @@ function montarOverlay(){
     <label>Projeto da apresentação<select id="ap-proj"><option value="">Todos</option>${projs.map(p=> `<option value="${esc(p)}">${esc(p)}</option>`).join('')}</select></label>
     <button type="button" id="ap-rc-btn" title="escolher quais realces aparecem na apresentação">☑ Realces</button>
     <span class="ap-esp"></span>
-    <button type="button" id="ap-txt" title="escrever as dificuldades, o que poderíamos fazer e os próximos passos">✎ Dificuldades e passos</button>
+    <button type="button" id="ap-txt" title="escrever as dificuldades, as oportunidades de alinhamento e os próximos passos">✎ Dificuldades e passos</button>
     <button type="button" id="ap-tela" title="tela cheia (F)">⛶ Tela cheia</button>
     <button type="button" class="ap-pri" id="ap-pdf">⬇ Baixar PDF</button>
     <button type="button" id="ap-fechar" title="Esc">✕ Fechar</button></div>
     <div id="ap-stage"><div id="ap-wrap"></div></div>
     <div id="ap-ed"><div class="ap-ed-c"><h3>Dificuldades e próximos passos</h3><p>Uma linha por item. Aparece no último slide e no PDF deste período e projeto.</p>
       <label for="ap-ed-dif">🚧 Maiores dificuldades da semana <button type="button" id="ap-ed-sug" style="min-height:28px;font-size:12px;margin-left:8px">sugerir com os dados</button></label><textarea id="ap-ed-dif"></textarea>
-      <label for="ap-ed-acoes">💡 O que poderíamos fazer</label><textarea id="ap-ed-acoes"></textarea>
+      <label for="ap-ed-acoes">💡 Oportunidades de alinhamento com a operação</label><textarea id="ap-ed-acoes"></textarea>
       <label for="ap-ed-passos">🎯 Próximos passos da equipe</label><textarea id="ap-ed-passos"></textarea>
       <div class="ap-ed-b"><button type="button" id="ap-ed-cancel">Cancelar</button><button type="button" class="ap-pri" id="ap-ed-ok">Salvar</button></div></div></div>
     <div id="ap-rc"><div class="ap-ed-c"><h3>Realces da apresentação</h3><p>Marque os realces que devem aparecer. Vale para os números, o avanço das frentes e o PDF.</p>
