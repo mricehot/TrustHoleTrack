@@ -226,7 +226,15 @@ function chaveTxt(){ return LS_TXT + ':' + ap.ini + ':' + ap.fim + ':' + (ap.pro
 const vazioTxt = o => !(o && ((o.dif || '').trim() || (o.acoes || '').trim() || (o.passos || '').trim()));
 function lerLS(k){ try{ return JSON.parse(localStorage.getItem(k) || 'null'); }catch(e){ return null; } }
 // Texto do período; se esse período ainda não tem texto, mostra o último salvo (assim nada some ao mudar a semana, o projeto ou os realces).
-function lerTxt(){ const o = lerLS(chaveTxt()), u = lerLS(LS_TXT + ':ultimo'), x = !vazioTxt(o) ? o : (u || {}); return { dif:x.dif || '', acoes:x.acoes || '', passos:x.passos || '' }; }
+// Textos gravados antes da sincronização (uma chave por período/projeto, sem data): acha o mais recente, preferindo o mesmo projeto.
+function textoAntigo(){
+  let melhor = null;
+  try{ for(let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i); if(!k || k.indexOf(LS_TXT + ':') !== 0 || k === LS_TXT + ':ultimo') continue; const o = lerLS(k); if(vazioTxt(o)) continue;
+    const m = k.slice(LS_TXT.length + 1).split(':'), peso = (m[2] || '') === (ap.proj || '') ? 2 : 1, fim = m[1] || '';
+    if(!melhor || peso > melhor.peso || (peso === melhor.peso && fim > melhor.fim)) melhor = { o, peso, fim }; } }catch(e){}
+  return melhor && melhor.o;
+}
+function lerTxt(){ const o = lerLS(chaveTxt()), u = lerLS(LS_TXT + ':ultimo'), x = !vazioTxt(o) ? o : (!vazioTxt(u) ? u : (textoAntigo() || {})); return { dif:x.dif || '', acoes:x.acoes || '', passos:x.passos || '' }; }
 function gravarTxt(o){
   const reg = { dif:o.dif, acoes:o.acoes, passos:o.passos, ts:new Date().toISOString() };
   try{ localStorage.setItem(chaveTxt(), JSON.stringify(reg)); localStorage.setItem(LS_TXT + ':ultimo', JSON.stringify(reg)); }catch(e){}
@@ -482,6 +490,7 @@ async function baixarPdf(){
   const off = document.createElement('div'); off.style.cssText = 'position:fixed;left:-20000px;top:0;width:1280px;height:720px;'; document.body.appendChild(off);
   try{
     const sl = montarSlides(false);
+    if(!temTxt(lerTxt())) showToast('A página de dificuldades e passos não entra no PDF porque está vazia. Preencha em ✎ Dificuldades e passos.', { tipo:'aviso' });
     const pdf = new window.jspdf.jsPDF({ orientation:'landscape', unit:'px', format:[W, H], hotfix:['px_scaling'], compress:true });
     for(let i = 0; i < sl.length; i++){
       off.innerHTML = sl[i];
