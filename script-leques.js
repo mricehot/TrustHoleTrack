@@ -30,6 +30,7 @@ function estadoRealce(a){
 }
 
 function renderAneisMenu(){
+  const ckM = document.getElementById('anel-ver-metros'); if(ckM) ckM.checked = localStorage.getItem('perfilagem-realce-metros') === '1';
   const anelAtivo = aneis.find(a=>a.id===anelAtivoId);
   el('anel-menu-current').textContent = anelAtivo ? `ativo: ${anelAtivo.nome}` : 'nenhum realce ativo';
 
@@ -162,6 +163,9 @@ function htmlLinhaAnel(a, info){
   const nF = furosA.length, nPerf = furosA.filter(f=>f.perfilado).length, nTopo = furosA.filter(f=>f.topografado).length;
   const nAz = furosA.filter(f=> typeof furoTemAzimute === 'function' && furoTemAzimute(f)).length;
   const nums = nF ? `<span class="ar-n" title="furos perfilados">Perf <b>${nPerf}/${nF}</b></span><span class="ar-n" title="furos topografados">Topo <b>${nTopo}/${nF}</b></span><span class="ar-n" title="furos azimutados">Az <b>${nAz}/${nF}</b></span>` : '<span class="ar-n">sem furos no checklist</span>';
+  const verMetros = localStorage.getItem('perfilagem-realce-metros') === '1';
+  const metrosPerf = verMetros && nF ? furosA.filter(f=>f.perfilado).reduce((t,f)=> t + (typeof metrosPerfilFuro === 'function' ? metrosPerfilFuro(f) : (Number(f.metragem)||0)), 0) : 0;
+  const metrosTxt = verMetros && nF ? `<span class="ar-n ar-met" title="metros perfilados neste realce (profundidade real; sem real, a planejada)">Perfilado <b>${metrosPerf.toLocaleString('pt-BR', { maximumFractionDigits:1 })} m</b></span>` : '';
   const aberto = realcesMaisAbertos.has(a.id);
   return `
     <div class="anel-row ar ar-c ${ativo ? 'ativo' : ''} ${a.foraEstatisticas ? 'fora-estat' : ''} ${a.detonado ? 'detonado' : ''} ${aberto ? 'mais-aberto' : ''}" data-anel-id="${a.id}" data-est="${estA}">
@@ -179,7 +183,7 @@ function htmlLinhaAnel(a, info){
         ${a.nivel ? `<span class="ar-nivel">${escHtml(a.nivel)}</span>` : ''}
         <span class="badge-orientacao ${a.orientacao || 'descendente'}" title="orientação do realce">${a.orientacao === 'ascendente' ? '↑ Asc.' : '↓ Desc.'}</span>
         ${itensA.length ? `<span class="ar-n">${itensA.length} leque${itensA.length===1?'':'s'}</span>` : ''}
-        ${nums}
+        ${nums}${metrosTxt}
         ${realceChecklistCompleto(a.id) ? '<span class="badge-completo" title="todos os leques do checklist estão completos">✓ 100%</span>' : ''}
         ${a.detonado ? '<span class="badge-detonado" title="realce já detonado">💥 Detonado' + (a.detonadoEm ? ' ' + new Date(a.detonadoEm).toLocaleDateString('pt-BR', { day:'2-digit', month:'2-digit' }) : '') + '</span>' : ''}
         ${a.foraEstatisticas ? '<span class="badge-fora" title="não entra em estatísticas nem relatórios">📦 fora das estat.</span>' : ''}
@@ -1575,4 +1579,9 @@ function abrirPreencherMetragens(lequeId){
   }));
   inputs.filter(i=>i.dataset.campo === 'real').forEach(avisar);
   const primeiro = inputs.find(i=>!i.value) || inputs[0]; if(primeiro) primeiro.focus();
+}
+
+function alternarMetrosRealces(on){
+  try{ localStorage.setItem('perfilagem-realce-metros', on ? '1' : '0'); }catch(e){}
+  renderAneisMenu();
 }

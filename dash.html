@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="BlastHole">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=l203">
+<link rel="stylesheet" href="style.css?v=l204">
 
 </head>
 <body>
@@ -320,6 +320,7 @@
             <div class="hint" id="anel-erro" style="color:var(--rust); margin-bottom:8px;"></div>
             <div class="hint" id="anel-filtro-projeto-aviso" style="display:none; margin-bottom:10px;"></div>
             <div class="anel-todos"><span data-botoes-favoritos style="display:contents"></span></div>
+            <label class="ar-opt"><input type="checkbox" id="anel-ver-metros" onchange="alternarMetrosRealces(this.checked)"> Mostrar metragem perfilada em cada realce</label>
             <div class="anel-list" id="anel-list"></div>
           </div>
         </div>
@@ -678,7 +679,7 @@
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="script.js?v=l88"></script>
-<script src="script-leques.js?v=l112"></script>
+<script src="script-leques.js?v=l113"></script>
 <script src="script-checklist.js?v=l141"></script>
 <script src="script-fotos.js?v="></script>
 <script src="script-relatorio-imagem.js?v=l90"></script>
@@ -699,7 +700,7 @@
 <script src="script-relatorio-2d.js?v=1034"></script>
 <script src="script-envios.js?v=21"></script>
 <script src="script-tratamentos-manuais.js?v=1"></script>
-<script src="script-apresentacao.js?v=28"></script>
+<script src="script-apresentacao.js?v=29"></script>
 <script src="script-notas.js?v=3"></script>
 <script src="script-semanal.js?v=l88"></script>
 <script src="script-mensal.js?v=l83"></script>
@@ -745,5 +746,5 @@
     });
   }
 </script>
-</body>
+<script>try{var _c=document.getElementById("anel-ver-metros");if(_c)_c.checked=localStorage.getItem("perfilagem-realce-metros")==="1";}catch(e){}</script></body>
 </html>

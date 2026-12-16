@@ -3596,3 +3596,5 @@ header .readout b{ font-family:var(--mono); font-size:19px; font-weight:700; lin
 .ck-data-lanc.retro #ck-data-lanc-txt{font-weight:700;color:#b85f0f}
 .ck-dt-lin{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0}
 .ck-dt{display:inline-flex;align-items:center;gap:4px;font-size:12px}.ck-dt input{min-height:30px;border-radius:6px;border:1px solid var(--line,#c9c6bf);background:transparent;color:inherit;padding:0 4px}
+
+.ar-opt{display:flex;align-items:center;gap:8px;margin:6px 0 10px;font-size:13px;cursor:pointer}.ar-opt input{width:18px;height:18px}.ar-met b{color:var(--moss,#3f6b2d)}

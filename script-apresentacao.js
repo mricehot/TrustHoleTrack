@@ -117,7 +117,7 @@ function sParadas(n, t){
   const cabO = `<div class="ap-fr ap-ob ap-fr-h"><div>Frente (realce)</div><div>Progresso</div><div>Observação</div></div>`;
   const secP = par.length ? `<div class="ap-sec-t">Frentes paradas</div>${cabP}${linP}` : '';
   const secO = obs.length ? `<div class="ap-sec-t">Realces com observação</div>${cabO}${linO}` : '';
-  const nota = par.length ? `<div class="ap-nota"><b>Aviso:</b> frentes sem perfilagem, topografia, azimute ou tratamento há ${DIAS_PARADA} dias ou mais, contados até hoje (não inclui concluídos ou detonados). Motivos e observações são preenchidos em ✎ Dificuldades e passos.</div>` : '';
+  const nota = par.length ? `<div class="ap-nota"><b>Aviso:</b> frentes sem perfilagem, topografia ou tratamento há ${DIAS_PARADA} dias ou mais, contados até hoje (não inclui concluídos ou detonados). Motivos e observações são preenchidos em ✎ Dificuldades e passos.</div>` : '';
   return moldura(par.length ? 'Frentes paradas' : 'Realces com observação', secP + (dois ? '<div class="ap-div"></div>' : '') + secO + nota, n, t);
 }
 function calcTudo(){
@@ -180,9 +180,9 @@ function sCapa(){
 function kpi(rot, v, un, cor, a, b, rotAnt){ return `<div class="ap-kpi" style="border-top-color:${cor}"><div class="ap-kpi-r">${rot}</div><div class="ap-kpi-v">${num(v)}<small>${un}</small></div><div class="ap-kpi-c">${pill(v, b)} <span>${rotAnt}: ${num(b)}</span></div></div>`; }
 function sProducao(n, t){
   const { P, Q } = ap.d, ra = rotuloAnterior();
-  const ks = kpi('Furos perfilados', P.perf, 'furos', COR.perf, P.perf, Q.perf, ra) + kpi('Furos topografados', P.topo, 'furos', COR.topo, P.topo, Q.topo, ra) + kpi('Furos azimutados', P.az, 'furos', COR.az, P.az, Q.az, ra) + kpi('Metros perfilados', P.metros, 'm', COR.navy, P.metros, Q.metros, ra) + kpi('Leques tratados', P.tratados, 'leques', '#6b5b95', P.tratados, Q.tratados, ra);
-  const leg = `<div class="ap-leg"><i style="background:${COR.perf}"></i>Perfilados <i style="background:${COR.topo}"></i>Topografados <i style="background:${COR.az}"></i>Azimutados</div>`;
-  return moldura('Produção do período', `<div class="ap-kpis">${ks}</div><div class="ap-bloco"><div class="ap-bloco-t">Furos por dia ${leg}</div>${svgBarrasDia(P, [{ k:'perf', cor:COR.perf }, { k:'topo', cor:COR.topo }, { k:'az', cor:COR.az }], 1180, 300)}</div>`, n, t);
+  const ks = kpi('Furos perfilados', P.perf, 'furos', COR.perf, P.perf, Q.perf, ra) + kpi('Furos topografados', P.topo, 'furos', COR.topo, P.topo, Q.topo, ra) + kpi('Metros perfilados', P.metros, 'm', COR.navy, P.metros, Q.metros, ra) + kpi('Leques tratados', P.tratados, 'leques', '#6b5b95', P.tratados, Q.tratados, ra);
+  const leg = `<div class="ap-leg"><i style="background:${COR.perf}"></i>Perfilados <i style="background:${COR.topo}"></i>Topografados</div>`;
+  return moldura('Produção do período', `<div class="ap-kpis">${ks}</div><div class="ap-bloco"><div class="ap-bloco-t">Furos por dia ${leg}</div>${svgBarrasDia(P, [{ k:'perf', cor:COR.perf }, { k:'topo', cor:COR.topo }], 1180, 300)}</div>`, n, t);
 }
 function sMetros(n, t){
   const { P, Q } = ap.d, ra = rotuloAnterior(), mP = Math.round(P.metros), mQ = Math.round(Q.metros);
@@ -191,7 +191,7 @@ function sMetros(n, t){
 }
 function sComparacao(n, t){
   const { P, Q } = ap.d, ra = rotuloAnterior();
-  const linhas = [['Perfilados', 'perf', COR.perf, 'furos'], ['Topografados', 'topo', COR.topo, 'furos'], ['Azimutados', 'az', COR.az, 'furos'], ['Metros perfilados', 'metros', COR.navy, 'm'], ['Leques tratados', 'tratados', '#6b5b95', 'leques'], ['Furos obstruídos', 'obst', COR.ruim, 'furos']]
+  const linhas = [['Perfilados', 'perf', COR.perf, 'furos'], ['Topografados', 'topo', COR.topo, 'furos'], ['Metros perfilados', 'metros', COR.navy, 'm'], ['Leques tratados', 'tratados', '#6b5b95', 'leques'], ['Furos obstruídos', 'obst', COR.ruim, 'furos']]
     .filter(([, k])=> P[k] || Q[k]);
   const barra = (v, mx, cor) => `<div class="ap-bar"><div style="width:${mx ? Math.max(v ? 2 : 0, (v / mx) * 100) : 0}%;background:${cor}"></div><b>${num(v)}</b></div>`;
   const tabela = linhas.length ? linhas.map(([rot, k, cor, un])=>{ const mx = Math.max(P[k], Q[k]); const inv = k === 'obst'; const d = delta(P[k], Q[k]); const cls = inv ? (d.cls === 'up' ? 'down' : d.cls === 'down' ? 'up' : d.cls) : d.cls;
@@ -229,7 +229,7 @@ function sEquipes(n, t){
 }
 function sUteis(n, t){
   const { P, Q, resto, prontos } = ap.d;
-  const uteis = P.dias.filter(d=> doIso(d).getDay() !== 0), tot = d => P.porDia[d].perf + P.porDia[d].topo + P.porDia[d].az;
+  const uteis = P.dias.filter(d=> doIso(d).getDay() !== 0), tot = d => P.porDia[d].perf + P.porDia[d].topo;
   const comProd = P.dias.filter(d=> tot(d) > 0), melhor = comProd.slice().sort((a, b)=> (P.porDia[b].perf + P.porDia[b].topo) - (P.porDia[a].perf + P.porDia[a].topo))[0];
   const media = uteis.length ? (P.perf + P.topo) / uteis.length : 0;
   const motivos = Object.entries(P.motivos).sort((a, b)=> b[1] - a[1]).slice(0, 3).map(([m, q])=> `${esc(m)} (${q})`).join(', ');
@@ -429,7 +429,7 @@ function montarOverlay(){
       <label>⏸ Motivo de cada realce parado <small style="font-weight:400;color:#a3a2b3">(aparece no slide "Frentes paradas")</small></label><div id="ap-ed-mot"></div>
       <label>📝 Observação por realce <small style="font-weight:400;color:#a3a2b3">(só os realces com texto entram no slide "Frentes paradas", em uma seção abaixo. Ex.: realce em 100% porque só os perfilados foram lançados)</small></label><div id="ap-ed-obs"></div>
       <div class="ap-ed-b"><button type="button" id="ap-ed-cancel">Cancelar</button><button type="button" class="ap-pri" id="ap-ed-ok">Salvar</button></div></div></div>
-    <div id="ap-rc"><div class="ap-ed-c"><h3>Realces no avanço das frentes</h3><p>Marque os realces que devem aparecer na página de avanço das frentes. Os totais de metros, topografia e azimute continuam contando todos.</p>
+    <div id="ap-rc"><div class="ap-ed-c"><h3>Realces no avanço das frentes</h3><p>Marque os realces que devem aparecer na página de avanço das frentes. Os totais de metros e topografia continuam contando todos.</p>
       <div class="ap-ed-b" style="justify-content:flex-start;margin:0 0 8px"><button type="button" id="ap-rc-todos">Marcar todos</button><button type="button" id="ap-rc-nenhum">Desmarcar todos</button></div>
       <div id="ap-rc-lista"></div>
       <div class="ap-ed-b"><button type="button" class="ap-pri" id="ap-rc-ok">Pronto</button></div></div></div>
