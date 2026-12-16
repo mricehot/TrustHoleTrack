@@ -91,9 +91,22 @@ function calcFrentes(sc, P){
     const lqs = sc.leques.filter(c=> c.anelId === a.id);
     const tratN = lqs.filter(c=> c.tratado).length, tratP = lqs.filter(c=> c.tratado && dentro(diaDe(c.tratadoEm), P.a, P.b)).length;
     out.push({ tratN, tratP, lq:lqs.length, nome:a.nome, nivel:a.nivel, projeto:a.projeto, detonado:!!a.detonado, total:fs.length, perf:fs.filter(f=> f.perfilado).length, topo:fs.filter(f=> f.topografado).length, obst:fs.filter(f=> f.obstruido).length,
+      metrosP: Math.round(fs.filter(f=> f.perfilado && dentro(diaDe(f.perfiladoEm), P.a, P.b)).reduce((t, f)=> t + metrosPerfilFuro(f), 0) * 10) / 10,
+      ult: (()=>{ let m = ''; fs.forEach(f=>[f.perfiladoEm, f.topografadoEm, f.azimuteEm].forEach(x=>{ const c = x ? diaDe(x) : ''; if(c > m) m = c; })); lqs.forEach(c=>{ const d = c.tratado && c.tratadoEm ? diaDe(c.tratadoEm) : ''; if(d > m) m = d; }); return m; })(),
       pct:g.pct, perfP, topoP, ganho:Math.round(((perfP + topoP) / (2 * fs.length)) * 1000) / 10 });
   });
   return out;
+}
+const DIAS_PARADA = 3;
+function frentesParadas(){
+  const hoje = dataISOLocal(new Date());
+  return ap.d.frentes.filter(f=> !f.detonado && f.pct < 100 && f.ult).map(f=> ({ ...f, dias: Math.floor((new Date(hoje) - new Date(f.ult)) / 86400000) })).filter(f=> f.dias >= DIAS_PARADA).sort((a, b)=> b.dias - a.dias);
+}
+function sParadas(n, t){
+  const lst = frentesParadas().slice(0, 9);
+  const lin = lst.map(f=> `<div class="ap-fr ap-pr"><div class="ap-fr-n"><b>${esc(f.nome)}</b><small>${esc([f.nivel, f.projeto].filter(Boolean).join(' · '))}</small></div><div class="ap-fr-p"><div class="ap-prog"><div style="width:${Math.min(100, f.pct)}%;background:${COR.topo}"></div></div><b>${f.pct}%</b></div><div class="ap-fr-m"><b>${dma(f.ult)}</b><small>última movimentação</small></div><div class="ap-fr-g"><b style="color:${f.dias >= 7 ? COR.ruim : '#a8710a'}">${f.dias} dias</b><small>sem movimento</small></div></div>`).join('');
+  const cab = `<div class="ap-fr ap-pr ap-fr-h"><div>Frente (realce)</div><div>Progresso geral</div><div>Última movimentação</div><div>Parada há</div></div>`;
+  return moldura('Frentes paradas', cab + lin + `<div class="ap-nota"><b>Aviso:</b> frentes lançadas no sistema, sem perfilagem, topografia, azimute ou tratamento há ${DIAS_PARADA} dias ou mais, contados até hoje. Não inclui realces concluídos ou detonados.</div>`, n, t);
 }
 function calcTudo(){
   const sc = escopo(ap.proj), P = calcPeriodo(sc, ap.ini, ap.fim), [pa, pb] = faixaAnterior(), Q = calcPeriodo(sc, pa, pb);
@@ -187,8 +200,9 @@ function slidesFrentes(n0, t){
       <div class="ap-fr-p"><div class="ap-prog"><div style="width:${Math.min(100, f.pct)}%;background:${cor}"></div></div><b>${f.pct}%</b></div>
       <div class="ap-fr-c"><span style="color:${COR.perf}">Perf.</span> ${f.perf}/${f.total}<br><span style="color:${COR.topo}">Topo.</span> ${f.topo}/${f.total}</div>
       <div class="ap-fr-t"><b>${f.tratN}/${f.lq}</b><small>${f.tratP ? '+' + f.tratP + ' no período' : 'leques tratados'}</small></div>
+      <div class="ap-fr-m"><b>${f.metrosP > 0 ? num(f.metrosP) + ' m' : '—'}</b><small>perfilados</small></div>
       <div class="ap-fr-g"><b>${f.ganho > 0 ? '+' + num(f.ganho) + ' p.p.' : '—'}</b><small>${f.perfP} perf. · ${f.topoP} topo.</small></div></div>`; }).join('');
-    const cab = `<div class="ap-fr ap-fr-h"><div>Frente (realce)</div><div>Progresso geral</div><div>Furos feitos</div><div>Leques tratados</div><div>Avanço no período</div></div>`;
+    const cab = `<div class="ap-fr ap-fr-h"><div>Frente (realce)</div><div>Progresso geral</div><div>Furos feitos</div><div>Leques tratados</div><div>Metros no período</div><div>Avanço no período</div></div>`;
     const rod = `<div class="ap-nota">${concl ? `${concl} frente(s) já concluída(s) ou sem pendência não aparecem aqui. ` : ''}<b>Aviso:</b> esta página considera apenas os realces lançados no sistema.</div>`;
     return moldura(`Avanço das frentes${pg.length > 1 ? ` (${k + 1}/${pg.length})` : ''}`, lst.length ? cab + lin + rod : '<div class="ap-vazio">Nenhuma frente com furos no checklist.</div>' + rod, n0 + k, t);
   });
@@ -286,11 +300,12 @@ function montarSlides(editavel){
   if(!ap.d) calcTudo();
   const eq = null, fr = slidesFrentes(0, 0); // "Produção por equipe" foi retirada da apresentação
   const comFinal = editavel || temTxt(lerTxt());
-  const total = 1 + 3 + fr.length + (comFinal ? 1 : 0);
+  const par = frentesParadas().length > 0, total = 1 + 3 + fr.length + (par ? 1 : 0) + (comFinal ? 1 : 0);
   const out = [sCapa()];
   out.push(sProducao(2, total), sComparacao(3, total), sMetros(4, total));
   slidesFrentes(5, total).forEach(h=> out.push(h));
   let n = 5 + fr.length;
+  if(par){ out.push(sParadas(n, total)); n++; }
   // "Produção por equipe" e "Informações úteis" foram retiradas da apresentação
   if(comFinal) out.push(sFinal(n, total));
   return out;
@@ -335,12 +350,12 @@ const CSS = `
 .ap-bar{display:flex;align-items:center;gap:8px;height:22px;margin:2px 0}.ap-bar div{height:16px;border-radius:4px;min-width:0}.ap-bar b{font-size:15px}
 .ap-cmp-b{min-width:0}.ap-frase{margin-top:12px;font-size:17px;line-height:1.4;background:#f4f4f8;border-radius:10px;padding:12px 14px}
 .ap-vazio{padding:50px;text-align:center;color:#565668;font-size:20px}
-.ap-fr{display:grid;grid-template-columns:290px 1fr 130px 140px 170px;gap:16px;align-items:center;padding:9px 0;border-bottom:1px solid #eee}
-.ap-fr-h{font-size:13px;font-weight:700;color:#565668;text-transform:uppercase;letter-spacing:1px;padding-bottom:6px}
+.ap-fr{display:grid;grid-template-columns:260px 1fr 118px 118px 118px 150px;gap:14px;align-items:center;padding:9px 0;border-bottom:1px solid #eee}
+.ap-pr{grid-template-columns:300px 1fr 190px 150px}.ap-fr-h{font-size:13px;font-weight:700;color:#565668;text-transform:uppercase;letter-spacing:1px;padding-bottom:6px}
 .ap-fr-n{min-width:0}.ap-fr-n b{font-size:19px;display:block;overflow-wrap:anywhere;line-height:1.15}.ap-fr-t b{font-size:20px;display:block;color:#6b5b95}.ap-fr-t small{color:#565668;font-size:13px}.ap-fr-n small{color:#565668;font-size:13px}
 .ap-fr-p{display:flex;align-items:center;gap:10px}.ap-fr-p b{font-size:22px;min-width:56px;text-align:right}
 .ap-prog{flex:1;height:20px;background:#ececf2;border-radius:10px;overflow:hidden}.ap-prog div{height:100%;border-radius:10px}
-.ap-fr-c{font-size:15px;line-height:1.5}.ap-fr-g b{font-size:20px;display:block;color:#2f7d32}.ap-fr-g small{color:#565668;font-size:13px}
+.ap-fr-m b{font-size:20px;display:block;color:#191231}.ap-fr-m small{color:#565668;font-size:13px}.ap-fr-c{font-size:15px;line-height:1.5}.ap-fr-g b{font-size:20px;display:block;color:#2f7d32}.ap-fr-g small{color:#565668;font-size:13px}
 .ap-nota{margin-top:12px;font-size:14px;color:#565668;font-style:italic}
 .ap-eq{display:grid;grid-template-columns:230px 1fr 300px;gap:16px;align-items:center;padding:12px 0;border-bottom:1px solid #eee}
 .ap-eq-n{font-size:22px;font-weight:700;display:flex;align-items:center;gap:10px}.ap-eq-n i{width:16px;height:16px;border-radius:4px}
