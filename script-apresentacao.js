@@ -44,7 +44,7 @@ function faixaAnterior(){
 
 // ---------------- dados ----------------
 function escopo(proj){
-  const an = aneis.filter(a=> !a.foraEstatisticas && (!proj || a.projeto === proj) && !ap.excl.includes(a.id));
+  const an = aneis.filter(a=> !a.foraEstatisticas && (!proj || a.projeto === proj) );
   const idsAn = new Set(an.map(a=> a.id));
   const leques = checklistLeques.filter(c=> idsAn.has(c.anelId));
   const idsLq = new Set(leques.map(c=> c.id));
@@ -82,6 +82,7 @@ function calcFrentes(sc, P){
   const lqPorAnel = new Map(); sc.leques.forEach(c=>{ if(!lqPorAnel.has(c.anelId)) lqPorAnel.set(c.anelId, new Set()); lqPorAnel.get(c.anelId).add(c.id); });
   const out = [];
   sc.an.forEach(a=>{
+    if(ap.excl.includes(a.id)) return; // realce escondido: some só desta página; os totais continuam contando
     const ids = lqPorAnel.get(a.id); if(!ids) return;
     const fs = sc.furos.filter(f=> ids.has(f.checklistLequeId)); if(!fs.length) return;
     const g = progressoGeralFuros(fs);
@@ -339,7 +340,7 @@ function montarOverlay(){
     <label>De<input type="date" id="ap-ini"></label><label>Até<input type="date" id="ap-fim"></label>
     <button type="button" id="ap-mais" title="avança um período">▶</button>
     <label>Projeto da apresentação<select id="ap-proj"><option value="">Todos</option>${projs.map(p=> `<option value="${esc(p)}">${esc(p)}</option>`).join('')}</select></label>
-    <button type="button" id="ap-rc-btn" title="escolher quais realces aparecem na apresentação">☑ Realces</button>
+    <button type="button" id="ap-rc-btn" title="escolher quais realces aparecem na página de avanço das frentes">☑ Realces</button>
     <span class="ap-esp"></span>
     <button type="button" id="ap-txt" title="escrever as dificuldades, as oportunidades de alinhamento e os próximos passos">✎ Dificuldades e passos</button>
     <button type="button" id="ap-tela" title="tela cheia (F)">⛶ Tela cheia</button>
@@ -351,7 +352,7 @@ function montarOverlay(){
       <label for="ap-ed-acoes">💡 Oportunidades de alinhamento com a operação</label><textarea id="ap-ed-acoes"></textarea>
       <label for="ap-ed-passos">🎯 Próximos passos da equipe</label><textarea id="ap-ed-passos"></textarea>
       <div class="ap-ed-b"><button type="button" id="ap-ed-cancel">Cancelar</button><button type="button" class="ap-pri" id="ap-ed-ok">Salvar</button></div></div></div>
-    <div id="ap-rc"><div class="ap-ed-c"><h3>Realces da apresentação</h3><p>Marque os realces que devem aparecer. Vale para os números, o avanço das frentes e o PDF.</p>
+    <div id="ap-rc"><div class="ap-ed-c"><h3>Realces no avanço das frentes</h3><p>Marque os realces que devem aparecer na página de avanço das frentes. Os totais de metros, topografia e azimute continuam contando todos.</p>
       <div class="ap-ed-b" style="justify-content:flex-start;margin:0 0 8px"><button type="button" id="ap-rc-todos">Marcar todos</button><button type="button" id="ap-rc-nenhum">Desmarcar todos</button></div>
       <div id="ap-rc-lista"></div>
       <div class="ap-ed-b"><button type="button" class="ap-pri" id="ap-rc-ok">Pronto</button></div></div></div>
