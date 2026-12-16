@@ -205,7 +205,7 @@ function slidesFrentes(n0, t){
   const { frentes } = ap.d;
   const ativas = frentes.filter(f=> (f.perfP + f.topoP + f.tratP) > 0 || (f.pct < 100 && !f.detonado)).sort((a, b)=> (b.perfP + b.topoP + b.tratP) - (a.perfP + a.topoP + a.tratP) || b.pct - a.pct);
   const concl = frentes.length - ativas.length;
-  const pg = []; for(let i = 0; i < ativas.length; i += 7) pg.push(ativas.slice(i, i + 7));
+  const pg = []; for(let i = 0; i < ativas.length; i += 6) pg.push(ativas.slice(i, i + 6));
   if(!pg.length) pg.push([]);
   return pg.map((lst, k)=>{
     const lin = lst.map(f=>{ const cor = f.pct >= 100 ? COR.bom : COR.topo; return `<div class="ap-fr"><div class="ap-fr-n"><b>${esc(f.nome)}</b><small>${esc([f.nivel, f.projeto].filter(Boolean).join(' · '))}${f.detonado ? ' · 💥 detonado' : ''}</small></div>
@@ -218,6 +218,25 @@ function slidesFrentes(n0, t){
     const rod = `<div class="ap-nota">${concl ? `${concl} frente(s) já concluída(s) ou sem pendência não aparecem aqui. ` : ''}<b>Aviso:</b> esta página considera apenas os realces lançados no sistema.</div>`;
     return moldura(`Avanço das frentes${pg.length > 1 ? ` (${k + 1}/${pg.length})` : ''}`, lst.length ? cab + lin + rod : '<div class="ap-vazio">Nenhuma frente com furos no checklist.</div>' + rod, n0 + k, t);
   });
+}
+function lqRot(c){ return ((typeof PREFIXO !== 'undefined' && PREFIXO[c.tipo]) || 'LQ') + c.numero; }
+function realcesTratados(){
+  const { sc, P } = ap.d;
+  return sc.an.map(a=>{
+    const lqs = sc.leques.filter(c=> c.anelId === a.id);
+    const noPer = lqs.filter(c=> c.tratado && dentro(diaDe(c.tratadoEm), P.a, P.b));
+    const r = { dias:P.dias, porDia:{} }; P.dias.forEach(d=> r.porDia[d] = { trat:0 });
+    noPer.forEach(c=>{ r.porDia[diaDe(c.tratadoEm)].trat++; });
+    return { a, lqs, noPer, r, total:lqs.length, tratTot:lqs.filter(c=> c.tratado).length };
+  }).filter(x=> x.noPer.length).sort((x, y)=> y.noPer.length - x.noPer.length || String(x.a.nome).localeCompare(String(y.a.nome)));
+}
+function sTratadosRealce(x, n, t){
+  const { a, noPer, r, total, tratTot } = x, ra = rotuloAnterior();
+  const pct = total ? Math.round((tratTot / total) * 100) : 0;
+  const ks = `<div class="ap-kpis ap-kpis3"><div class="ap-kpi" style="border-top-color:#6b5b95"><div class="ap-kpi-r">Tratados no período</div><div class="ap-kpi-v">${noPer.length}<small>leques</small></div></div><div class="ap-kpi" style="border-top-color:${COR.topo}"><div class="ap-kpi-r">Tratados no realce</div><div class="ap-kpi-v">${tratTot}/${total}<small>leques</small></div></div><div class="ap-kpi" style="border-top-color:${pct >= 100 ? COR.bom : COR.topo}"><div class="ap-kpi-r">Realce tratado</div><div class="ap-kpi-v">${pct}<small>%</small></div></div></div>`;
+  const lst = noPer.slice().sort((p, q)=> String(p.tratadoEm).localeCompare(String(q.tratadoEm))).map(c=> `<span class="ap-lqchip"><b>${esc(lqRot(c))}</b> ${dma(diaDe(c.tratadoEm))}</span>`).join('');
+  const graf = `<div class="ap-bloco"><div class="ap-bloco-t">Leques tratados por dia <div class="ap-leg"><i style="background:#6b5b95"></i>Tratados</div></div>${svgBarrasDia(r, [{ k:'trat', cor:'#6b5b95' }], 1180, 250)}</div><div class="ap-lqs">${lst}</div>`;
+  return moldura(`Leques tratados · ${esc(a.nome)}`, ks + graf, n, t);
 }
 function sEquipes(n, t){
   const { P, sc } = ap.d ? { P:ap.d.P, sc:ap.d.sc } : {};
@@ -314,11 +333,12 @@ function montarSlides(editavel){
   if(!ap.d) calcTudo();
   const eq = null, fr = slidesFrentes(0, 0); // "Produção por equipe" foi retirada da apresentação
   const comFinal = editavel || temTxt(lerTxt());
-  const par = frentesParadas().length > 0 || realcesComObs().length > 0, total = 1 + 3 + fr.length + (par ? 1 : 0) + (comFinal ? 1 : 0);
+  const par = frentesParadas().length > 0 || realcesComObs().length > 0, trs = realcesTratados(), total = 1 + 3 + fr.length + trs.length + (par ? 1 : 0) + (comFinal ? 1 : 0);
   const out = [sCapa()];
   out.push(sProducao(2, total), sComparacao(3, total), sMetros(4, total));
   slidesFrentes(5, total).forEach(h=> out.push(h));
   let n = 5 + fr.length;
+  trs.forEach(x=>{ out.push(sTratadosRealce(x, n, total)); n++; });
   if(par){ out.push(sParadas(n, total)); n++; }
   // "Produção por equipe" e "Informações úteis" foram retiradas da apresentação
   if(comFinal) out.push(sFinal(n, total));
@@ -351,7 +371,7 @@ const CSS = `
 .ap-capa-txt{position:absolute;left:110px;top:190px;right:80px}.ap-capa-pre{font-size:18px;letter-spacing:4px;color:#ff8a70;font-weight:700}
 .ap-capa-h{font-size:74px;font-weight:800;margin:14px 0 6px}.ap-capa-p{font-size:42px;color:#fff;font-weight:300}.ap-capa-s{font-size:22px;color:#cfcde0;margin-top:22px}
 .ap-capa-pe{position:absolute;left:110px;bottom:40px;font-size:15px;color:#a3a2b3}
-.ap-kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
+.ap-kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}.ap-kpis3{grid-template-columns:repeat(3,1fr)}.ap-lqs{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.ap-lqchip{border:1px solid #e0e0e7;border-radius:8px;padding:5px 10px;font-size:15px;background:#f4f4f8}.ap-lqchip b{color:#6b5b95}
 .ap-kpi{border:1px solid #e0e0e7;border-top:6px solid;border-radius:10px;padding:10px 12px;background:#fff}
 .ap-kpi-r{font-size:15px;color:#565668;font-weight:600}.ap-kpi-v{font-size:46px;font-weight:800;line-height:1.1}.ap-kpi-v small{font-size:16px;font-weight:600;color:#565668;margin-left:6px}
 .ap-kpi-c{font-size:12px;color:#565668;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
