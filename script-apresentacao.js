@@ -202,21 +202,20 @@ function sComparacao(n, t){
   return moldura(`Comparação com ${artAnt()} ${ra}`, `<div class="ap-cmp"><div class="ap-cmp-esq"><div class="ap-leg"><i style="background:${COR.navy}"></i>Período atual <i style="background:${COR.ant}"></i>${ra[0].toUpperCase() + ra.slice(1)} (${dm(Q.a)} a ${dm(Q.b)})</div>${tabela}</div><div class="ap-cmp-dir"><div class="ap-bloco-t">Furos por dia (perfilados + topografados)</div>${svgLinhas(P, Q, 560, 270)}<div class="ap-leg"><i style="background:${COR.navy}"></i>Atual <i style="background:${COR.ant}"></i>${ra[0].toUpperCase() + ra.slice(1)}</div><div class="ap-frase">${frase}</div></div></div>`, n, t);
 }
 function slidesFrentes(n0, t){
-  const { frentes } = ap.d;
-  const ativas = frentes.filter(f=> (f.perfP + f.topoP + f.tratP) > 0 || (f.pct < 100 && !f.detonado)).sort((a, b)=> (b.perfP + b.topoP + b.tratP) - (a.perfP + a.topoP + a.tratP) || b.pct - a.pct);
+  const pT = f=> f.lq ? Math.round((f.tratN / f.lq) * 100) : 0;
+  const frentes = ap.d.frentes.map(f=> ({ ...f, pT:pT(f) }));
+  const ativas = frentes.filter(f=> (f.tratP + (f.metrosP > 0 ? 1 : 0)) > 0 || (f.pT < 100 && !f.detonado)).sort((a, b)=> b.tratP - a.tratP || b.metrosP - a.metrosP || b.pT - a.pT);
   const concl = frentes.length - ativas.length;
   const pg = []; for(let i = 0; i < ativas.length; i += 6) pg.push(ativas.slice(i, i + 6));
   if(!pg.length) pg.push([]);
   return pg.map((lst, k)=>{
-    const lin = lst.map(f=>{ const cor = f.pct >= 100 ? COR.bom : COR.topo; return `<div class="ap-fr"><div class="ap-fr-n"><b>${esc(f.nome)}</b><small>${esc([f.nivel, f.projeto].filter(Boolean).join(' · '))}${f.detonado ? ' · 💥 detonado' : ''}</small></div>
-      <div class="ap-fr-p"><div class="ap-prog"><div style="width:${Math.min(100, f.pct)}%;background:${cor}"></div></div><b>${f.pct}%</b></div>
-      <div class="ap-fr-c"><span style="color:${COR.perf}">Perf.</span> ${f.perf}/${f.total}<br><span style="color:${COR.topo}">Topo.</span> ${f.topo}/${f.total}</div>
+    const lin = lst.map(f=>{ const cor = f.pT >= 100 ? COR.bom : COR.topo; return `<div class="ap-fr ap-fa"><div class="ap-fr-n"><b>${esc(f.nome)}</b><small>${esc([f.nivel, f.projeto].filter(Boolean).join(' · '))}${f.detonado ? ' · 💥 detonado' : ''}</small></div>
+      <div class="ap-fr-p"><div class="ap-prog"><div style="width:${Math.min(100, f.pT)}%;background:${cor}"></div></div><b>${f.pT}%</b></div>
       <div class="ap-fr-t"><b>${f.tratN}/${f.lq}</b><small>${f.tratP ? '+' + f.tratP + ' no período' : 'leques tratados'}</small></div>
-      <div class="ap-fr-m"><b>${f.metrosP > 0 ? num(f.metrosP) + ' m' : '—'}</b><small>perfilados</small></div>
-      <div class="ap-fr-g"><b>${f.ganho > 0 ? '+' + num(f.ganho) + '%' : '—'}</b><small>${f.ganho > 0 ? 'do realce concluído<br>' : ''}${f.perfP} perf. · ${f.topoP} topo.</small></div></div>`; }).join('');
-    const cab = `<div class="ap-fr ap-fr-h"><div>Frente (realce)</div><div>Progresso geral</div><div>Furos feitos</div><div>Leques tratados</div><div>Metros no período</div><div>Avanço no período<br><span style="font-weight:500;font-size:.8em">(% do realce)</span></div></div>`;
+      <div class="ap-fr-m"><b>${f.metrosP > 0 ? num(f.metrosP) + ' m' : '—'}</b><small>perfilados</small></div></div>`; }).join('');
+    const cab = `<div class="ap-fr ap-fa ap-fr-h"><div>Frente (realce)</div><div>Leques tratados (% do realce)</div><div>Leques tratados</div><div>Metros no período</div></div>`;
     const rod = `<div class="ap-nota">${concl ? `${concl} frente(s) já concluída(s) ou sem pendência não aparecem aqui. ` : ''}<b>Aviso:</b> esta página considera apenas os realces lançados no sistema.</div>`;
-    return moldura(`Avanço das frentes${pg.length > 1 ? ` (${k + 1}/${pg.length})` : ''}`, lst.length ? cab + lin + rod : '<div class="ap-vazio">Nenhuma frente com furos no checklist.</div>' + rod, n0 + k, t);
+    return moldura(`Avanço das frentes${pg.length > 1 ? ` (${k + 1}/${pg.length})` : ''}`, lst.length ? cab + lin + rod : '<div class="ap-vazio">Nenhuma frente com leques no checklist.</div>' + rod, n0 + k, t);
   });
 }
 function lqRot(c){ return ((typeof PREFIXO !== 'undefined' && PREFIXO[c.tipo]) || 'LQ') + c.numero; }
@@ -386,7 +385,7 @@ const CSS = `
 .ap-cmp-b{min-width:0}.ap-frase{margin-top:12px;font-size:17px;line-height:1.4;background:#f4f4f8;border-radius:10px;padding:12px 14px}
 .ap-vazio{padding:50px;text-align:center;color:#565668;font-size:20px}
 .ap-fr{display:grid;grid-template-columns:260px 1fr 118px 118px 118px 150px;gap:14px;align-items:center;padding:9px 0;border-bottom:1px solid #eee}
-.ap-pr{grid-template-columns:230px 150px 140px 110px 1fr;gap:14px}.ap-ob{grid-template-columns:230px 150px 1fr;gap:14px}.ap-sec-t{font-size:18px;font-weight:800;color:#191231;margin:2px 0 4px}.ap-div{height:0;border-top:3px solid #d9d7e6;margin:14px 0 10px}.ap-fr-mo{font-size:16px;line-height:1.3;color:#191231}.ap-fr-mo.vz{color:#9a99aa;font-style:italic}.ap-fr-h{font-size:13px;font-weight:700;color:#565668;text-transform:uppercase;letter-spacing:1px;padding-bottom:6px}
+.ap-fa{grid-template-columns:300px 1fr 170px 170px;gap:18px}.ap-pr{grid-template-columns:230px 150px 140px 110px 1fr;gap:14px}.ap-ob{grid-template-columns:230px 150px 1fr;gap:14px}.ap-sec-t{font-size:18px;font-weight:800;color:#191231;margin:2px 0 4px}.ap-div{height:0;border-top:3px solid #d9d7e6;margin:14px 0 10px}.ap-fr-mo{font-size:16px;line-height:1.3;color:#191231}.ap-fr-mo.vz{color:#9a99aa;font-style:italic}.ap-fr-h{font-size:13px;font-weight:700;color:#565668;text-transform:uppercase;letter-spacing:1px;padding-bottom:6px}
 .ap-fr-n{min-width:0}.ap-fr-n b{font-size:19px;display:block;overflow-wrap:anywhere;line-height:1.15}.ap-fr-t b{font-size:20px;display:block;color:#6b5b95}.ap-fr-t small{color:#565668;font-size:13px}.ap-fr-n small{color:#565668;font-size:13px}
 .ap-fr-p{display:flex;align-items:center;gap:10px}.ap-fr-p b{font-size:22px;min-width:56px;text-align:right}
 .ap-prog{flex:1;height:20px;background:#ececf2;border-radius:10px;overflow:hidden}.ap-prog div{height:100%;border-radius:10px}
