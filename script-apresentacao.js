@@ -521,6 +521,8 @@ async function baixarPdf(){
     const pdf = new window.jspdf.jsPDF({ orientation:'landscape', unit:'px', format:[W, H], hotfix:['px_scaling'], compress:true });
     for(let i = 0; i < sl.length; i++){
       off.innerHTML = sl[i];
+      await Promise.all([...off.querySelectorAll('img')].map(im=> im.decode ? im.decode().catch(()=>{}) : (im.complete ? 0 : new Promise(r=>{ im.onload = im.onerror = r; }))));
+      await new Promise(r=> requestAnimationFrame(()=> requestAnimationFrame(r)));
       const canvas = await html2canvas(off.firstElementChild, { scale:1.5, backgroundColor:'#ffffff', width:W, height:H, windowWidth:W });
       if(i) pdf.addPage([W, H], 'landscape');
       pdf.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, W, H);
