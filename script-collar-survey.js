@@ -162,7 +162,7 @@ async function csLerArquivo(input){
     if(linhas.length < 2){ csRelato('<p class="cs-erro">Arquivo vazio ou sem linhas de dados.</p>'); return; }
     const cab = linhas[0], mc = csMapaColunas(cab), dados = linhas.slice(1);
     if(mc.id == null){ csRelato(`<p class="cs-erro">Não achei a coluna do furo. Use um destes nomes no cabeçalho: ID_Furo, Furo ou HoleID. Colunas lidas: ${escHtml(cab.join(', '))}.</p>`); return; }
-    if(csModoImport === 'collar' && mc.az != null && typeof escolherEquipeProducao === 'function'){ const eqz = await escolherEquipeProducao('az', dados.length); if(!eqz){ csRelato('<p class="cs-erro">Importação cancelada: a equipe do azimute não foi escolhida.</p>'); return; } if(eqz !== 'sem'){ try{ localStorage.setItem(EQUIPE_MARCAR_KEY, eqz); }catch(e){} } }
+    window.importandoSurvey = true; // dados vindos do tratamento (CSV): não atribuem equipe de produção
     const naoAchou = new Set(), ambig = new Set(); let atualizados = 0, pontos = 0, ignorados = 0;
     const tocados = new Set();
     if(csModoImport === 'collar'){
@@ -194,7 +194,7 @@ async function csLerArquivo(input){
     const resumo = csModoImport === 'collar' ? `${atualizados} furo(s) atualizado(s)` : `${pontos} ponto(s) de survey em ${tocados.size} furo(s)` + (ignorados ? ` · ${ignorados} linha(s) ignorada(s) (repetidas ou sem valores)` : '');
     renderCollarSurvey();
     csRelato(`<p class="cs-ok">✓ ${resumo}.</p>` + (naoAchou.size ? `<p class="cs-erro">${naoAchou.size} ID(s) não encontrados neste sistema: ${escHtml(Array.from(naoAchou).slice(0, 30).join(', '))}${naoAchou.size > 30 ? '…' : ''}. Confira se o realce selecionado é o certo e se o ID está como SL01-F01.</p>` : ''));
-  }catch(e){ csRelato(`<p class="cs-erro">Não consegui ler o arquivo: ${escHtml(e.message || e)}</p>`); }
+  }catch(e){ csRelato(`<p class="cs-erro">Não consegui ler o arquivo: ${escHtml(e.message || e)}</p>`); }finally{ window.importandoSurvey = false; }
 }
 
 // ---- exportação padronizada ----
