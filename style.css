@@ -3603,7 +3603,7 @@ header .readout b{ font-family:var(--mono); font-size:19px; font-weight:700; lin
 .lm-lista{display:flex;flex-direction:column;gap:6px}
 .lm-item{display:flex;gap:10px;align-items:flex-start;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
 .lm-item.fixado{border-color:var(--steel)}.lm-item.feito{opacity:.6}.lm-item.feito b{text-decoration:line-through}
-.lm-ck{flex:0 0 28px;width:28px;height:28px;min-height:28px;padding:0;border-radius:8px;border:2px solid var(--steel);background:transparent;color:#fff;font-weight:800;cursor:pointer;line-height:1}
+.lm-ck{flex:0 0 28px;width:28px;height:28px!important;min-height:0!important;align-self:flex-start;padding:0;border-radius:8px;border:2px solid var(--steel);background:transparent;color:#fff;font-weight:800;cursor:pointer;line-height:1}
 .lm-item.feito .lm-ck{background:var(--moss,#3f6b2d);border-color:var(--moss,#3f6b2d)}
 .lm-corpo{flex:1;min-width:0;cursor:pointer;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
 .lm-corpo b{font-size:15px}.lm-corpo small{color:var(--muted,#7b7a88)}
