@@ -162,6 +162,7 @@ async function csLerArquivo(input){
     if(linhas.length < 2){ csRelato('<p class="cs-erro">Arquivo vazio ou sem linhas de dados.</p>'); return; }
     const cab = linhas[0], mc = csMapaColunas(cab), dados = linhas.slice(1);
     if(mc.id == null){ csRelato(`<p class="cs-erro">Não achei a coluna do furo. Use um destes nomes no cabeçalho: ID_Furo, Furo ou HoleID. Colunas lidas: ${escHtml(cab.join(', '))}.</p>`); return; }
+    if(csModoImport === 'collar' && mc.az != null && typeof escolherEquipeProducao === 'function'){ const eqz = await escolherEquipeProducao('az', dados.length); if(!eqz){ csRelato('<p class="cs-erro">Importação cancelada: a equipe do azimute não foi escolhida.</p>'); return; } if(eqz !== 'sem'){ try{ localStorage.setItem(EQUIPE_MARCAR_KEY, eqz); }catch(e){} } }
     const naoAchou = new Set(), ambig = new Set(); let atualizados = 0, pontos = 0, ignorados = 0;
     const tocados = new Set();
     if(csModoImport === 'collar'){

@@ -383,6 +383,10 @@ async function aplicarLoteChecklist(acao, idsExplicitos){
   const leques = ids.map(id=> checklistLeques.find(c=>c.id===id)).filter(Boolean);
   if(!leques.length) return;
   if(acao === 'limpar' && !(await confirmDialog(`Limpar as marcas de perfilagem e topografia de ${leques.length} leque(s)?`, 'Limpar'))) return;
+  if(acao !== 'limpar' && precisaEscolherEquipe('lote')){
+    const nF = leques.reduce((t, c)=> t + checklistFurosDoLeque(c.id).filter(f=> !f.obstruido && !(acao === 'perfilado' ? f.perfilado : f.topografado)).length, 0);
+    return comEquipeProducao(acao === 'perfilado' ? 'perf' : 'topo', nF, 'lote', ()=> aplicarLoteChecklist(acao, idsExplicitos));
+  }
 
   const agora = agoraLanc();
   const snapLeques = [], snapFuros = [];
@@ -1242,18 +1246,25 @@ function restaurarFormChecklist(){
 }
 restaurarFormChecklist();
 
-// Sem equipe escolhida (nem fixa) e o projeto tem equipes: pergunta de quem é a marcação antes de marcar.
-function precisaEscolherEquipe(){
+// Produção por equipe: TODA marcação de perfilagem, topografia ou azimute pergunta que equipe produziu (se o projeto tem equipes).
+// A equipe escolhida fica gravada no furo e é a sugerida na próxima vez.
+const equipePerguntada = new Set();
+const ROT_PROD = { perf:'perfilagem', topo:'topografia', az:'azimute' };
+function precisaEscolherEquipe(chave){
   if(typeof equipesDoProjeto !== 'function' || typeof equipeDeMarcacao !== 'function') return false;
-  return equipesDoProjeto().length > 0 && !equipeDeMarcacao();
+  return equipesDoProjeto().length > 0 && !equipePerguntada.has(chave || '');
 }
-function escolherEquipeDialog(){
+// Resolve com o id da equipe, null se cancelou, ou 'sem' quando o projeto não tem equipes (segue sem perguntar).
+function escolherEquipeProducao(tipo, qtd){
   return new Promise(resolve=>{
-    const root = document.getElementById('modal-root'), lista = equipesDoProjeto();
-    root.innerHTML = `<div class="modal-overlay" id="modal-overlay"><div class="modal-box" role="dialog" aria-modal="true" aria-label="Escolher equipe">
-      <p style="font-weight:700;margin:0 0 4px">Quem está marcando?</p>
-      <p class="hint" style="margin:0 0 12px">Escolha a equipe. As próximas marcações deste aparelho ficam com ela (dá para trocar no topo do checklist).</p>
-      <div class="eq-escolha">${lista.map(e=>`<button type="button" class="steel" data-id="${e.id}" style="width:100%;margin-bottom:8px;text-align:left"><b>${escHtml(e.nome)}</b>${e.integrantes ? ' <small>' + escHtml(e.integrantes) + '</small>' : ''}</button>`).join('')}</div>
+    const lista = typeof equipesDoProjeto === 'function' ? equipesDoProjeto() : [];
+    if(!lista.length){ resolve('sem'); return; }
+    const root = document.getElementById('modal-root'), sugerida = (typeof equipeDeMarcacao === 'function') ? equipeDeMarcacao() : null;
+    const o = ROT_PROD[tipo] || 'produção', qt = qtd > 1 ? ` (${qtd} furos)` : '';
+    root.innerHTML = `<div class="modal-overlay" id="modal-overlay"><div class="modal-box" role="dialog" aria-modal="true" aria-label="Equipe da ${o}">
+      <p style="font-weight:700;margin:0 0 4px">Qual equipe fez ${tipo === 'az' ? 'o' : 'a'} ${o}?${qt}</p>
+      <p class="hint" style="margin:0 0 12px">A produção fica registrada nessa equipe. ${sugerida ? 'A última escolhida está destacada.' : ''}</p>
+      <div class="eq-escolha">${lista.map(e=>`<button type="button" class="${e.id === sugerida ? 'steel' : 'ghost'}" data-id="${e.id}" style="width:100%;margin-bottom:8px;text-align:left;min-height:52px"><b>${escHtml(e.nome)}</b>${e.integrantes ? ' <small>' + escHtml(e.integrantes) + '</small>' : ''}${e.id === sugerida ? ' <small>· última escolhida</small>' : ''}</button>`).join('')}</div>
       <div class="modal-actions"><button class="ghost" id="modal-cancelar">Cancelar</button></div></div></div>`;
     const fechar = v=>{ root.innerHTML = ''; resolve(v); };
     root.querySelectorAll('.eq-escolha button').forEach(b=> b.addEventListener('click', ()=> fechar(b.dataset.id)));
@@ -1261,12 +1272,17 @@ function escolherEquipeDialog(){
     document.getElementById('modal-overlay').addEventListener('click', e=>{ if(e.target.id === 'modal-overlay') fechar(null); });
   });
 }
-async function pedirEquipeEDepois(fn, id){
+// Pergunta a equipe e, se escolher, roda fn já com essa equipe valendo para a marcação.
+async function comEquipeProducao(tipo, qtd, chave, fn){
+  if(!precisaEscolherEquipe(chave)) return fn();
   renderChecklist(); // devolve o checkbox ao estado anterior enquanto pergunta
-  const eq = await escolherEquipeDialog(); if(!eq) return;
-  escolherEquipeParaMarcar(eq);
-  fn(id);
+  const eq = await escolherEquipeProducao(tipo, qtd);
+  if(!eq) return;
+  if(eq !== 'sem'){ try{ localStorage.setItem(EQUIPE_MARCAR_KEY, eq); }catch(e){} }
+  equipePerguntada.add(chave);
+  try{ return fn(); } finally{ equipePerguntada.delete(chave); }
 }
+async function pedirEquipeEDepois(fn, id, tipo){ return comEquipeProducao(tipo || 'perf', 1, (tipo || 'perf') + ':' + id, ()=> fn(id)); }
 // Aviso de equipe errada: marcar um leque que é de outra equipe pede confirmação.
 function equipeDivergente(f, tipo){
   const minha = (typeof equipeDeMarcacao === 'function') ? equipeDeMarcacao() : null;
@@ -1338,7 +1354,7 @@ function toggleChecklistLeque(id){
   if(checklistFuros.some(f=>f.checklistLequeId===id)){ showToast('O leque marca sozinho quando todos os furos estão perfilados.', { tipo:'aviso' }); renderChecklist(); return; }
   if(c.perfilado && !podeDesmarcar(c.perfiladoPor, c.equipePerfId)){ avisarSoQuemMarcou(c.perfiladoPor, c.equipePerfId); return; }
   if(c.perfilado && lequeConcluidoTravado(c.id)){ avisarLequeTravado(); return; }
-  if(!c.perfilado && precisaEscolherEquipe()){ pedirEquipeEDepois(toggleChecklistLeque, id); return; }
+  if(!c.perfilado && precisaEscolherEquipe('perf:' + id)){ pedirEquipeEDepois(toggleChecklistLeque, id, 'perf'); return; }
   const antes = c.perfilado;
   c.perfilado = !c.perfilado;
   enfileirar('checklist_leques', 'update', { id: c.id, perfilado: c.perfilado });
@@ -1717,7 +1733,7 @@ function toggleChecklistFuro(id){
   if(!f) return;
   if(f.obstruido){ renderChecklist(); return; } // furo obstruído não aceita outra marcação
   if(lequeConcluidoTravado(f.checklistLequeId)){ avisarLequeTravado(); return; }
-  if(!f.perfilado && precisaEscolherEquipe()){ pedirEquipeEDepois(toggleChecklistFuro, id); return; }
+  if(!f.perfilado && precisaEscolherEquipe('perf:' + id)){ pedirEquipeEDepois(toggleChecklistFuro, id, 'perf'); return; }
   if(f.perfilado && !podeDesmarcarFuro(f,'perf')){ avisarSoQuemMarcou(f.perfiladoPor, equipePerfEfetivaId(f)); return; }
   const divergente = !f.perfilado ? equipeDivergente(f,'perf') : null;
   const antes = fotoFuro(f);
@@ -1772,7 +1788,7 @@ function toggleChecklistFuroTopografado(id){
   if(!f) return;
   if(f.obstruido){ renderChecklist(); return; }
   if(lequeConcluidoTravado(f.checklistLequeId)){ avisarLequeTravado(); return; }
-  if(!f.topografado && precisaEscolherEquipe()){ pedirEquipeEDepois(toggleChecklistFuroTopografado, id); return; }
+  if(!f.topografado && precisaEscolherEquipe('topo:' + id)){ pedirEquipeEDepois(toggleChecklistFuroTopografado, id, 'topo'); return; }
   if(f.topografado && !podeDesmarcarFuro(f,'topo')){ avisarSoQuemMarcou(f.topografadoPor, equipeTopoEfetivaId(f)); return; }
   const divergente = !f.topografado ? equipeDivergente(f,'topo') : null;
   const antes = fotoFuro(f);
@@ -2068,6 +2084,9 @@ function abrirMarcarFaixa(lequeId){
 }
 function aplicarFaixa(lequeId, tipo, alvo){
   if(!alvo.length){ showToast('Nenhum furo para marcar nessa faixa.'); return; }
+  return comEquipeProducao(tipo === 'perfilado' ? 'perf' : tipo === 'azimute' ? 'az' : 'topo', alvo.length, 'faixa', ()=> aplicarFaixaMarcando(lequeId, tipo, alvo));
+}
+function aplicarFaixaMarcando(lequeId, tipo, alvo){
   const agora = agoraLanc();
   const snap = [];
   alvo.forEach(f=>{
@@ -2110,6 +2129,7 @@ function toggleChecklistFuroAzimute(id){
   const f = checklistFuros.find(x=>x.id===id); if(!f) return;
   if(f.obstruido){ renderChecklist(); return; }
   const vaiMarcar = !furoTemAzimute(f);
+  if(vaiMarcar && precisaEscolherEquipe('az:' + id)){ pedirEquipeEDepois(toggleChecklistFuroAzimute, id, 'az'); return; }
   f.azimuteOk = vaiMarcar;
   f.azimuteEm = vaiMarcar ? (f.azimuteEm || agoraLanc()) : null;
   const reg = { id: f.id, azimute_ok: vaiMarcar, azimute_em: f.azimuteEm };
@@ -2124,6 +2144,7 @@ function definirAzimuteFuro(id, texto){
   const t = String(texto||'').trim().replace(',', '.');
   const v = t === '' ? null : parseFloat(t);
   if(v != null && (isNaN(v) || v < 0 || v > 360)){ showToast('Azimute inválido. Use de 0 a 360, ex.: 215,5.', { tipo:'aviso' }); setTimeout(renderChecklist, 0); return; }
+  if(v != null && !furoTemAzimute(f) && precisaEscolherEquipe('az:' + id)){ comEquipeProducao('az', 1, 'az:' + id, ()=> definirAzimuteFuro(id, texto)); return; }
   f.azimute = v; f.azimuteOk = v != null;
   f.azimuteEm = v != null ? (f.azimuteEm || agoraLanc()) : null;
   enfileirar('checklist_furos', 'update', { id: f.id, azimute: v, azimute_ok: v != null, azimute_em: f.azimuteEm });
