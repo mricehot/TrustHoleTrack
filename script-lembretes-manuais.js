@@ -43,6 +43,12 @@ function abrirLembreteNaAba(id){ mostrarView('lembretes'); if(typeof lemEditar =
     renderLembretes = function(){ const r = o.apply(this, arguments); try{ renderLembManuais(); }catch(e){} return r; };
   }
   window.addEventListener('load', ()=> renderLembManuais());
+  // o Início se redesenha por conta própria (troca de semana, mês, sincronização): se o cartão sumir, volta
+  const vigiar = ()=>{
+    const v = document.getElementById('view-home'); if(!v) return setTimeout(vigiar, 500);
+    new MutationObserver(()=>{ const r = document.getElementById('lm-root'); if(!r || r.parentNode !== v) renderLembManuais(); }).observe(v, { childList:true });
+  };
+  vigiar();
   aoRenderizarTudo(()=>{ if(document.activeElement && document.activeElement.id === 'lm-novo-txt') return; renderLembManuais(); });
   aoRenderizarChecklist(()=>{ if(document.activeElement && document.activeElement.id === 'lm-novo-txt') return; renderLembManuais(); });
 })();
