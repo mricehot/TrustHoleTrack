@@ -18,12 +18,12 @@ function periodoPE(k){
 function calcPE(k){
   const P = periodoPE(k), lista = equipesDoProjeto(), ids = new Set(lista.map(e => e.id));
   const efet = lancamentosEfetivos().filter(l => ids.has(l.equipeId));
-  const lin = new Map(); const get = id => { if(id !== '-' && !ids.has(id)) id = '-'; if(!lin.has(id)) lin.set(id, { id, perf:0, topo:0, az:0, metros:0, pontos:0 }); return lin.get(id); };
+  const lin = new Map(); const get = id => { if(id !== '-' && !ids.has(id)) id = '-'; if(!lin.has(id)) lin.set(id, { id, perf:0, topo:0, az:0, metros:0, pontos:0, mperf:0 }); return lin.get(id); };
   lista.forEach(e => { const r = get(e.id), pr = producaoEquipe(e.id, P.a, P.b, efet); r.metros = pr.metros; r.pontos = Math.round(pr.pontosExatos); });
   const dentro = iso => { if(!iso) return false; const c = chaveDia(iso); return c >= P.a && c <= P.b; };
   checklistFurosNoEscopoAtual().forEach(f => {
     if(f.obstruido) return;
-    if(f.perfilado && dentro(f.perfiladoEm)) get(equipePerfEfetivaId(f) || '-').perf++;
+    if(f.perfilado && dentro(f.perfiladoEm)) { const r = get(equipePerfEfetivaId(f) || '-'); r.perf++; r.mperf += (typeof metrosPerfilFuro === 'function' ? metrosPerfilFuro(f) : (Number(f.metragem) || 0)); }
     if(f.topografado && dentro(f.topografadoEm)) get(equipeTopoEfetivaId(f) || '-').topo++;
     if(f.azimuteOk && dentro(f.azimuteEm)) get(f.equipeAzId || '-').az++;
   });
@@ -35,16 +35,16 @@ function htmlPE(k){
   const { P, rows } = calcPE(k), mx = Math.max(1, ...rows.map(r => r.total));
   const abas = [['hoje', 'Hoje'], ['semana', 'Esta semana'], ['passada', 'Semana passada'], ['mes', 'Este mês']]
     .map(([v, t]) => `<button type="button" class="anel-chip" aria-pressed="${k === v}" data-pe="${v}">${t}</button>`).join('');
-  const tot = rows.reduce((t, r) => ({ p:t.p + r.perf, t:t.t + r.topo, a:t.a + r.az, m:t.m + r.metros }), { p:0, t:0, a:0, m:0 });
+  const tot = rows.reduce((t, r) => ({ p:t.p + r.perf, t:t.t + r.topo, a:t.a + r.az, m:t.m + r.metros, mp:t.mp + r.mperf }), { p:0, t:0, a:0, m:0, mp:0 });
   const linhas = rows.map(r => {
     const w = x => (x / mx * 100).toFixed(1) + '%';
     return `<div class="pe-lin ${r.sem ? 'pe-sem' : ''}"><div class="pe-top"><b>${escHtml(r.nome)}</b><span class="pe-tot">${r.total}<small> marcações</small></span></div>
       <div class="pe-barra" title="perfilados / topografados / azimutes"><i style="width:${w(r.perf)};background:${CP}"></i><i style="width:${w(r.topo)};background:${CT}"></i><i style="width:${w(r.az)};background:${CA}"></i></div>
-      <div class="pe-nums"><span><i style="background:${CP}"></i>${r.perf} perfilados</span><span><i style="background:${CT}"></i>${r.topo} topografados</span><span><i style="background:${CA}"></i>${r.az} azimutes</span>${r.metros ? `<span>📏 ${num(r.metros)} m lançados</span>` : ''}${r.pontos ? `<span>${r.pontos} pontos</span>` : ''}</div></div>`;
+      <div class="pe-nums"><span><i style="background:${CP}"></i>${r.perf} perfilados</span><span><i style="background:${CT}"></i>${r.topo} topografados</span><span><i style="background:${CA}"></i>${r.az} azimutes</span>${r.mperf ? `<span>📏 <b>${num(r.mperf)} m</b> perfilados</span>` : ''}${r.metros ? `<span>${num(r.metros)} m lançados</span>` : ''}${r.pontos ? `<span>${r.pontos} pontos</span>` : ''}</div></div>`;
   }).join('') || '<div class="hint">Nenhuma equipe cadastrada ou nenhuma marcação no período.</div>';
   return `<div class="pe-cab"><div class="pe-tit">Produção das equipes</div><div class="pe-sub">${escHtml(P.rot)} · ${escHtml(typeof nomeEscopoEquipes === 'function' ? nomeEscopoEquipes() : '')}</div></div>
     <div class="anel-chips pe-abas">${abas}</div>
-    <div class="pe-resumo"><span><b style="color:${CP}">${tot.p}</b> perfilados</span><span><b style="color:${CT}">${tot.t}</b> topografados</span><span><b style="color:${CA}">${tot.a}</b> azimutes</span>${tot.m ? `<span><b>${num(tot.m)}</b> m lançados</span>` : ''}</div>${linhas}
+    <div class="pe-resumo"><span><b style="color:${CP}">${tot.p}</b> perfilados</span><span><b style="color:${CT}">${tot.t}</b> topografados</span><span><b style="color:${CA}">${tot.a}</b> azimutes</span>${tot.mp ? `<span><b>${num(tot.mp)}</b> m perfilados</span>` : ''}${tot.m ? `<span><b>${num(tot.m)}</b> m lançados</span>` : ''}</div>${linhas}
     <div class="hint pe-nota">Equipe vem da pergunta feita no checklist ao marcar. Marcações antigas ficam em "Sem equipe marcada".</div>`;
 }
 function abrirProdEquipes(){
@@ -100,10 +100,10 @@ function estatRealceHTML(a, info){
     return `<rect x="${i * 20 + 2}" y="${H - hp}" width="7" height="${hp}" rx="1.5" fill="${CP}"><title>${dd(d)}: ${mp[d] || 0} perfilados</title></rect><rect x="${i * 20 + 10}" y="${H - ht}" width="7" height="${ht}" rx="1.5" fill="${CT}"><title>${dd(d)}: ${mt[d] || 0} topografados</title></rect>`; }).join('');
   const tot14 = dias.reduce((t, d) => t + (mp[d] || 0) + (mt[d] || 0), 0);
   // por equipe
-  const eq = new Map(); const add = (id, k) => { if(id && !nomeDaEquipeId(id)) id = null; const r = eq.get(id || '-') || { p:0, t:0, a:0 }; r[k]++; eq.set(id || '-', r); };
-  perf.forEach(f => add(equipePerfEfetivaId(f), 'p')); topo.forEach(f => add(equipeTopoEfetivaId(f), 't')); az.forEach(f => add(f.equipeAzId, 'a'));
+  const eq = new Map(); const mf = f => (typeof metrosPerfilFuro === 'function' ? metrosPerfilFuro(f) : (Number(f.metragem) || 0)); const add = (id, k, f) => { if(id && !nomeDaEquipeId(id)) id = null; const r = eq.get(id || '-') || { p:0, t:0, a:0, m:0 }; r[k]++; if(k === 'p') r.m += mf(f); eq.set(id || '-', r); };
+  perf.forEach(f => add(equipePerfEfetivaId(f), 'p', f)); topo.forEach(f => add(equipeTopoEfetivaId(f), 't')); az.forEach(f => add(f.equipeAzId, 'a'));
   const eqs = [...eq.entries()].map(([id, r]) => ({ nome: id === '-' ? 'Sem equipe' : (nomeDaEquipeId(id) || 'Equipe'), ...r, tot: r.p + r.t + r.a })).sort((x, y) => y.tot - x.tot).slice(0, 5), mxe = Math.max(1, ...eqs.map(e => e.tot));
-  const eqHtml = eqs.map(e => `<div class="er-eq"><span>${escHtml(e.nome)}</span><div><i style="width:${e.p / mxe * 100}%;background:${CP}"></i><i style="width:${e.t / mxe * 100}%;background:${CT}"></i><i style="width:${e.a / mxe * 100}%;background:${CA}"></i></div><b>${e.tot}</b></div>`).join('');
+  const eqHtml = eqs.map(e => `<div class="er-eq"><span>${escHtml(e.nome)}</span><div><i style="width:${e.p / mxe * 100}%;background:${CP}"></i><i style="width:${e.t / mxe * 100}%;background:${CT}"></i><i style="width:${e.a / mxe * 100}%;background:${CA}"></i></div><b>${e.tot}${e.m ? `<small> · ${num(e.m)} m</small>` : ''}</b></div>`).join('');
   const nl = lqs.length || 1, seg = (k, cor, rot) => est[k] ? `<i style="width:${est[k] / nl * 100}%;background:${cor}" title="${est[k]} ${rot}"></i>` : '';
   return `<div class="er-painel">
     <div class="er-kpis"><span><b>${est.ok}/${lqs.length}</b> leques completos</span><span><b>${trat}/${lqs.length}</b> tratados</span><span><b>${num(metros)} m</b> perfilados</span>${obstr ? `<span class="er-obs"><b>${obstr}</b> obstruídos</span>` : ''}</div>
