@@ -1,0 +1,126 @@
+// ---------- Produção das equipes (Infográfico) + estatísticas por realce (aba Realces) ----------
+(function(){
+const CP = '#2f7d32', CT = '#2f6690', CA = '#c9962b'; // perfilado, topografado, azimute
+const num = n => (Math.round(n * 10) / 10).toLocaleString('pt-BR', { maximumFractionDigits:1 });
+const dd = iso => iso.slice(8, 10) + '/' + iso.slice(5, 7);
+
+// ===== 1) Produção das equipes =====
+let pePeriodo = 'semana';
+function periodoPE(k){
+  const hoje = new Date(), iso = d => dataISOLocal(d);
+  if(k === 'hoje'){ const h = iso(hoje); return { a:h, b:h, rot:'Hoje · ' + dd(h) }; }
+  const sem = inicioDaSemana(new Date());
+  if(k === 'semana'){ const f = new Date(sem); f.setDate(f.getDate() + 6); return { a:iso(sem), b:iso(f), rot:'Esta semana · ' + dd(iso(sem)) + ' a ' + dd(iso(f)) }; }
+  if(k === 'passada'){ const i = new Date(sem); i.setDate(i.getDate() - 7); const f = new Date(i); f.setDate(f.getDate() + 6); return { a:iso(i), b:iso(f), rot:'Semana passada · ' + dd(iso(i)) + ' a ' + dd(iso(f)) }; }
+  const i = new Date(hoje.getFullYear(), hoje.getMonth(), 1), f = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0);
+  return { a:iso(i), b:iso(f), rot:'Este mês · ' + dd(iso(i)) + ' a ' + dd(iso(f)) };
+}
+function calcPE(k){
+  const P = periodoPE(k), lista = equipesDoProjeto(), ids = new Set(lista.map(e => e.id));
+  const efet = lancamentosEfetivos().filter(l => ids.has(l.equipeId));
+  const lin = new Map(); const get = id => { if(id !== '-' && !ids.has(id)) id = '-'; if(!lin.has(id)) lin.set(id, { id, perf:0, topo:0, az:0, metros:0, pontos:0 }); return lin.get(id); };
+  lista.forEach(e => { const r = get(e.id), pr = producaoEquipe(e.id, P.a, P.b, efet); r.metros = pr.metros; r.pontos = Math.round(pr.pontosExatos); });
+  const dentro = iso => { if(!iso) return false; const c = chaveDia(iso); return c >= P.a && c <= P.b; };
+  checklistFurosNoEscopoAtual().forEach(f => {
+    if(f.obstruido) return;
+    if(f.perfilado && dentro(f.perfiladoEm)) get(equipePerfEfetivaId(f) || '-').perf++;
+    if(f.topografado && dentro(f.topografadoEm)) get(equipeTopoEfetivaId(f) || '-').topo++;
+    if(f.azimuteOk && dentro(f.azimuteEm)) get(f.equipeAzId || '-').az++;
+  });
+  const rows = [...lin.values()].map(r => { const e = lista.find(x => x.id === r.id); return { ...r, nome: e ? e.nome : 'Sem equipe marcada', sem: !e, total: r.perf + r.topo + r.az }; })
+    .filter(r => r.total || r.metros || r.pontos || !r.sem).sort((x, y) => (x.sem - y.sem) || (y.total - x.total) || (y.metros - x.metros));
+  return { P, rows };
+}
+function htmlPE(k){
+  const { P, rows } = calcPE(k), mx = Math.max(1, ...rows.map(r => r.total));
+  const abas = [['hoje', 'Hoje'], ['semana', 'Esta semana'], ['passada', 'Semana passada'], ['mes', 'Este mês']]
+    .map(([v, t]) => `<button type="button" class="anel-chip" aria-pressed="${k === v}" data-pe="${v}">${t}</button>`).join('');
+  const tot = rows.reduce((t, r) => ({ p:t.p + r.perf, t:t.t + r.topo, a:t.a + r.az, m:t.m + r.metros }), { p:0, t:0, a:0, m:0 });
+  const linhas = rows.map(r => {
+    const w = x => (x / mx * 100).toFixed(1) + '%';
+    return `<div class="pe-lin ${r.sem ? 'pe-sem' : ''}"><div class="pe-top"><b>${escHtml(r.nome)}</b><span class="pe-tot">${r.total}<small> marcações</small></span></div>
+      <div class="pe-barra" title="perfilados / topografados / azimutes"><i style="width:${w(r.perf)};background:${CP}"></i><i style="width:${w(r.topo)};background:${CT}"></i><i style="width:${w(r.az)};background:${CA}"></i></div>
+      <div class="pe-nums"><span><i style="background:${CP}"></i>${r.perf} perfilados</span><span><i style="background:${CT}"></i>${r.topo} topografados</span><span><i style="background:${CA}"></i>${r.az} azimutes</span>${r.metros ? `<span>📏 ${num(r.metros)} m lançados</span>` : ''}${r.pontos ? `<span>${r.pontos} pontos</span>` : ''}</div></div>`;
+  }).join('') || '<div class="hint">Nenhuma equipe cadastrada ou nenhuma marcação no período.</div>';
+  return `<div class="pe-cab"><div class="pe-tit">Produção das equipes</div><div class="pe-sub">${escHtml(P.rot)} · ${escHtml(typeof nomeEscopoEquipes === 'function' ? nomeEscopoEquipes() : '')}</div></div>
+    <div class="anel-chips pe-abas">${abas}</div>
+    <div class="pe-resumo"><span><b style="color:${CP}">${tot.p}</b> perfilados</span><span><b style="color:${CT}">${tot.t}</b> topografados</span><span><b style="color:${CA}">${tot.a}</b> azimutes</span>${tot.m ? `<span><b>${num(tot.m)}</b> m lançados</span>` : ''}</div>${linhas}
+    <div class="hint pe-nota">Equipe vem da pergunta feita no checklist ao marcar. Marcações antigas ficam em "Sem equipe marcada".</div>`;
+}
+function abrirProdEquipes(){
+  const root = document.getElementById('modal-root'); if(!root) return;
+  const pinta = () => {
+    root.innerHTML = `<div class="modal-overlay" id="modal-overlay"><div class="modal-box modal-box-larga pe-box"><div id="pe-corpo">${htmlPE(pePeriodo)}</div>
+      <div class="modal-actions"><button class="ghost" id="pe-fechar">Fechar</button><button class="steel" id="pe-img">Baixar imagem</button></div></div></div>`;
+    root.querySelectorAll('[data-pe]').forEach(b => b.addEventListener('click', () => { pePeriodo = b.dataset.pe; pinta(); }));
+    document.getElementById('pe-fechar').onclick = () => { root.innerHTML = ''; };
+    document.getElementById('modal-overlay').addEventListener('click', ev => { if(ev.target.id === 'modal-overlay') root.innerHTML = ''; });
+    document.getElementById('pe-img').onclick = baixarPE;
+  };
+  pinta();
+}
+async function baixarPE(){
+  const btn = document.getElementById('pe-img'), box = document.querySelector('.pe-box');
+  if(typeof html2canvas !== 'function'){ showToast('A biblioteca de imagem não carregou (precisa de internet na primeira vez).'); return; }
+  btn.disabled = true; btn.textContent = 'Gerando...';
+  try{
+    const canvas = await html2canvas(box, { backgroundColor:'#ffffff', scale:2, onclone: doc => { doc.body.classList.remove('dark-mode'); const b = doc.querySelector('.pe-box'); b.style.maxHeight = 'none'; b.style.overflow = 'visible'; b.style.width = '720px'; b.querySelectorAll('button, .pe-nota').forEach(n => n.remove()); } });
+    const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
+    baixarBlob(blob, 'producao-equipes-' + dataISOLocal(new Date()) + '.png'); showToast('Imagem baixada.');
+  }catch(e){ showToast('Erro ao gerar a imagem: ' + (e && e.message || e)); }
+  finally{ btn.disabled = false; btn.textContent = 'Baixar imagem'; }
+}
+window.abrirProdEquipes = abrirProdEquipes;
+function injetarBotaoPE(){
+  const topo = document.querySelector('#view-infografico .view-card-header'); if(!topo || document.getElementById('btn-prod-equipes')) return;
+  const b = document.createElement('button'); b.type = 'button'; b.id = 'btn-prod-equipes'; b.className = 'steel';
+  b.title = 'só a produção das equipes: perfilados, topografados e azimutes por equipe'; b.textContent = '👥 Produção das equipes';
+  b.addEventListener('click', abrirProdEquipes);
+  const ref = document.getElementById('btn-apresentacao') || document.getElementById('btn-baixar-imagem-infografico'); topo.insertBefore(b, ref || null);
+}
+injetarBotaoPE();
+
+// ===== 2) Estatísticas ao tocar no realce =====
+const estatAbertos = new Set();
+window.alternarEstatRealce = function(id){ if(estatAbertos.has(id)) estatAbertos.delete(id); else estatAbertos.add(id); renderAneisMenu(); };
+function barraH(rot, n, t, cor){ const p = t ? Math.round(n / t * 100) : 0; return `<div class="er-bh"><span>${rot}</span><div><i style="width:${p}%;background:${cor}"></i></div><b>${n}/${t}</b></div>`; }
+function estatRealceHTML(a, info){
+  const lqs = info.itensA, furos = info.furosA.filter(f => !f.obstruido), todos = info.furosA, N = furos.length;
+  if(!todos.length) return '<div class="er-painel"><div class="hint">Sem furos no checklist deste realce.</div></div>';
+  const perf = furos.filter(f => f.perfilado), topo = furos.filter(f => f.topografado), az = furos.filter(f => typeof furoTemAzimute === 'function' && furoTemAzimute(f));
+  const obstr = todos.length - N;
+  const est = { ok:0, and:0, ini:0, obs:0 }; lqs.forEach(c => { const e = estadoDoLeque(checklistFurosDoLeque(c.id)); est[e] = (est[e] || 0) + 1; });
+  const trat = lqs.filter(c => c.tratado).length, metros = perf.reduce((t, f) => t + (typeof metrosPerfilFuro === 'function' ? metrosPerfilFuro(f) : (Number(f.metragem) || 0)), 0);
+  // últimos 14 dias
+  const dias = []; for(let i = 13; i >= 0; i--){ const d = new Date(); d.setDate(d.getDate() - i); dias.push(dataISOLocal(d)); }
+  const cnt = (lista, campo) => { const m = {}; lista.forEach(f => { if(f[campo]){ const c = chaveDia(f[campo]); m[c] = (m[c] || 0) + 1; } }); return m; };
+  const mp = cnt(furos.filter(f => f.perfilado), 'perfiladoEm'), mt = cnt(furos.filter(f => f.topografado), 'topografadoEm');
+  const mx = Math.max(1, ...dias.map(d => Math.max(mp[d] || 0, mt[d] || 0))), W = 14 * 20, H = 54;
+  const bars = dias.map((d, i) => { const hp = (mp[d] || 0) / mx * (H - 4), ht = (mt[d] || 0) / mx * (H - 4);
+    return `<rect x="${i * 20 + 2}" y="${H - hp}" width="7" height="${hp}" rx="1.5" fill="${CP}"><title>${dd(d)}: ${mp[d] || 0} perfilados</title></rect><rect x="${i * 20 + 10}" y="${H - ht}" width="7" height="${ht}" rx="1.5" fill="${CT}"><title>${dd(d)}: ${mt[d] || 0} topografados</title></rect>`; }).join('');
+  const tot14 = dias.reduce((t, d) => t + (mp[d] || 0) + (mt[d] || 0), 0);
+  // por equipe
+  const eq = new Map(); const add = (id, k) => { if(id && !nomeDaEquipeId(id)) id = null; const r = eq.get(id || '-') || { p:0, t:0, a:0 }; r[k]++; eq.set(id || '-', r); };
+  perf.forEach(f => add(equipePerfEfetivaId(f), 'p')); topo.forEach(f => add(equipeTopoEfetivaId(f), 't')); az.forEach(f => add(f.equipeAzId, 'a'));
+  const eqs = [...eq.entries()].map(([id, r]) => ({ nome: id === '-' ? 'Sem equipe' : (nomeDaEquipeId(id) || 'Equipe'), ...r, tot: r.p + r.t + r.a })).sort((x, y) => y.tot - x.tot).slice(0, 5), mxe = Math.max(1, ...eqs.map(e => e.tot));
+  const eqHtml = eqs.map(e => `<div class="er-eq"><span>${escHtml(e.nome)}</span><div><i style="width:${e.p / mxe * 100}%;background:${CP}"></i><i style="width:${e.t / mxe * 100}%;background:${CT}"></i><i style="width:${e.a / mxe * 100}%;background:${CA}"></i></div><b>${e.tot}</b></div>`).join('');
+  const nl = lqs.length || 1, seg = (k, cor, rot) => est[k] ? `<i style="width:${est[k] / nl * 100}%;background:${cor}" title="${est[k]} ${rot}"></i>` : '';
+  return `<div class="er-painel">
+    <div class="er-kpis"><span><b>${est.ok}/${lqs.length}</b> leques completos</span><span><b>${trat}/${lqs.length}</b> tratados</span><span><b>${num(metros)} m</b> perfilados</span>${obstr ? `<span class="er-obs"><b>${obstr}</b> obstruídos</span>` : ''}</div>
+    <div class="er-grade">
+      <div class="er-card"><div class="er-t">Progresso dos furos</div>${barraH('Perf.', perf.length, N, CP)}${barraH('Topo.', topo.length, N, CT)}${barraH('Azim.', az.length, N, CA)}</div>
+      <div class="er-card"><div class="er-t">Leques por situação</div><div class="er-emp">${seg('ok', '#2f7d32', 'completos')}${seg('and', '#c9962b', 'em andamento')}${seg('obs', '#c23b2f', 'com obstrução')}${seg('ini', '#9aa0ab', 'não iniciados')}</div>
+        <div class="er-leg"><span><i style="background:#2f7d32"></i>${est.ok} completos</span><span><i style="background:#c9962b"></i>${est.and} andamento</span>${est.obs ? `<span><i style="background:#c23b2f"></i>${est.obs} obstr.</span>` : ''}<span><i style="background:#9aa0ab"></i>${est.ini} não iniciados</span></div></div>
+      <div class="er-card"><div class="er-t">Marcações por dia <small>(14 dias)</small></div>${tot14 ? `<svg viewBox="0 0 ${W} ${H}" class="er-svg" preserveAspectRatio="none">${bars}</svg><div class="er-leg"><span><i style="background:${CP}"></i>perfilados</span><span><i style="background:${CT}"></i>topografados</span></div>` : '<div class="hint">Sem marcações nos últimos 14 dias.</div>'}</div>
+      <div class="er-card"><div class="er-t">Por equipe</div>${eqHtml || '<div class="hint">Sem marcações.</div>'}</div>
+    </div></div>`;
+}
+const orig = window.htmlLinhaAnel;
+window.htmlLinhaAnel = function(a, info){
+  let h = orig(a, info); const aberto = estatAbertos.has(a.id);
+  h = h.replace('<button type="button" class="ar-mais-btn"', `<button type="button" class="ar-est-btn ${aberto ? 'on' : ''}" aria-expanded="${aberto}" title="estatísticas deste realce" onclick="alternarEstatRealce('${a.id}')">📊</button><button type="button" class="ar-mais-btn"`);
+  h = h.replace('<div class="ar-l2">', `<div class="ar-l2 ar-l2-est" title="toque para ver as estatísticas" onclick="alternarEstatRealce('${a.id}')">`);
+  if(aberto) h = h.replace('<div class="ar-menu">', estatRealceHTML(a, info) + '<div class="ar-menu">');
+  return h;
+};
+})();
