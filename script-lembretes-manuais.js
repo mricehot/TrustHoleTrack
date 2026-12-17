@@ -15,7 +15,7 @@ const lmNoEscopo = l => { const pr = typeof configApp !== 'undefined' ? configAp
 function renderLembManuais(){
   const view = document.getElementById('view-home'); if(!view) return;
   let root = document.getElementById('lm-root');
-  if(!root){ root = document.createElement('section'); root.id = 'lm-root'; root.className = 'lm-root'; }
+  if(!root){ root = document.createElement('section'); root.id = 'lm-root'; root.className = 'home-card lm-root'; }
   if(root.parentNode !== view) view.insertBefore(root, view.firstChild);
   const e2 = escHtml, hoje = lmHoje();
   const todos = lembretesManuais.filter(lmNoEscopo);
@@ -27,7 +27,7 @@ function renderLembManuais(){
       <div class="field"><label for="lm-texto">Detalhes (opcional)</label><textarea id="lm-texto" rows="3" maxlength="2000">${ed ? e2(ed.texto) : ''}</textarea></div>
       <div class="field"><label for="lm-prazo">Para quando (opcional)</label><input id="lm-prazo" type="date" value="${ed ? e2(ed.prazo) : ''}"></div>
       <div class="nota-btns"><button type="submit" class="steel">${ed ? 'Salvar alterações' : 'Salvar lembrete'}</button><button type="button" class="ghost" onclick="lmForm=null;renderLembManuais()">Cancelar</button></div></form>`
-    : `<button type="button" class="nota-add" onclick="abrirFormLembManual()">＋ Novo lembrete</button>`;
+    : '';
   const cartao = l=>{
     const venc = !l.feito && l.prazo && l.prazo < hoje, hojeP = !l.feito && l.prazo === hoje, ab = lmAbertos.has(l.id);
     return `<article class="lm-item ${l.feito ? 'feito' : ''} ${l.fixado ? 'fixado' : ''}">
@@ -40,8 +40,8 @@ function renderLembManuais(){
           <div class="nota-acoes" onclick="event.stopPropagation()"><button type="button" class="ghost" onclick="abrirFormLembManual('${l.id}')">Editar</button><button type="button" class="ghost" onclick="fixarLembManual('${l.id}')">${l.fixado ? 'Desafixar' : 'Fixar no topo'}</button><button type="button" class="ghost perigo" onclick="removerLembManual('${l.id}')">Apagar</button></div></div>` : ''}
       </div></article>`;
   };
-  const vazio = !pend.length ? '<div class="trat-vazio" style="padding:10px 0">Nenhum lembrete pendente.</div>' : '';
-  root.innerHTML = `<div class="nota-topo"><h2>Lembretes</h2><span class="hint">anotados à mão — a equipe toda vê${pend.length ? ' · ' + pend.length + ' pendente' + (pend.length > 1 ? 's' : '') : ''}</span></div>${form}
+  const vazio = !pend.length ? '<div class="lm-vazio">Nenhum lembrete pendente.</div>' : '';
+  root.innerHTML = `<div class="lm-cab"><h3>Lembretes <small>${pend.length ? pend.length + ' pendente' + (pend.length > 1 ? 's' : '') : 'a equipe toda vê'}</small></h3>${lmForm ? '' : '<button type="button" class="ghost lm-novo" onclick="abrirFormLembManual()">＋ Novo</button>'}</div>${form}
     <div class="lm-lista">${pend.map(cartao).join('')}${vazio}</div>
     ${feitos.length ? `<button type="button" class="ghost lm-feitos-btn" onclick="lmVerFeitos=!lmVerFeitos;renderLembManuais()">${lmVerFeitos ? 'Esconder feitos' : 'Ver feitos (' + feitos.length + ')'}</button>${lmVerFeitos ? '<div class="lm-lista">' + feitos.slice(0, 30).map(cartao).join('') + '</div>' : ''}` : ''}`;
 }
