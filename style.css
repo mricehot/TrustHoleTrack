@@ -3619,3 +3619,6 @@ header .readout b{ font-family:var(--mono); font-size:19px; font-weight:700; lin
 .lm-feitos-btn{margin-top:8px;min-height:34px!important;font-size:12.5px!important}
 .lm-root .nota-form{margin-bottom:8px}
 body.modo-leitura .lm-ck,body.modo-leitura .lm-novo{pointer-events:none}
+
+.lm-rapido{margin:0 0 6px}.lm-rapido input{width:100%;min-height:40px;border-radius:10px;border:1px dashed var(--steel);background:transparent;color:inherit;padding:0 12px;font-size:14px}
+.lm-corpo small{font-style:normal}
