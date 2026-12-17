@@ -117,8 +117,30 @@ function alterarDataMarca(id, campo, ymd, ev){
 const furoSemProfPlan = f => !(Number(f.metragemEsperada) > 0);
 function avisoSemProf(lista){
   const sem = lista.filter(furoSemProfPlan);
-  if(!sem.length) return '';
-  return sem.length === 1 ? ` ⚠ F${sem[0].numero} está sem profundidade planejada.` : ` ⚠ ${sem.length} furos sem profundidade planejada (${sem.slice(0,4).map(f=>'F'+f.numero).join(', ')}${sem.length > 4 ? '…' : ''}).`;
+  if(!sem.length) return;
+  const root = el('modal-root'); if(!root) return;
+  const nomes = sem.slice(0, 8).map(f=>'F' + escHtml(String(f.numero))).join(', ') + (sem.length > 8 ? '…' : '');
+  root.innerHTML = `<div class="modal-overlay" id="modal-overlay"><div class="modal-box">
+    <p style="font-weight:700;margin:0 0 4px;">⚠ ${sem.length === 1 ? 'Furo perfilado sem profundidade planejada' : sem.length + ' furos perfilados sem profundidade planejada'}</p>
+    <p class="hint" style="margin:0 0 10px;">${nomes}. Sem a profundidade planejada não dá para saber se o furo ficou curto. Informe agora (em metros)${sem.length > 1 ? ', o mesmo valor vale para todos estes furos' : ''} ou continue sem.</p>
+    <input id="sp-val" type="text" inputmode="decimal" enterkeyhint="done" maxlength="6" placeholder="metros, ex.: 13,5" style="width:100%;min-height:52px;font-size:1.3rem;text-align:center;">
+    <div class="modal-actions" style="margin-top:12px;flex-wrap:wrap;gap:8px;">
+      <button type="button" class="steel" id="sp-ok">Salvar profundidade</button>
+      <button type="button" class="ghost" id="sp-pular">Continuar sem profundidade</button>
+    </div></div></div>`;
+  const fechar = ()=>{ root.innerHTML = ''; };
+  el('sp-ok').onclick = ()=>{
+    const v = parseFloat(String(el('sp-val').value || '').trim().replace(',', '.'));
+    if(isNaN(v) || v <= 0 || v > 500){ showToast('Profundidade inválida. Use só números, ex.: 13,5.', { tipo:'aviso' }); return; }
+    fechar();
+    sem.forEach(x=>{ x.metragemEsperada = v; enfileirar('checklist_furos', 'update', { id:x.id, metragem_esperada:v }); });
+    salvarChecklistFurosLocal(); setTimeout(renderChecklist, 0);
+    showToast(sem.length === 1 ? `F${sem[0].numero}: profundidade planejada ${fmtMetCk(v)} m.` : `Profundidade planejada ${fmtMetCk(v)} m aplicada a ${sem.length} furos.`, { tipo:'ok' });
+  };
+  el('sp-pular').onclick = fechar;
+  el('modal-overlay').addEventListener('click', e=>{ if(e.target.id === 'modal-overlay') fechar(); });
+  el('sp-val').addEventListener('keydown', e=>{ if(e.key === 'Enter'){ e.preventDefault(); el('sp-ok').click(); } });
+  setTimeout(()=>{ try{ el('sp-val').focus(); }catch(_){} }, 60);
 }
 function horaCurta(iso){
   if(!iso) return '';
@@ -1711,7 +1733,8 @@ function toggleChecklistFuro(id){
   salvarChecklistFurosLocal();
   renderChecklist();
   pulsarMarcaFuro(f, 'toggleChecklistFuro', ESTADO_ANTERIOR_LEQUE.get(f.checklistLequeId));
-  avisoDesfazerFuro(f, antes, `F${f.numero} ${f.perfilado ? 'perfilado' : 'perfilado desmarcado'}.${divergente ? ' ⚠ Leque da ' + nomeDaEquipeId(divergente) + '.' : ''}${f.perfilado ? avisoSemProf([f]) : ''}`);
+  avisoDesfazerFuro(f, antes, `F${f.numero} ${f.perfilado ? 'perfilado' : 'perfilado desmarcado'}.${divergente ? ' ⚠ Leque da ' + nomeDaEquipeId(divergente) + '.' : ''}`);
+  if(f.perfilado) setTimeout(()=> avisoSemProf([f]), 120);
 }
 // Modal da metragem real: abre ao tocar no botão "+ REAL" / "REAL x m" da linha do furo.
 function puxarRealCSV(lequeId){
@@ -2057,7 +2080,8 @@ function aplicarFaixa(lequeId, tipo, alvo){
   vibrarCurto(10);
   salvarChecklistFurosLocal();
   renderChecklist();
-  showToast(`${alvo.length} furo(s) marcados como ${tipo === 'perfilado' ? 'perfilados' : tipo === 'azimute' ? 'com azimute' : 'topografados'}.${tipo === 'perfilado' ? avisoSemProf(alvo) : ''}`, { acaoLabel:'Desfazer', onAcao: ()=> desfazerLoteChecklist([], snap) });
+  if(tipo === 'perfilado') setTimeout(()=> avisoSemProf(alvo), 150);
+  showToast(`${alvo.length} furo(s) marcados como ${tipo === 'perfilado' ? 'perfilados' : tipo === 'azimute' ? 'com azimute' : 'topografados'}.`, { acaoLabel:'Desfazer', onAcao: ()=> desfazerLoteChecklist([], snap) });
 }
 
 // Motivo da obstrução: um toque (Rocha, Tela, Água, Desvio) logo depois de obstruir o furo.
