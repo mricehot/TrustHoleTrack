@@ -114,6 +114,12 @@ function alterarDataMarca(id, campo, ymd, ev){
   enfileirar('checklist_furos', 'update', reg);
   salvarChecklistFurosLocal(); showToast('Data atualizada.'); // sem renderChecklist: não perde a posição da página
 }
+const furoSemProfPlan = f => !(Number(f.metragemEsperada) > 0);
+function avisoSemProf(lista){
+  const sem = lista.filter(furoSemProfPlan);
+  if(!sem.length) return '';
+  return sem.length === 1 ? ` ⚠ F${sem[0].numero} está sem profundidade planejada.` : ` ⚠ ${sem.length} furos sem profundidade planejada (${sem.slice(0,4).map(f=>'F'+f.numero).join(', ')}${sem.length > 4 ? '…' : ''}).`;
+}
 function horaCurta(iso){
   if(!iso) return '';
   const d = new Date(iso);
@@ -1705,7 +1711,7 @@ function toggleChecklistFuro(id){
   salvarChecklistFurosLocal();
   renderChecklist();
   pulsarMarcaFuro(f, 'toggleChecklistFuro', ESTADO_ANTERIOR_LEQUE.get(f.checklistLequeId));
-  avisoDesfazerFuro(f, antes, `F${f.numero} ${f.perfilado ? 'perfilado' : 'perfilado desmarcado'}.${divergente ? ' ⚠ Leque da ' + nomeDaEquipeId(divergente) + '.' : ''}`);
+  avisoDesfazerFuro(f, antes, `F${f.numero} ${f.perfilado ? 'perfilado' : 'perfilado desmarcado'}.${divergente ? ' ⚠ Leque da ' + nomeDaEquipeId(divergente) + '.' : ''}${f.perfilado ? avisoSemProf([f]) : ''}`);
 }
 // Modal da metragem real: abre ao tocar no botão "+ REAL" / "REAL x m" da linha do furo.
 function puxarRealCSV(lequeId){
@@ -2051,7 +2057,7 @@ function aplicarFaixa(lequeId, tipo, alvo){
   vibrarCurto(10);
   salvarChecklistFurosLocal();
   renderChecklist();
-  showToast(`${alvo.length} furo(s) marcados como ${tipo === 'perfilado' ? 'perfilados' : tipo === 'azimute' ? 'com azimute' : 'topografados'}.`, { acaoLabel:'Desfazer', onAcao: ()=> desfazerLoteChecklist([], snap) });
+  showToast(`${alvo.length} furo(s) marcados como ${tipo === 'perfilado' ? 'perfilados' : tipo === 'azimute' ? 'com azimute' : 'topografados'}.${tipo === 'perfilado' ? avisoSemProf(alvo) : ''}`, { acaoLabel:'Desfazer', onAcao: ()=> desfazerLoteChecklist([], snap) });
 }
 
 // Motivo da obstrução: um toque (Rocha, Tela, Água, Desvio) logo depois de obstruir o furo.
