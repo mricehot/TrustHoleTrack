@@ -90,7 +90,7 @@ function bcCalcular(){
   const constante = bcNum(bcCfg.constante), tolP = bcNum(bcCfg.tolPlanta), tol3 = bcNum(bcCfg.tol3d);
   const avisos = [];
   if(isNaN(constante)) avisos.push('Constante de X/Y inválida.');
-  if(isNaN(tolP) || isNaN(tol3)) avisos.push('Tolerância inválida.');
+  if(isNaN(tolP)) avisos.push('Tolerância inválida.');
   const proj = bcLerProjeto(bcCfg.projeto);
   const lev = bcLerLevant(bcCfg.levant, isNaN(constante) ? 0 : constante);
   const man = bcManuais(isNaN(constante) ? 0 : constante);
@@ -108,7 +108,7 @@ function bcCalcular(){
     usados.add(k);
     const dx = p.x - f.x, dy = p.y - f.y, dz = p.z - f.z;
     const planta = Math.hypot(dx, dy), d3 = Math.hypot(dx, dy, dz);
-    const ok = !isNaN(tolP) && !isNaN(tol3) && planta <= tolP + 1e-9 && d3 <= tol3 + 1e-9;
+    const ok = !isNaN(tolP) && planta <= tolP + 1e-9; // só o 2D (X e Y) vale
     linhas.push({ leque: f.leque, num: f.num, proj: f, lev: p, dx, dy, dz, planta, d3, ok });
   });
   const absurdos = linhas.filter(l=> l.planta > LIM_ABSURDO);
@@ -123,7 +123,7 @@ function bcCalcular(){
     const mesmoSinal = ls.every(l=> l.dz > 0) || ls.every(l=> l.dz < 0);
     return { nome, linhas: ls, n: ls.length, fora: ls.filter(l=> !l.ok).length,
       maxPlanta: Math.max(...ls.map(l=> l.planta)), max3d: Math.max(...ls.map(l=> l.d3)), mediaDz,
-      alertaZ: ls.length >= 2 && mesmoSinal && Math.abs(mediaDz) > 0.30 };
+      alertaZ: false };
   });
   semLev.sort((a, b)=> nat(a.leque, b.leque) || a.num - b.num);
   semProj.sort((a, b)=> nat(a.leque, b.leque) || a.num - b.num);
@@ -197,8 +197,8 @@ function bcLinhaHtml(l){
     <td class="bc-furo" data-l="Furo"><b>F${l.num}</b>${info ? `<small>${bcEsc(info)}</small>` : ''}</td>
     <td class="bc-n" data-l="X proj.">${bcFmt(f.x)}</td><td class="bc-n" data-l="Y proj.">${bcFmt(f.y)}</td><td class="bc-n" data-l="Z proj.">${bcFmt(f.z)}</td>
     <td class="bc-n" data-l="X lev.">${bcFmt(l.lev.x)}</td><td class="bc-n" data-l="Y lev.">${bcFmt(l.lev.y)}</td><td class="bc-n" data-l="Z lev.">${bcFmt(l.lev.z)}</td>
-    ${d(l.dx)}${d(l.dy)}${d(l.dz)}
-    <td class="bc-n bc-forte" data-l="2D">${bcFmt(l.planta)}</td><td class="bc-n bc-forte" data-l="3D">${bcFmt(l.d3)}</td>
+    ${d(l.dx)}${d(l.dy)}
+    <td class="bc-n bc-forte" data-l="2D">${bcFmt(l.planta)}</td>
     <td data-l="Status"><span class="bc-st ${l.ok ? 'ok' : 'fora'}">${l.ok ? '✓ OK' : '✕ FORA'}</span></td></tr>`;
 }
 function bcRender(){
@@ -218,13 +218,11 @@ function bcRender(){
           <span><small>Furos</small><b>${g.n}</b></span>
           <span class="${g.fora ? 'bad' : ''}"><small>Fora</small><b>${g.fora}</b></span>
           <span><small>Maior 2D</small><b>${bcFmt(g.maxPlanta)} m</b></span>
-          <span><small>Maior 3D</small><b>${bcFmt(g.max3d)} m</b></span>
-          <span><small>Média ΔZ</small><b>${bcFmt(g.mediaDz, true)} m</b></span>
         </div>
       </header>
       ${g.alertaZ ? '<div class="bc-alerta">⚠ Possível erro sistemático de cota (altura do prisma/instrumento ou nível do piso)</div>' : ''}
       <div class="bc-rolagem"><table class="bc-tab">
-        <thead><tr><th>Furo</th><th>X proj.</th><th>Y proj.</th><th>Z proj.</th><th>X lev.</th><th>Y lev.</th><th>Z lev.</th><th>ΔX</th><th>ΔY</th><th>ΔZ</th><th>2D</th><th>3D</th><th>Status</th></tr></thead>
+        <thead><tr><th>Furo</th><th>X proj.</th><th>Y proj.</th><th>Z proj.</th><th>X lev.</th><th>Y lev.</th><th>Z lev.</th><th>ΔX</th><th>ΔY</th><th>2D</th><th>Status</th></tr></thead>
         <tbody>${g.linhas.map(bcLinhaHtml).join('')}</tbody></table></div>
     </section>`).join('');
   const lista = (titulo, arr, fn)=> arr.length ? `<div class="bc-orfaos"><h4>${titulo} <small>${arr.length}</small></h4><p>${arr.map(fn).join(' · ')}</p></div>` : '';
@@ -251,7 +249,6 @@ function bcMontar(){
         <div class="bc-cfg">
           <label>Constante de X/Y do levantamento (m)<input type="text" inputmode="decimal" id="bc-const" autocomplete="off"></label>
           <label>Tolerância 2D / planta (m)<input type="text" inputmode="decimal" id="bc-tolp" autocomplete="off"></label>
-          <label>Tolerância 3D (m)<input type="text" inputmode="decimal" id="bc-tol3" autocomplete="off"></label>
         </div>
         <div class="bc-man-topo bc-man-linha"><div><b>Coordenadas por furo</b><span>Preencha o projeto e o levantado de cada furo. O resultado aparece na hora. Dá para colar "X Y Z" de uma vez no primeiro campo de cada grupo.</span></div>
           <div class="bc-acoes"><button type="button" class="nota-chip" onclick="bcRecolherTodos(true)">Recolher todos</button><button type="button" class="nota-chip" onclick="bcRecolherTodos(false)">Expandir todos</button></div></div>
@@ -281,7 +278,7 @@ function bcMontar(){
     <p class="bc-versao">Conferência de Bocas · versão ${BC_VERSAO}</p>`;
   const ligar = (id, chave)=>{ const e = document.getElementById(id); e.value = bcCfg[chave];
     e.addEventListener('input', ()=>{ bcCfg[chave] = e.value; bcSalvar(); clearTimeout(bcTimer); bcTimer = setTimeout(bcRender, 250); }); };
-  ligar('bc-const', 'constante'); ligar('bc-tolp', 'tolPlanta'); ligar('bc-tol3', 'tol3d');
+  ligar('bc-const', 'constante'); ligar('bc-tolp', 'tolPlanta');
   document.getElementById('bc-const').addEventListener('input', bcAtualizarAuto);
   document.getElementById('bc-csv-p').addEventListener('change', e=>{ const lq = bcLequeImp; bcLequeImp = null; bcImportarCoordsArquivo(e.target.files[0], 'p', lq); e.target.value = ''; });
   document.getElementById('bc-csv-l').addEventListener('change', e=>{ const lq = bcLequeImp; bcLequeImp = null; bcImportarCoordsArquivo(e.target.files[0], 'l', lq); e.target.value = ''; });
@@ -554,7 +551,7 @@ function bcChip(i){
   const c = document.getElementById('bc-chip-' + i); if(!c) return;
   const r = bcResultado; const l = r && r.grupos.flatMap(g=> g.linhas).find(x=> x.proj.manual && x.lev.manual && x.leque === bcLeque(bcCfg.manual[i].leque) && x.num === parseInt(bcCfg.manual[i].num, 10));
   c.className = 'bc-chip' + (l ? (l.ok ? ' ok' : ' fora') : '');
-  c.textContent = l ? (l.planta > 100 ? (Math.hypot(l.lev.y - l.proj.x, l.lev.x - l.proj.y) < 100 ? '✕ X e Y parecem invertidos (botão Inverter X e Y)' : '✕ confira a constante de X/Y') : `${l.ok ? '✓' : '✕'} 2D ${bcFmt(l.planta)} · 3D ${bcFmt(l.d3)}`) : '';
+  c.textContent = l ? (l.planta > 100 ? (Math.hypot(l.lev.y - l.proj.x, l.lev.x - l.proj.y) < 100 ? '✕ X e Y parecem invertidos (botão Inverter X e Y)' : '✕ confira a constante de X/Y') : `${l.ok ? '✓' : '✕'} 2D ${bcFmt(l.planta)}`) : '';
   c.title = l && l.planta > 100 ? 'Desvio de ' + bcFmt(l.planta) + ' m: a constante é descontada do X/Y levantado. Digite o levantado como a estação mostra, ou ponha a constante em 0 se já estiver sem ela.' : '';
 }
 function bcDelLinha(i){ bcCfg.manual.splice(i, 1); bcSalvar(); bcMontarManual(); bcRender(); }
@@ -590,13 +587,13 @@ function bcHtmlRelatorio(comCoord){
   const cinza = v=> td(bcFmt(v), { c:MUT });
   const kpi = (rot, val, cor)=> `<td style="padding:6px 16px 6px 0;vertical-align:top;"><div style="font:700 10.5px ${F};color:${MUT};text-transform:uppercase;letter-spacing:.5px;">${rot}</div><div style="font:800 17px ${F};color:${cor || INK};">${val}</div></td>`;
   const blocos = r.grupos.map(g=> {
-    const cab = '<tr>' + th('Furo', 'left') + (comCoord ? th('X proj.') + th('Y proj.') + th('Z proj.') + th('X lev.') + th('Y lev.') + th('Z lev.') : '') + th('ΔX') + th('ΔY') + th('ΔZ') + th('2D') + th('3D') + th('Status', 'center') + '</tr>';
+    const cab = '<tr>' + th('Furo', 'left') + (comCoord ? th('X proj.') + th('Y proj.') + th('Z proj.') + th('X lev.') + th('Y lev.') + th('Z lev.') : '') + th('ΔX') + th('ΔY') + th('2D') + th('Status', 'center') + '</tr>';
     const linhas = g.linhas.map((l, k)=> {
-      const bg = k % 2 ? '#fafafc' : '#ffffff', fp = l.planta > r.tolP + 1e-9, f3 = l.d3 > r.tol3 + 1e-9;
+      const bg = k % 2 ? '#fafafc' : '#ffffff', fp = l.planta > r.tolP + 1e-9;
       return '<tr>' + td('F' + l.num, { a:'left', b:true, bg })
         + (comCoord ? [l.proj.x, l.proj.y, l.proj.z, l.lev.x, l.lev.y, l.lev.z].map(v=> td(bcFmt(v), { c:MUT, bg })).join('') : '')
-        + [l.dx, l.dy, l.dz].map(v=> td(bcFmt(v, true), { c:MUT, bg })).join('')
-        + td(bcFmt(l.planta), { b:true, c: fp ? BAD : INK, bg }) + td(bcFmt(l.d3), { b:true, c: f3 ? BAD : INK, bg })
+        + [l.dx, l.dy].map(v=> td(bcFmt(v, true), { c:MUT, bg })).join('')
+        + td(bcFmt(l.planta), { b:true, c: fp ? BAD : INK, bg })
         + td(`<span style="display:inline-block;padding:3px 12px;border-radius:999px;background:${l.ok ? OK : BAD};color:#fff;font:700 12px ${F};">${l.ok ? 'OK' : 'FORA'}</span>`, { a:'center', bg }) + '</tr>';
     }).join('');
     const alerta = g.alertaZ ? `<div style="margin-top:8px;padding:8px 12px;background:#fff4d6;border-left:4px solid #d9a21b;font:600 12.5px ${F};color:#7a5200;">Atenção: todos os furos com ΔZ ${g.mediaDz > 0 ? 'positivo' : 'negativo'} (média ${bcFmt(g.mediaDz, true)} m). Possível erro sistemático de cota (altura do prisma/instrumento ou nível do piso).</div>` : '';
@@ -639,7 +636,7 @@ async function bcPdfRelatorio(){
   const tituloSecao = t=>{ if(y > 262){ doc.addPage(); y = 20; } doc.setFont('helvetica', 'bold'); doc.setFontSize(10.5); doc.text(t, 15, y); y += 2; doc.setLineWidth(0.2); doc.setDrawColor(120); doc.line(15, y, 195, y); y += 6; };
   // 1. Identificação
   tituloSecao('1. IDENTIFICAÇÃO');
-  const ident = [['Projeto', PROJ || '—', 'Realce', realce || '—'], ['Tolerância 2D (planta)', 'até ' + f3(r.tolP) + ' m', 'Tolerância 3D', 'até ' + f3(r.tol3) + ' m'], ['Constante X/Y', bcFmt(r.constante).replace(/,000$/, '') + ' (descontada)', 'Elaborado por', quem || '—']];
+  const ident = [['Projeto', PROJ || '—', 'Realce', realce || '—'], ['Tolerância 2D (planta)', 'até ' + f3(r.tolP) + ' m', 'Critério', 'Apenas 2D (X e Y)'], ['Constante X/Y', bcFmt(r.constante).replace(/,000$/, '') + ' (descontada)', 'Elaborado por', quem || '—']];
   doc.setFontSize(9);
   ident.forEach(row=>{ const rh = Math.max(7, doc.splitTextToSize(row[1], 40).length * 4 + 3);
     doc.setFillColor(...CINZA); doc.rect(15, y, 38, rh, 'F'); doc.rect(98, y, 36, rh, 'F');
@@ -677,10 +674,10 @@ async function bcPdfRelatorio(){
     if(gi > 0 || y > 245){ doc.addPage(); y = 20; }   // um leque por folha: diferenças e coordenadas juntas
     doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5); doc.setTextColor(PRETO);
     doc.text(`Leque ${g.nome}  —  ${g.n} ${g.n === 1 ? 'furo' : 'furos'}  ·  ${g.fora ? g.fora + ' fora da tolerância' : 'todos dentro da tolerância'}`, 15, y); y += 3.5;
-    const X = [15, 35, 62, 89, 116, 143, 170, 195];   // FURO | DIF. X | DIF. Y | DIF. Z | PLANTA | 3D | STATUS
-    tabela(X, ['FURO', 'DIF. X (m)', 'DIF. Y (m)', 'DIF. Z (m)', '2D (m)', '3D (m)', 'STATUS'], g.linhas.map(l=>{
-      const fp = l.planta > r.tolP + 1e-9, f3d = l.d3 > r.tol3 + 1e-9;
-      return [['F' + l.num, fs3(l.dx), fs3(l.dy), fs3(l.dz), f3(l.planta), f3(l.d3), l.ok ? 'OK' : 'FORA'], { fill: l.ok ? null : [253, 236, 234], cores: { 4: fp ? VERM : PRETO, 5: f3d ? VERM : PRETO, 6: l.ok ? VERDE : VERM }, negrito: { 4:1, 5:1, 6:1 } }];
+    const X = [15, 45, 85, 125, 160, 195];   // FURO | DIF. X | DIF. Y | 2D | STATUS
+    tabela(X, ['FURO', 'DIF. X (m)', 'DIF. Y (m)', '2D (m)', 'STATUS'], g.linhas.map(l=>{
+      const fp = l.planta > r.tolP + 1e-9;
+      return [['F' + l.num, fs3(l.dx), fs3(l.dy), f3(l.planta), l.ok ? 'OK' : 'FORA'], { fill: l.ok ? null : [253, 236, 234], cores: { 3: fp ? VERM : PRETO, 4: l.ok ? VERDE : VERM }, negrito: { 3:1, 4:1 } }];
     }));
     if(g.alertaZ){ y += 1.5; doc.setFont('helvetica', 'italic'); doc.setFontSize(8); doc.setTextColor(122, 82, 0);
       const t = doc.splitTextToSize(`Atenção: todos os furos com diferença em Z ${g.mediaDz > 0 ? 'positiva' : 'negativa'} (média ${fs3(g.mediaDz)} m). Possível erro sistemático de cota (altura do prisma/instrumento ou nível do piso).`, 180);
@@ -698,7 +695,7 @@ async function bcPdfRelatorio(){
   }
   // Nota e assinatura
   doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(80);
-  const nota = doc.splitTextToSize('Diferença = coordenada levantada - coordenada de projeto, em metros. 2D = distância horizontal entre a boca levantada e a de projeto (X e Y); 3D = distância considerando também a cota (Z). Valores em vermelho estão acima da tolerância.', 180);
+  const nota = doc.splitTextToSize('Diferença = coordenada levantada - coordenada de projeto, em metros. 2D = distância horizontal entre a boca levantada e a de projeto (X e Y); só o 2D conta para aprovar o furo. Valores em vermelho estão acima da tolerância.', 180);
   if(y + nota.length * 3.4 + 22 > 284){ doc.addPage(); y = 20; }
   doc.text(nota, 15, y); y += nota.length * 3.4 + 12; doc.setTextColor(PRETO);
   doc.setDrawColor(0); doc.line(15, y, 85, y); doc.setFontSize(8.5); doc.setFont('helvetica', 'bold'); if(quem){ doc.text(quem, 15, y + 4.5); } doc.setFont('helvetica', 'normal'); doc.setTextColor(90); doc.text('Elaborado por  ·  ' + hoje, 15, y + (quem ? 8.5 : 4.5)); doc.setTextColor(PRETO);
@@ -742,9 +739,9 @@ async function bcCopiarRelatorio(){
 // ---- exportação ----
 function bcTabela(){
   const r = bcCalcularRel();
-  const cab = ['Realce', 'Leque', 'Furo', 'X projeto', 'Y projeto', 'Z projeto', 'X levantado', 'Y levantado', 'Z levantado', 'ΔX', 'ΔY', 'ΔZ', '2D', '3D', 'Status', 'Azimute', 'Mergulho', 'Comprimento'];
+  const cab = ['Realce', 'Leque', 'Furo', 'X projeto', 'Y projeto', 'Z projeto', 'X levantado', 'Y levantado', 'Z levantado', 'ΔX', 'ΔY', '2D', 'Status', 'Azimute', 'Mergulho', 'Comprimento'];
   const linhas = [];
-  r.grupos.forEach(g=> g.linhas.forEach(l=> linhas.push([bcNomeRealce(), l.leque, 'F' + l.num, ...[l.proj.x, l.proj.y, l.proj.z, l.lev.x, l.lev.y, l.lev.z, l.dx, l.dy, l.dz, l.planta, l.d3].map(bcFmtExp), l.ok ? 'OK' : 'FORA', bcFmtOpc(l.proj.az), bcFmtOpc(l.proj.mergulho), bcFmtOpc(l.proj.comp)])));
+  r.grupos.forEach(g=> g.linhas.forEach(l=> linhas.push([bcNomeRealce(), l.leque, 'F' + l.num, ...[l.proj.x, l.proj.y, l.proj.z, l.lev.x, l.lev.y, l.lev.z, l.dx, l.dy, l.planta].map(bcFmtExp), l.ok ? 'OK' : 'FORA', bcFmtOpc(l.proj.az), bcFmtOpc(l.proj.mergulho), bcFmtOpc(l.proj.comp)])));
   return { cab, linhas };
 }
 function bcExportarCSV(){
