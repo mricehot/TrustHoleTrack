@@ -21,7 +21,7 @@ function renderLembManuais(){
         <b>${e2(tit)}</b>
         ${l.prioridade === 'alta' && !l.feito ? '<span class="lm-prazo venc">alta</span>' : ''}
         ${l.prazo && !l.feito ? `<span class="lm-prazo ${venc ? 'venc' : hojeP ? 'hoje' : ''}">${venc ? 'venceu ' : hojeP ? 'hoje · ' : 'até '}${lmFmt(l.prazo)}</span>` : ''}
-        ${l.alvoRotulo ? `<small>${e2(l.alvoRotulo)}</small>` : ''}
+        ${l.realceId && typeof lemNomeRealce === 'function' ? `<span class="lm-prazo">🏗 ${e2(lemNomeRealce(l.realceId))}</span>` : ''}${l.alvoRotulo ? `<small>${e2(l.alvoRotulo)}</small>` : ''}
       </div></article>`;
   };
   root.innerHTML = `<div class="lm-cab"><h3>Lembretes <small>${pend.length ? pend.length + ' pendente' + (pend.length > 1 ? 's' : '') : 'nada pendente'}</small></h3><button type="button" class="ghost lm-novo" onclick="mostrarView('lembretes')">Abrir lista</button></div>
@@ -31,7 +31,7 @@ function renderLembManuais(){
 }
 function lmAdicionarRapido(){
   const i = document.getElementById('lm-novo-txt'); const t = (i && i.value || '').trim(); if(!t) return;
-  adicionarLembrete(t, null, { titulo:t.slice(0, 200) });
+  adicionarLembrete(t, null, { titulo:t.slice(0, 200), realceId:(typeof anelAtivoId !== 'undefined' && anelAtivoId) || '' });
   showToast('Lembrete salvo.', { tipo:'ok' });
   renderLembManuais();
   const n = document.getElementById('lm-novo-txt'); if(n) n.focus();

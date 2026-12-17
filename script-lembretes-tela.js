@@ -1,6 +1,7 @@
 // ---------- Lembretes em tela cheia: título, detalhes longos, leque, prioridade e prazo ----------
 let lemForm = null;        // null = fechado; { id } = editando (id vazio = novo)
-let lemFiltro = 'pendentes', lemPrio = 'todas', lemBusca = '';
+let lemFiltro = 'pendentes', lemPrio = 'todas', lemBusca = '', lemRealce = '';
+const lemNomeRealce = id => { const a = (typeof aneis !== 'undefined' ? aneis : []).find(x=>x.id === id); return a ? a.nome : (id ? 'realce removido' : ''); };
 const LEM_PRIO = { alta:'Alta', normal:'Normal', baixa:'Baixa' };
 const lemSemAcento = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const lemHoje = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); };
@@ -26,16 +27,18 @@ function renderLembretesTela(){
   const pend = lembretes.filter(x=>!x.feito), feitos = lembretes.filter(x=>x.feito);
   const venc = pend.filter(x=>x.prazo && x.prazo < hoje).length;
   const ordemPrio = { alta:0, normal:1, baixa:2 };
-  let lista = lembretes.filter(l=> (lemFiltro === 'todos' || (lemFiltro === 'pendentes' ? !l.feito : l.feito)) && (lemPrio === 'todas' || l.prioridade === lemPrio)
-    && (!q || lemSemAcento(l.titulo + ' ' + l.texto + ' ' + l.alvoRotulo).includes(q)));
+  let lista = lembretes.filter(l=> (lemFiltro === 'todos' || (lemFiltro === 'pendentes' ? !l.feito : l.feito)) && (lemPrio === 'todas' || l.prioridade === lemPrio) && (!lemRealce || (lemRealce === '__sem' ? !l.realceId : l.realceId === lemRealce))
+    && (!q || lemSemAcento(l.titulo + ' ' + l.texto + ' ' + l.alvoRotulo + ' ' + lemNomeRealce(l.realceId)).includes(q)));
   lista.sort((a,b)=> (a.feito - b.feito) || ((ordemPrio[a.prioridade]||1) - (ordemPrio[b.prioridade]||1)) || (String(a.prazo || '9999').localeCompare(String(b.prazo || '9999'))) || String(b.ts).localeCompare(String(a.ts)));
   const chip = (k, r, n, atual, fn)=>`<button type="button" class="nota-chip ${atual === k ? 'on' : ''}" onclick="${fn}='${k}';renderLembretesTela()">${r}${n != null ? ` <small>${n}</small>` : ''}</button>`;
   const ed = lemForm && lemForm.id ? lembretes.find(x=>x.id === lemForm.id) : null;
-  const f = ed || { titulo:'', texto:'', prioridade:'normal', prazo:'', alvoTipo:'', alvoId:'', alvoRotulo:'' };
+  const f = ed || { titulo:'', texto:'', prioridade:'normal', prazo:'', alvoTipo:'', alvoId:'', alvoRotulo:'', realceId: (typeof anelAtivoId !== 'undefined' && anelAtivoId) || '' };
+  const listaRealces = (typeof aneis !== 'undefined' ? aneis : []).filter(a=> !a.detonado || a.id === f.realceId);
   const form = lemForm ? `<div class="lem-form">
     <input type="text" id="lem-titulo" maxlength="200" placeholder="Título (ex.: Conferir azimute do SL07)" value="${escapeHtml(f.titulo)}">
     <textarea id="lem-texto" rows="9" maxlength="2000" placeholder="Detalhes, números, o que decidir, quem falar, passos…">${escapeHtml(f.titulo && f.texto === f.titulo ? '' : f.texto)}</textarea>
     <div class="lem-linha">
+      <label>Realce<select id="lem-realce"><option value="">— sem realce —</option>${listaRealces.map(a=>`<option value="${escapeHtml(a.id)}" ${f.realceId === a.id ? 'selected' : ''}>${escapeHtml(a.nome)}</option>`).join('')}</select></label>
       <label>Leque / referência<input type="text" id="lem-ref" maxlength="80" placeholder="ex.: SL07 F3 (opcional)" value="${escapeHtml(f.alvoRotulo)}"></label>
       <label>Prioridade<select id="lem-prio">${Object.entries(LEM_PRIO).map(([k,v])=>`<option value="${k}" ${f.prioridade === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
       <label>Prazo<input type="date" id="lem-prazo" value="${escapeHtml(f.prazo)}"></label>
@@ -51,6 +54,7 @@ function renderLembretesTela(){
       ${(l.titulo ? corpo.trim() : l.texto.split('\n').slice(1).join('').trim()) ? `<div class="lem-corpo">${lemCorpoHtml(l.titulo ? corpo : l.texto.split('\n').slice(1).join('\n'))}</div>` : ''}
       <footer><span class="lem-data">Criado ${dataCurtaLembrete(l.ts)}${l.feito && l.feitoEm ? ' · resolvido ' + dataCurtaLembrete(l.feitoEm) : ''}</span>
         ${l.prazo ? `<span class="lem-prazo ${atras ? 'atras' : ehHoje ? 'hoje' : ''}">${atras ? '⚠ venceu ' : ehHoje ? '⏰ hoje · ' : '📅 '}${lemFmtPrazo(l.prazo)}</span>` : ''}
+        ${l.realceId ? `<span class="lem-realce">🏗 ${escapeHtml(lemNomeRealce(l.realceId))}</span>` : ''}
         ${l.alvoTipo ? `<button type="button" class="lb-ir" onclick="irParaAlvoLembrete('${l.id}')">↗ ${escapeHtml(l.alvoRotulo)}</button>` : l.alvoRotulo ? `<span class="lb-ref-chip">${escapeHtml(l.alvoRotulo)}</span>` : ''}
         <span class="lem-acoes"><button type="button" class="ghost" onclick="lemCopiar('${l.id}')">Copiar</button><button type="button" class="ghost" onclick="lemEditar('${l.id}')">Editar</button><button type="button" class="ghost perigo" onclick="lemApagar('${l.id}')">Apagar</button></span></footer></article>`;
   };
@@ -58,6 +62,7 @@ function renderLembretesTela(){
     ${lemForm ? form : '<button type="button" class="nota-add" onclick="lemNovo()">+ Novo lembrete</button>'}
     <div class="lem-filtros"><input type="search" class="nota-busca" placeholder="Buscar por título, detalhe ou leque…" value="${escapeHtml(lemBusca)}" oninput="lemBusca=this.value;clearTimeout(window._lemT);window._lemT=setTimeout(()=>{renderLembretesTela();const i=document.querySelector('#lembretes-root .nota-busca');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length);}},200)">
       <div class="nota-chips">${chip('pendentes','Pendentes',pend.length,lemFiltro,'lemFiltro')}${chip('resolvidos','Resolvidos',feitos.length,lemFiltro,'lemFiltro')}${chip('todos','Todos',lembretes.length,lemFiltro,'lemFiltro')}</div>
+      <select class="lem-sel-realce" onchange="lemRealce=this.value;renderLembretesTela()" aria-label="filtrar por realce"><option value="">Todos os realces</option><option value="__sem" ${lemRealce === '__sem' ? 'selected' : ''}>Sem realce</option>${(typeof aneis !== 'undefined' ? aneis : []).map(a=>`<option value="${escapeHtml(a.id)}" ${lemRealce === a.id ? 'selected' : ''}>${escapeHtml(a.nome)}</option>`).join('')}</select>
       <div class="nota-chips">${chip('todas','Qualquer prioridade',null,lemPrio,'lemPrio')}${chip('alta','Alta',null,lemPrio,'lemPrio')}${chip('normal','Normal',null,lemPrio,'lemPrio')}${chip('baixa','Baixa',null,lemPrio,'lemPrio')}</div></div>
     <div class="lem-grade">${lista.length ? lista.map(card).join('') : `<p class="hint">${q ? 'Nenhum lembrete encontrado.' : lemFiltro === 'pendentes' ? 'Nada pendente. Use "+ Novo lembrete" para guardar o que precisa decidir ou lembrar.' : 'Nada por aqui.'}</p>`}</div>`;
 }
@@ -70,8 +75,8 @@ function lemSalvar(){
   const titulo = g('lem-titulo').trim(), texto = g('lem-texto').trim();
   if(!titulo && !texto){ showToast('Escreva um título ou os detalhes.', { tipo:'aviso' }); return; }
   const ref = g('lem-ref').trim().slice(0, 80); const alvo = { tipo:'', id:'', rotulo: ref };
-  const extra = { titulo, prioridade: g('lem-prio') || 'normal', prazo: g('lem-prazo') };
-  if(lemForm && lemForm.id) atualizarLembreteCompleto(lemForm.id, { titulo, texto, prioridade: extra.prioridade, prazo: extra.prazo, alvo });
+  const extra = { titulo, prioridade: g('lem-prio') || 'normal', prazo: g('lem-prazo'), realceId: g('lem-realce') };
+  if(lemForm && lemForm.id) atualizarLembreteCompleto(lemForm.id, { titulo, texto, prioridade: extra.prioridade, prazo: extra.prazo, alvo, realceId: extra.realceId });
   else adicionarLembrete(texto, ref ? alvo : null, extra);
   lemForm = null; renderLembretesTela();
 }

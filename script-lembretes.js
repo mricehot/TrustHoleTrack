@@ -9,7 +9,7 @@ const LEMBRETES_LARG_KEY = 'perfilagem-lembretes-largo-v1';
 const LEMBRETES_PREF_KEY = 'perfilagem-lembretes-recolhido-v1';
 const chaveLembretes = () => 'perfilagem-lembretes-v1:' + (usuarioAtual && usuarioAtual.id || 'anon');
 
-function mapLembrete(r){ return { id: r.id, texto: r.texto || '', feito: !!r.feito, feitoEm: r.feito_em || null, ts: r.criado_em || new Date().toISOString(), alvoTipo: r.alvo_tipo || '', alvoId: r.alvo_id || '', alvoRotulo: r.alvo_rotulo || '', titulo: r.titulo || '', prioridade: r.prioridade || 'normal', prazo: r.prazo || '' }; }
+function mapLembrete(r){ return { id: r.id, texto: r.texto || '', feito: !!r.feito, feitoEm: r.feito_em || null, ts: r.criado_em || new Date().toISOString(), alvoTipo: r.alvo_tipo || '', alvoId: r.alvo_id || '', alvoRotulo: r.alvo_rotulo || '', titulo: r.titulo || '', prioridade: r.prioridade || 'normal', prazo: r.prazo || '', realceId: r.realce_id || '' }; }
 function carregarLembretesLocal(){ try{ lembretes = JSON.parse(localStorage.getItem(chaveLembretes()) || '[]'); }catch(e){ lembretes = []; } }
 function salvarLembretesLocal(){ try{ localStorage.setItem(chaveLembretes(), JSON.stringify(lembretes)); }catch(e){} }
 
@@ -20,12 +20,12 @@ function adicionarLembrete(texto, alvo, extra){
   if(!texto) texto = titulo;
   if(!texto || !usuarioAtual) return;
   alvo = alvo || {};
-  const l = { id: uuidv4(), texto, feito: false, feitoEm: null, ts: new Date().toISOString(), alvoTipo: alvo.tipo || '', alvoId: alvo.id || '', alvoRotulo: alvo.rotulo || '', titulo, prioridade: extra.prioridade || 'normal', prazo: extra.prazo || '' };
+  const l = { id: uuidv4(), texto, feito: false, feitoEm: null, ts: new Date().toISOString(), alvoTipo: alvo.tipo || '', alvoId: alvo.id || '', alvoRotulo: alvo.rotulo || '', titulo, prioridade: extra.prioridade || 'normal', prazo: extra.prazo || '', realceId: extra.realceId || '' };
   lembretes.push(l);
   salvarLembretesLocal();
   const reg = { id: l.id, user_id: usuarioAtual.id, texto: l.texto, feito: false, criado_em: l.ts };
   if(l.alvoTipo){ reg.alvo_tipo = l.alvoTipo; reg.alvo_id = l.alvoId; reg.alvo_rotulo = l.alvoRotulo; } else if(l.alvoRotulo){ reg.alvo_rotulo = l.alvoRotulo; }
-  if(titulo) reg.titulo = titulo; if(l.prioridade !== 'normal') reg.prioridade = l.prioridade; if(l.prazo) reg.prazo = l.prazo;
+  if(titulo) reg.titulo = titulo; if(l.prioridade !== 'normal') reg.prioridade = l.prioridade; if(l.prazo) reg.prazo = l.prazo; if(l.realceId) reg.realce_id = l.realceId;
   enfileirar('lembretes', 'insert', reg);
   renderLembretes();
 }
@@ -61,10 +61,10 @@ function atualizarLembreteCompleto(id, c){
   const l = lembretes.find(x=>x.id===id); if(!l) return;
   const titulo = String(c.titulo || '').trim().slice(0, 200), texto = (String(c.texto || '').trim().slice(0, 2000)) || titulo;
   if(!texto) return;
-  Object.assign(l, { titulo, texto, prioridade: c.prioridade || 'normal', prazo: c.prazo || '' });
+  Object.assign(l, { titulo, texto, prioridade: c.prioridade || 'normal', prazo: c.prazo || '', realceId: c.realceId || '' });
   if(c.alvo){ l.alvoTipo = c.alvo.tipo || ''; l.alvoId = c.alvo.id || ''; l.alvoRotulo = c.alvo.rotulo || ''; }
   salvarLembretesLocal();
-  const reg = { id, texto, titulo: titulo || null, prioridade: l.prioridade, prazo: l.prazo || null };
+  const reg = { id, texto, titulo: titulo || null, prioridade: l.prioridade, prazo: l.prazo || null, realce_id: l.realceId || null };
   if(c.alvo){ reg.alvo_tipo = l.alvoTipo || null; reg.alvo_id = l.alvoId || null; reg.alvo_rotulo = l.alvoRotulo || null; }
   enfileirar('lembretes', 'update', reg);
   renderLembretes();

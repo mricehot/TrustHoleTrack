@@ -3622,3 +3622,6 @@ body.modo-leitura .lm-ck,body.modo-leitura .lm-novo{pointer-events:none}
 
 .lm-rapido{margin:0 0 6px}.lm-rapido input{width:100%;min-height:40px;border-radius:10px;border:1px dashed var(--steel);background:transparent;color:inherit;padding:0 12px;font-size:14px}
 .lm-corpo small{font-style:normal}
+
+.lem-realce{font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(47,100,140,.14);color:#2f648c}
+.lem-sel-realce{width:auto;max-width:100%;min-height:44px;border-radius:999px;padding:0 12px;border:1px solid var(--line);background:var(--surface);color:inherit;font-size:13px}
