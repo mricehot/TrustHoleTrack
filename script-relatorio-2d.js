@@ -369,19 +369,19 @@ async function gerarRelatorio2DPDF(){
     else {
       const { p: tp, t3 } = (typeof bocaTolRealce === 'function') ? bocaTolRealce(e.c.anelId || a.id) : { p: 0.5, t3: 0.5 };
       const ft = v=> (typeof bocaFmt === 'function' ? bocaFmt(v) : v.toFixed(3).replace('.', ',')).replace(/\u2212/g, '-'), fs3 = v=> (v > 0 ? '+' : '') + ft(v);
-      const fora = cb.filter(f=> Math.hypot(f.bocaDx, f.bocaDy) > tp + 1e-9 || Math.hypot(f.bocaDx, f.bocaDy, f.bocaDz) > t3 + 1e-9).length;
-      doc.text('DIFERENÇA DE COLLAR (levantado - projeto, em m)  ·  ' + (fora ? fora + ' fora da tolerância (2D até ' + ft(tp) + ' / 3D até ' + ft(t3) + ')' : 'todos dentro da tolerância'), 15, y); y += 3;
-      const CB = [['FURO',15],['DIF. X',30],['DIF. Y',30],['DIF. Z',30],['2D',25],['3D',25],['STATUS',25]];
+      const fora = cb.filter(f=> Math.hypot(f.bocaDx, f.bocaDy) > tp + 1e-9).length;
+      doc.text('DIFERENÇA DE COLLAR (levantado - projeto, em m)  ·  ' + (fora ? fora + ' fora da tolerância (2D até ' + ft(tp) + ')' : 'todos dentro da tolerância'), 15, y); y += 3;
+      const CB = [['FURO',20],['DIF. X',40],['DIF. Y',40],['2D',40],['STATUS',40]];
       doc.setLineWidth(0.2); doc.setDrawColor(0); doc.setFontSize(8);
       const cabCol = ()=>{ x = 15; doc.setLineWidth(0.2); doc.setDrawColor(0); doc.setFontSize(8); doc.setFont(undefined,'bold'); CB.forEach(([t,w])=>{ doc.rect(x, y, w, hB); doc.text(t, x + w/2, y + 3.8, { align:'center' }); x += w; }); y += hB; };
       cabCol();
       fs.forEach(f=>{
         quebra(hB, cabCol);
-        const ok0 = f.bocaDx != null && f.bocaDy != null && f.bocaDz != null, pl = ok0 ? Math.hypot(f.bocaDx, f.bocaDy) : 0, d3 = ok0 ? Math.hypot(f.bocaDx, f.bocaDy, f.bocaDz) : 0, fp = pl > tp + 1e-9 || d3 > t3 + 1e-9;
-        const cel = [String(f.numero), ok0 ? fs3(f.bocaDx) : '', ok0 ? fs3(f.bocaDy) : '', ok0 ? fs3(f.bocaDz) : '', ok0 ? ft(pl) : '', ok0 ? ft(d3) : '', ok0 ? (fp ? 'FORA' : 'OK') : ''];
+        const ok0 = f.bocaDx != null && f.bocaDy != null && f.bocaDz != null, pl = ok0 ? Math.hypot(f.bocaDx, f.bocaDy) : 0, fp = pl > tp + 1e-9;
+        const cel = [String(f.numero), ok0 ? fs3(f.bocaDx) : '', ok0 ? fs3(f.bocaDy) : '', ok0 ? ft(pl) : '', ok0 ? (fp ? 'FORA' : 'OK') : ''];
         if(ok0 && fp){ doc.setFillColor(253, 236, 234); doc.rect(15, y, 180, hB, 'F'); }
-        x = 15; CB.forEach(([,w],i)=>{ doc.rect(x, y, w, hB); doc.setFont(undefined, i >= 4 ? 'bold' : 'normal'); doc.setFontSize(8.5);
-          if(ok0 && fp && i >= 4) doc.setTextColor(163, 40, 31); else if(ok0 && i === 6) doc.setTextColor(29, 107, 59);
+        x = 15; CB.forEach(([,w],i)=>{ doc.rect(x, y, w, hB); doc.setFont(undefined, i >= 3 ? 'bold' : 'normal'); doc.setFontSize(8.5);
+          if(ok0 && fp && i >= 3) doc.setTextColor(163, 40, 31); else if(ok0 && i === 4) doc.setTextColor(29, 107, 59);
           doc.text(cel[i], x + w/2, y + 3.9, { align:'center' }); doc.setTextColor(0); x += w; }); y += hB;
       });
     }

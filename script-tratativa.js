@@ -110,7 +110,7 @@ function bocaResumoLeque(c, anelId){
   if(!cf.length) return null;
   const { p: tp, t3 } = bocaTolRealce(anelId);
   const pl = cf.map(f=> Math.hypot(f.bocaDx, f.bocaDy)), d3 = cf.map(f=> Math.hypot(f.bocaDx, f.bocaDy, f.bocaDz));
-  const fora = cf.filter((f, i)=> pl[i] > tp + 1e-9 || d3[i] > t3 + 1e-9).length;
+  const fora = cf.filter((f, i)=> pl[i] > tp + 1e-9).length;
   return { n: cf.length, total: fs.length, maxP: Math.max(...pl), max3: Math.max(...d3), mediaDz: cf.reduce((s, f)=> s + f.bocaDz, 0) / cf.length, fora };
 }
 const bocaFmt = v=> v.toLocaleString('pt-BR', { minimumFractionDigits:3, maximumFractionDigits:3 });
@@ -118,7 +118,7 @@ function htmlBocaLeque(c, anelId, curto){
   const r = bocaResumoLeque(c, anelId); if(!r) return curto ? '' : '<span class="trat-boca-vazio">—</span>';
   const cls = r.fora ? 'fora' : 'ok', parcial = r.n < r.total ? ` · ${r.n}/${r.total} furos` : '';
   const dz = (r.mediaDz > 0 ? '+' : r.mediaDz < 0 ? '−' : '') + bocaFmt(Math.abs(r.mediaDz));
-  return `<span class="trat-boca ${cls}" title="Diferença da boca (levantado − projeto). Planta máx ${bocaFmt(r.maxP)} m · 3D máx ${bocaFmt(r.max3)} m · ΔZ médio ${dz} m${r.fora ? ' · ' + r.fora + ' furo(s) fora da tolerância' : ''}"><b>${bocaFmt(r.maxP)} m</b><small>3D ${bocaFmt(r.max3)} · ΔZ ${dz}${parcial}</small></span>`;
+  return `<span class="trat-boca ${cls}" title="Diferença da boca (levantado − projeto). Desvio 2D máx ${bocaFmt(r.maxP)} m${r.fora ? ' · ' + r.fora + ' furo(s) fora da tolerância' : ''}"><b>${bocaFmt(r.maxP)} m</b>${parcial ? `<small>${parcial.replace(' · ', '')}</small>` : ''}</span>`;
 }
 function ordenarTratativa(k){ if(tratTab.ordem === k) tratTab.dir = -tratTab.dir; else { tratTab.ordem = k; tratTab.dir = 1; } renderTratativa(); }
 function filtrarTratativa(f){ tratTab.filtro = f; renderTratativa(); }

@@ -150,35 +150,35 @@ async function exportarRelatorioTratativaPDF(anelIds, opc){
     const b3 = v=> asc(bocaFmt(v)), bs = v=> (v > 0 ? '+' : '') + asc(bocaFmt(v));
     y += 2; tituloSecao('4. DIFERENÇA DE COLLAR POR LEQUE');
     doc.setFont('helvetica','normal'); doc.setFontSize(8); doc.setTextColor(80);
-    const intro = doc.splitTextToSize('Diferença da boca de cada furo = coordenada levantada - coordenada de projeto (Conferência de Bocas), em metros. 2D = distância horizontal; 3D = distância com a cota.', 180);
+    const intro = doc.splitTextToSize('Diferença da boca de cada furo = coordenada levantada - coordenada de projeto (Conferência de Bocas), em metros. O desvio considerado é o 2D (distância horizontal).', 180);
     doc.text(intro, 15, y); y += intro.length * 3.6 + 3; doc.setTextColor(PRETO);
-    const XB = [15, 35, 62, 89, 116, 143, 170, 195];
+    const XB = [15, 45, 85, 125, 160, 195];
     const cabB = ()=>{ doc.setFillColor(...CINZA2); doc.setDrawColor(0); doc.rect(15, y, 180, 7, 'FD'); doc.setFont('helvetica','bold'); doc.setFontSize(7.5); doc.setTextColor(PRETO);
-      ['FURO', 'DIF. X (m)', 'DIF. Y (m)', 'DIF. Z (m)', '2D (m)', '3D (m)', 'STATUS'].forEach((t, c)=>{ if(c) doc.line(XB[c], y, XB[c], y + 7); if(c === 0) doc.text(t, XB[c] + 2, y + 4.7); else doc.text(t, XB[c + 1] - 2, y + 4.7, { align:'right' }); }); y += 7; };
+      ['FURO', 'DIF. X (m)', 'DIF. Y (m)', '2D (m)', 'STATUS'].forEach((t, c)=>{ if(c) doc.line(XB[c], y, XB[c], y + 7); if(c === 0) doc.text(t, XB[c] + 2, y + 4.7); else doc.text(t, XB[c + 1] - 2, y + 4.7, { align:'right' }); }); y += 7; };
     comBoca.forEach(({ g, ls })=>{
       const { p: tp, t3 } = bocaTolRealce(g.realce.id);
       ls.forEach(l=>{
         const fs = l.furosLista.slice(), altura = 3.5 + 7 + fs.length * 5.4 + 8;
         if(y + Math.min(altura, 60) > 281){ doc.addPage(); y = 20; }
         doc.setFont('helvetica','bold'); doc.setFontSize(9.5); doc.setTextColor(PRETO);
-        const cj = fs.filter(f=> f.bocaDx != null && f.bocaDy != null && f.bocaDz != null), fora = cj.filter(f=> Math.hypot(f.bocaDx, f.bocaDy) > tp + 1e-9 || Math.hypot(f.bocaDx, f.bocaDy, f.bocaDz) > t3 + 1e-9).length;
+        const cj = fs.filter(f=> f.bocaDx != null && f.bocaDy != null && f.bocaDz != null), fora = cj.filter(f=> Math.hypot(f.bocaDx, f.bocaDy) > tp + 1e-9).length;
         doc.text(`Leque ${l.codigo}  —  Realce ${g.realce.nome}  ·  ${fora ? fora + ' fora da tolerância' : 'todos dentro da tolerância'}`, 15, y); y += 3.5; cabB();
         fs.forEach(f=>{
           if(y + 5.4 > 281){ doc.addPage(); y = 20; cabB(); }
-          const tem = f.bocaDx != null && f.bocaDy != null && f.bocaDz != null, pl = tem ? Math.hypot(f.bocaDx, f.bocaDy) : 0, d3 = tem ? Math.hypot(f.bocaDx, f.bocaDy, f.bocaDz) : 0;
-          const fp = pl > tp + 1e-9, f3d = d3 > t3 + 1e-9, ok = tem && !fp && !f3d, rh = 5.4;
+          const tem = f.bocaDx != null && f.bocaDy != null && f.bocaDz != null, pl = tem ? Math.hypot(f.bocaDx, f.bocaDy) : 0;
+          const fp = pl > tp + 1e-9, ok = tem && !fp, rh = 5.4;
           if(tem && !ok){ doc.setFillColor(253, 236, 234); doc.rect(15, y, 180, rh, 'F'); }
-          doc.setDrawColor(150); doc.rect(15, y, 180, rh); for(let c = 1; c < 7; c++) doc.line(XB[c], y, XB[c], y + rh);
-          const cel = ['F' + f.numero, tem ? bs(f.bocaDx) : '—', tem ? bs(f.bocaDy) : '—', tem ? bs(f.bocaDz) : '—', tem ? b3(pl) : '—', tem ? b3(d3) : '—', !tem ? 'sem dado' : ok ? 'OK' : 'FORA'];
-          cel.forEach((t, c)=>{ const cor = c === 4 && fp ? VERM : c === 5 && f3d ? VERM : c === 6 ? (!tem ? [120,120,120] : ok ? VERDE : VERM) : PRETO;
-            doc.setFont('helvetica', (c === 0 || c >= 4) ? 'bold' : 'normal'); doc.setFontSize(8.5); doc.setTextColor(...(Array.isArray(cor) ? cor : [cor, cor, cor]));
+          doc.setDrawColor(150); doc.rect(15, y, 180, rh); for(let c = 1; c < 5; c++) doc.line(XB[c], y, XB[c], y + rh);
+          const cel = ['F' + f.numero, tem ? bs(f.bocaDx) : '—', tem ? bs(f.bocaDy) : '—', tem ? b3(pl) : '—', !tem ? 'sem dado' : ok ? 'OK' : 'FORA'];
+          cel.forEach((t, c)=>{ const cor = c === 3 && fp ? VERM : c === 4 ? (!tem ? [120,120,120] : ok ? VERDE : VERM) : PRETO;
+            doc.setFont('helvetica', (c === 0 || c >= 3) ? 'bold' : 'normal'); doc.setFontSize(8.5); doc.setTextColor(...(Array.isArray(cor) ? cor : [cor, cor, cor]));
             if(c === 0) doc.text(t, XB[0] + 2, y + rh - 1.7); else doc.text(t, XB[c + 1] - 2, y + rh - 1.7, { align:'right' }); });
           y += rh; });
         doc.setTextColor(PRETO); y += 6;
       });
     });
     doc.setFont('helvetica','normal'); doc.setFontSize(7.5); doc.setTextColor(80);
-    doc.text(`Tolerância 2D e 3D de cada realce definida na Conferência de Bocas. Valores em vermelho estão acima da tolerância.`, 15, y); y += 6; doc.setTextColor(PRETO);
+    doc.text(`Tolerância 2D de cada realce definida na Conferência de Bocas. Valores em vermelho estão acima da tolerância.`, 15, y); y += 6; doc.setTextColor(PRETO);
   }
   // Nota e assinatura
   doc.setFont('helvetica','normal'); doc.setFontSize(7.5); doc.setTextColor(80);
