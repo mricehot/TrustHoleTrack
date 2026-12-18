@@ -40,22 +40,54 @@ function htmlPE(k){
     const w = (r.mperf / mx * 100).toFixed(1) + '%';
     return `<div class="pe-lin ${r.sem ? 'pe-sem' : ''}"><div class="pe-top"><b>${escHtml(r.nome)}</b><span class="pe-tot">${num(r.mperf)}<small> m perfilados</small></span></div>
       <div class="pe-barra" title="metros perfilados"><i style="width:${w};background:${CP}"></i></div>
-      <div class="pe-nums"><span><i style="background:${CP}"></i>${r.perf} furos perfilados</span><span><i style="background:${CT}"></i>${r.topo} topografados</span><span><i style="background:${CA}"></i>${r.az} azimutes</span>${r.metros ? `<span>${num(r.metros)} m lançados</span>` : ''}</div></div>`;
+      <div class="pe-nums"><span><i style="background:${CP}"></i>${r.perf} ${r.perf === 1 ? 'furo perfilado' : 'furos perfilados'}</span><span><i style="background:${CT}"></i>${r.topo} topografados</span><span><i style="background:${CA}"></i>${r.az} azimutes</span>${r.metros ? `<span>${num(r.metros)} m lançados</span>` : ''}</div></div>`;
   }).join('') || '<div class="hint">Nenhuma equipe cadastrada ou nenhuma marcação no período.</div>';
   return `<div class="pe-cab"><div class="pe-tit">Produção das equipes</div><div class="pe-sub">${escHtml(P.rot)} · ${escHtml(typeof nomeEscopoEquipes === 'function' ? nomeEscopoEquipes() : '')}</div></div>
     <div class="anel-chips pe-abas">${abas}</div>
-    <div class="pe-resumo"><span class="pe-dest"><b style="color:${CP}">${num(tot.mp)} m</b> perfilados</span><span><b>${tot.p}</b> furos perfilados</span><span><b style="color:${CT}">${tot.t}</b> topografados</span><span><b style="color:${CA}">${tot.a}</b> azimutes</span></div>${linhas}
+    <div class="pe-resumo"><span class="pe-dest"><b style="color:${CP}">${num(tot.mp)} m</b> perfilados</span><span><b>${tot.p}</b> ${tot.p === 1 ? 'furo perfilado' : 'furos perfilados'}</span><span><b style="color:${CT}">${tot.t}</b> topografados</span><span><b style="color:${CA}">${tot.a}</b> azimutes</span></div>${linhas}
     <div class="hint pe-nota">Equipe vem da pergunta feita no checklist ao marcar. Marcações antigas ficam em "Sem equipe marcada".</div>`;
 }
+
+// ----- Boletim do dia (texto para o grupo de alinhamento) -----
+const sa = t => String(t == null ? '' : t).normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+function montarBoletimDia(){
+  const hoje = dataISOLocal(new Date()), { rows } = calcPE('hoje'), dentro = iso => iso && chaveDia(iso) === hoje;
+  const lqPorId = new Map(checklistLeques.map(c => [c.id, c])), nomeAnel = id => { const a = aneis.find(x => x.id === id); return a ? a.nome : 'Sem realce'; };
+  const por = new Map(), get = id => { if(!por.has(id)) por.set(id, { p:0, m:0, t:0, a:0, tr:0 }); return por.get(id); };
+  checklistFurosNoEscopoAtual().forEach(f => {
+    if(f.obstruido) return; const c = lqPorId.get(f.checklistLequeId); if(!c) return; const r = get(c.anelId);
+    if(f.perfilado && dentro(f.perfiladoEm)){ r.p++; r.m += (typeof metrosPerfilFuro === 'function' ? metrosPerfilFuro(f) : (Number(f.metragem) || 0)); }
+    if(f.topografado && dentro(f.topografadoEm)) r.t++;
+    if(f.azimuteOk && dentro(f.azimuteEm)) r.a++;
+  });
+  checklistLeques.forEach(c => { if(c.tratado && dentro(c.tratadoEm)) get(c.anelId).tr++; });
+  const reais = [...por.entries()].filter(([, r]) => r.p || r.t || r.a || r.tr).sort((x, y) => y[1].m - x[1].m);
+  const tot = rows.reduce((t, r) => ({ p:t.p + r.perf, t:t.t + r.topo, a:t.a + r.az, m:t.m + r.mperf }), { p:0, t:0, a:0, m:0 });
+  const d = new Date(), dd2 = String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0');
+  const dias = ['domingo', 'segunda-feira', 'terca-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sabado'];
+  let o = `📋 *BOLETIM DIARIO* - ${dd2} (${dias[d.getDay()]})\n`;
+  if(!tot.p && !tot.t && !tot.a && !reais.length) return o + '\nSem producao registrada no checklist hoje.';
+  o += `\n*PERFILAGEM DO DIA*\n*${num(tot.m)} m* em ${tot.p} ${tot.p === 1 ? 'furo' : 'furos'}`;
+  o += `\nTopografia: ${tot.t} ${tot.t === 1 ? 'furo' : 'furos'} | Azimute: ${tot.a} ${tot.a === 1 ? 'furo' : 'furos'}`;
+  const eqs = rows.filter(r => r.total || r.mperf);
+  if(eqs.length){ o += `\n\n*POR EQUIPE*`; eqs.forEach(r => { o += `\n${sa(r.nome)}: *${num(r.mperf)} m* (${r.perf} perf. | ${r.topo} topo | ${r.az} azim.)`; }); }
+  if(reais.length){ o += `\n\n*POR REALCE*`; reais.forEach(([id, r]) => { const p = []; if(r.p) p.push(`${num(r.m)} m perfilados (${r.p} ${r.p === 1 ? 'furo' : 'furos'})`); if(r.t) p.push(`${r.t} topo`); if(r.a) p.push(`${r.a} azim.`); if(r.tr) p.push(`${r.tr} ${r.tr === 1 ? 'leque tratado' : 'leques tratados'}`); o += `\n${sa(nomeAnel(id))}: ${p.join(' | ')}`; }); }
+  return o;
+}
+window.montarBoletimDia = montarBoletimDia;
 function abrirProdEquipes(){
   const root = document.getElementById('modal-root'); if(!root) return;
   const pinta = () => {
-    root.innerHTML = `<div class="modal-overlay" id="modal-overlay"><div class="modal-box modal-box-larga pe-box"><div id="pe-corpo">${htmlPE(pePeriodo)}</div>
+    root.innerHTML = `<div class="modal-overlay" id="modal-overlay"><div class="modal-box modal-box-larga pe-box"><div id="pe-corpo">${htmlPE(pePeriodo)}</div>${pePeriodo === 'hoje' ? `<div class="pe-bol"><div class="pe-bol-t">📋 Boletim do dia <small>para o grupo de alinhamento</small></div><pre id="pe-pre"></pre><div class="pe-bol-a"><button class="steel" id="pe-wa">Enviar no WhatsApp</button><button class="ghost" id="pe-copiar">Copiar texto</button></div></div>` : ''}
       <div class="modal-actions"><button class="ghost" id="pe-fechar">Fechar</button><button class="steel" id="pe-img">Baixar imagem</button></div></div></div>`;
     root.querySelectorAll('[data-pe]').forEach(b => b.addEventListener('click', () => { pePeriodo = b.dataset.pe; pinta(); }));
     document.getElementById('pe-fechar').onclick = () => { root.innerHTML = ''; };
     document.getElementById('modal-overlay').addEventListener('click', ev => { if(ev.target.id === 'modal-overlay') root.innerHTML = ''; });
     document.getElementById('pe-img').onclick = baixarPE;
+    const pre = document.getElementById('pe-pre');
+    if(pre){ const txt = montarBoletimDia(); pre.textContent = txt;
+      document.getElementById('pe-wa').onclick = () => enviarWhatsApp(txt);
+      document.getElementById('pe-copiar').onclick = async () => { const ok = await copiarTextoResumo(txt); showToast(ok ? 'Boletim copiado. É só colar no grupo.' : 'Não consegui copiar; selecione o texto e copie.'); }; }
   };
   pinta();
 }
@@ -64,7 +96,7 @@ async function baixarPE(){
   if(typeof html2canvas !== 'function'){ showToast('A biblioteca de imagem não carregou (precisa de internet na primeira vez).'); return; }
   btn.disabled = true; btn.textContent = 'Gerando...';
   try{
-    const canvas = await html2canvas(box, { backgroundColor:'#ffffff', scale:2, onclone: doc => { doc.body.classList.remove('dark-mode'); const b = doc.querySelector('.pe-box'); b.style.maxHeight = 'none'; b.style.overflow = 'visible'; b.style.width = '720px'; b.querySelectorAll('button, .pe-nota').forEach(n => n.remove()); } });
+    const canvas = await html2canvas(box, { backgroundColor:'#ffffff', scale:2, onclone: doc => { doc.body.classList.remove('dark-mode'); const b = doc.querySelector('.pe-box'); b.style.maxHeight = 'none'; b.style.overflow = 'visible'; b.style.width = '720px'; b.querySelectorAll('button, .pe-nota, .pe-bol').forEach(n => n.remove()); } });
     const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
     baixarBlob(blob, 'producao-equipes-' + dataISOLocal(new Date()) + '.png'); showToast('Imagem baixada.');
   }catch(e){ showToast('Erro ao gerar a imagem: ' + (e && e.message || e)); }
