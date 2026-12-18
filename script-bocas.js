@@ -575,6 +575,21 @@ function bcChip(i){
   c.title = l && l.planta > 100 ? 'Desvio de ' + bcFmt(l.planta) + ' m: a constante é descontada do X/Y levantado. Digite o levantado como a estação mostra, ou ponha a constante em 0 se já estiver sem ela.' : '';
 }
 function bcDelLinha(i){ bcCfg.manual.splice(i, 1); bcSalvar(); bcMontarManual(); bcRender(); }
+// coordenadas já preenchidas são dados sensíveis: pede confirmação antes de editar (vale enquanto o foco ficar no mesmo furo)
+let bcDesbloq = null;
+document.addEventListener('focusin', async e=>{
+  const inp = e.target.closest && e.target.closest('#bc-man input'); if(!inp || inp.readOnly) return;
+  const card = inp.closest('.bc-fcard'), l = card && bcCfg.manual[+card.dataset.i]; if(!l) return;
+  const chave = bcLeque(l.leque) + '|' + l.num;
+  if(bcDesbloq === chave || inp.value.trim() === '') return;
+  inp.blur();
+  const ok = await confirmDialog(`⚠ Você vai alterar coordenadas já preenchidas do furo <b>${bcEsc(bcIdFuro(l.leque, l.num))}</b>. São dados sensíveis: é isso mesmo que quer fazer?`, 'Sim, alterar as coordenadas');
+  if(ok){ bcDesbloq = chave; inp.focus(); }
+});
+document.addEventListener('focusout', e=>{
+  const card = e.target.closest && e.target.closest('#bc-man .bc-fcard'); if(!card) return;
+  if(!(e.relatedTarget && card.contains(e.relatedTarget))) bcDesbloq = null;
+});
 // digitar e colar "X Y Z" de uma vez; Enter passa para o próximo campo
 document.addEventListener('input', e=>{
   const inp = e.target.closest && e.target.closest('#bc-man input'); if(!inp || inp.readOnly) return;
