@@ -3654,3 +3654,11 @@ body.modo-leitura .lm-ck,body.modo-leitura .lm-novo{pointer-events:none}
 
 .er-eq b small{ font-weight:500; opacity:.75; font-size:10.5px; }
 .er-eq{ grid-template-columns:minmax(0,70px) 1fr auto; }
+
+/* ---- Bocas: indicador de lado preenchido / faltando ---- */
+.bc-chip.falta{ background:#fff4d6; color:#7a5200; }
+[data-theme="dark"] .bc-chip.falta{ background:#3a2d0c; color:#f1c66b; }
+.bc-fcard fieldset legend::after{ font-weight:700; font-size:11px; margin-left:8px; }
+.bc-fcard fieldset.bc-ok{ border-color:#2f7d32; } .bc-fcard fieldset.bc-ok legend::after{ content:'✓ preenchido'; color:#2f7d32; }
+.bc-fcard fieldset.bc-falta{ border:2px dashed #d9a21b; background:rgba(217,162,27,.08); } .bc-fcard fieldset.bc-falta legend::after{ content:'● falta preencher'; color:#b07a00; }
+.bc-gres.pend{ color:#b07a00; }

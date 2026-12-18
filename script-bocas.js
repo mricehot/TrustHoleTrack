@@ -541,14 +541,34 @@ function bcAtualizarChips(){
   const r = bcResultado; if(!r) return;
   document.querySelectorAll('.bc-gres').forEach(e=>{
     const k = e.closest('.bc-gleque').dataset.leque, g = r.grupos.find(x=> x.nome === k), tot = bcCfg.manual.filter(l=> bcLeque(l.leque) === k).length;
-    e.textContent = g ? `${g.n}/${tot} conferidos · ${g.fora ? g.fora + ' fora' : 'todos OK'}` : `${tot} furo(s) · nada conferido`;
+    const ps = bcCfg.manual.filter(l=> bcLeque(l.leque) === k).map(bcPreench), semLev = ps.filter(x=> x.p === 'ok' && x.v === 'vazio').length, semProj = ps.filter(x=> x.v === 'ok' && x.p === 'vazio').length, incomp = ps.filter(x=> x.p === 'parcial' || x.v === 'parcial').length;
+    const pend = (semLev ? ` · ${semLev} sem levantado` : '') + (semProj ? ` · ${semProj} sem projeto` : '') + (incomp ? ` · ${incomp} incompleto(s)` : '');
+    e.textContent = (g ? `${g.n}/${tot} conferidos · ${g.fora ? g.fora + ' fora' : 'todos OK'}` : `${tot} furo(s) · nada conferido`) + pend;
     e.className = 'bc-gres' + (g ? (g.fora ? ' bad' : ' good') : '');
     const card = e.closest('.bc-gleque'); card.classList.toggle('conf-ok', !!g && !g.fora && g.n >= tot); card.classList.toggle('conf-fora', !!g && g.fora > 0);
     if(g && !g.fora && g.n >= tot) e.textContent = '✔ ' + e.textContent;
+    e.classList.toggle('pend', !!pend);
   });
+}
+// situação de preenchimento de um furo: cada lado (projeto / levantado) pode estar vazio, incompleto ou completo
+function bcPreench(l){
+  const lado = ks=>{ const n = ks.filter(k=> String(l[k] == null ? '' : l[k]).trim() !== '').length; return n === 0 ? 'vazio' : (n === 3 ? 'ok' : 'parcial'); };
+  const faltam = ks=> ks.filter(k=> String(l[k] == null ? '' : l[k]).trim() === '').map(k=> k.slice(1).toUpperCase()).join('/');
+  const p = lado(['px', 'py', 'pz']), v = lado(['lx', 'ly', 'lz']);
+  return { p, v, fp: faltam(['px', 'py', 'pz']), fv: faltam(['lx', 'ly', 'lz']) };
 }
 function bcChip(i){
   const c = document.getElementById('bc-chip-' + i); if(!c) return;
+  { const st = bcPreench(bcCfg.manual[i]), card = c.closest('.bc-fcard'), fs = card ? card.querySelectorAll('fieldset') : [];
+    const marca = (el, est, outro)=>{ if(!el) return; el.classList.toggle('bc-ok', est === 'ok'); el.classList.toggle('bc-falta', est !== 'ok' && outro !== 'vazio' || est === 'parcial'); };
+    marca(fs[0], st.p, st.v); marca(fs[1], st.v, st.p);
+    let aviso = '';
+    if(st.p === 'parcial') aviso = '⚠ Projeto incompleto (falta ' + st.fp + ')';
+    else if(st.v === 'parcial') aviso = '⚠ Levantado incompleto (falta ' + st.fv + ')';
+    else if(st.p === 'ok' && st.v === 'vazio') aviso = '⏳ Projeto preenchido · falta o levantado';
+    else if(st.v === 'ok' && st.p === 'vazio') aviso = '⏳ Levantado preenchido · falta o projeto';
+    if(aviso){ c.className = 'bc-chip falta'; c.textContent = aviso; c.title = ''; return; }
+  }
   const r = bcResultado; const l = r && r.grupos.flatMap(g=> g.linhas).find(x=> x.proj.manual && x.lev.manual && x.leque === bcLeque(bcCfg.manual[i].leque) && x.num === parseInt(bcCfg.manual[i].num, 10));
   c.className = 'bc-chip' + (l ? (l.ok ? ' ok' : ' fora') : '');
   c.textContent = l ? (l.planta > 100 ? (Math.hypot(l.lev.y - l.proj.x, l.lev.x - l.proj.y) < 100 ? '✕ X e Y parecem invertidos (botão Inverter X e Y)' : '✕ confira a constante de X/Y') : `${l.ok ? '✓' : '✕'} 2D ${bcFmt(l.planta)}`) : '';
