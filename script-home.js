@@ -118,7 +118,7 @@ function renderHome(){
         <button type="button" class="ghost" onclick="homeSemana(0)" ${atual ? 'disabled' : ''}>${mensal ? 'Este mês' : 'Esta semana'}</button>
         <button type="button" class="ghost" onclick="homeSemana(1)" ${atual ? 'disabled' : ''} aria-label="${mensal ? 'Próximo mês' : 'Próxima semana'}">›</button>
         <button type="button" class="steel" onclick="exportarFechamentoSemanalPDF(${homeOffset})" title="${mensal ? 'PDF do fechamento deste mês' : 'PDF do fechamento desta semana'}">⬇ ${mensal ? 'Fechamento mensal (PDF)' : 'Fechamento semanal (PDF)'}</button>
-        <button type="button" class="steel" id="btn-prod-equipes" onclick="abrirProdEquipes()" title="produção das equipes e boletim do dia">👥 Produção das equipes</button>
+        <button type="button" class="steel" id="btn-resumo-dia" onclick="abrirResumoDia()" title="o que foi feito hoje, com boletim para o grupo">📋 Resumo do dia</button>
         ${mensal ? '' : `<button type="button" class="ghost" onclick="abrirResumoSemanal(${homeOffset})" title="resumo da semana em imagem ou mensagem de WhatsApp">Imagem / WhatsApp</button>`}</div></div>
     <div class="home-kpis">${kpi('Furos perfilados', d.cur.perf, d.ant.perf, '#1f8a4c')}${kpi('Furos topografados', d.cur.topo, d.ant.topo, '#1f63b0')}${kpi('Furos azimutados', d.cur.az, d.ant.az, '#8a5cc2')}${kpi('Leques tratados', d.cur.trat, d.ant.trat, '#0f7d78')}${kpi('Metros tratados', d.cur.metros, d.ant.metros, '#e8441a', 'm')}
       <div class="home-kpi" style="--c:#7a7f8c"><span>Metros tratados no mês</span><b>${fmtHM(d.metrosMes)}<small> m</small></b><small class="home-var neutro">${d.tratMes} ${d.tratMes === 1 ? 'leque' : 'leques'} no mês</small></div></div>
