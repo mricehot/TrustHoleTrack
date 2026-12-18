@@ -3662,3 +3662,4 @@ body.modo-leitura .lm-ck,body.modo-leitura .lm-novo{pointer-events:none}
 .bc-fcard fieldset.bc-ok{ border-color:#2f7d32; } .bc-fcard fieldset.bc-ok legend::after{ content:'✓ preenchido'; color:#2f7d32; }
 .bc-fcard fieldset.bc-falta{ border:2px dashed #d9a21b; background:rgba(217,162,27,.08); } .bc-fcard fieldset.bc-falta legend::after{ content:'● falta preencher'; color:#b07a00; }
 .bc-gres.pend{ color:#b07a00; }
+.pe-dest{ font-size:14px; } .pe-dest b{ font-size:22px !important; } .pe-box .home-modo{ margin:6px 0 4px; }

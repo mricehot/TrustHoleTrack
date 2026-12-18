@@ -28,23 +28,23 @@ function calcPE(k){
     if(f.azimuteOk && dentro(f.azimuteEm)) get(f.equipeAzId || '-').az++;
   });
   const rows = [...lin.values()].map(r => { const e = lista.find(x => x.id === r.id); return { ...r, nome: e ? e.nome : 'Sem equipe marcada', sem: !e, total: r.perf + r.topo + r.az }; })
-    .filter(r => r.total || r.metros || r.pontos || !r.sem).sort((x, y) => (x.sem - y.sem) || (y.total - x.total) || (y.metros - x.metros));
+    .filter(r => r.total || r.metros || r.pontos || !r.sem).sort((x, y) => (x.sem - y.sem) || (y.mperf - x.mperf) || (y.total - x.total));
   return { P, rows };
 }
 function htmlPE(k){
-  const { P, rows } = calcPE(k), mx = Math.max(1, ...rows.map(r => r.total));
-  const abas = [['hoje', 'Hoje'], ['semana', 'Esta semana'], ['passada', 'Semana passada'], ['mes', 'Este mês']]
-    .map(([v, t]) => `<button type="button" class="anel-chip" aria-pressed="${k === v}" data-pe="${v}">${t}</button>`).join('');
+  const { P, rows } = calcPE(k), mx = Math.max(1, ...rows.map(r => r.mperf));
+  const abas = `<div class="home-modo" role="group" aria-label="Período">` + [['hoje', 'Hoje'], ['semana', 'Semana'], ['mes', 'Mês']]
+    .map(([v, t]) => `<button type="button" class="${k === v ? 'steel' : 'ghost'}" aria-pressed="${k === v}" data-pe="${v}">${t}</button>`).join('') + `</div>`;
   const tot = rows.reduce((t, r) => ({ p:t.p + r.perf, t:t.t + r.topo, a:t.a + r.az, m:t.m + r.metros, mp:t.mp + r.mperf }), { p:0, t:0, a:0, m:0, mp:0 });
   const linhas = rows.map(r => {
-    const w = x => (x / mx * 100).toFixed(1) + '%';
-    return `<div class="pe-lin ${r.sem ? 'pe-sem' : ''}"><div class="pe-top"><b>${escHtml(r.nome)}</b><span class="pe-tot">${r.total}<small> marcações</small></span></div>
-      <div class="pe-barra" title="perfilados / topografados / azimutes"><i style="width:${w(r.perf)};background:${CP}"></i><i style="width:${w(r.topo)};background:${CT}"></i><i style="width:${w(r.az)};background:${CA}"></i></div>
-      <div class="pe-nums"><span><i style="background:${CP}"></i>${r.perf} perfilados</span><span><i style="background:${CT}"></i>${r.topo} topografados</span><span><i style="background:${CA}"></i>${r.az} azimutes</span>${r.mperf ? `<span>📏 <b>${num(r.mperf)} m</b> perfilados</span>` : ''}${r.metros ? `<span>${num(r.metros)} m lançados</span>` : ''}${r.pontos ? `<span>${r.pontos} pontos</span>` : ''}</div></div>`;
+    const w = (r.mperf / mx * 100).toFixed(1) + '%';
+    return `<div class="pe-lin ${r.sem ? 'pe-sem' : ''}"><div class="pe-top"><b>${escHtml(r.nome)}</b><span class="pe-tot">${num(r.mperf)}<small> m perfilados</small></span></div>
+      <div class="pe-barra" title="metros perfilados"><i style="width:${w};background:${CP}"></i></div>
+      <div class="pe-nums"><span><i style="background:${CP}"></i>${r.perf} furos perfilados</span><span><i style="background:${CT}"></i>${r.topo} topografados</span><span><i style="background:${CA}"></i>${r.az} azimutes</span>${r.metros ? `<span>${num(r.metros)} m lançados</span>` : ''}</div></div>`;
   }).join('') || '<div class="hint">Nenhuma equipe cadastrada ou nenhuma marcação no período.</div>';
   return `<div class="pe-cab"><div class="pe-tit">Produção das equipes</div><div class="pe-sub">${escHtml(P.rot)} · ${escHtml(typeof nomeEscopoEquipes === 'function' ? nomeEscopoEquipes() : '')}</div></div>
     <div class="anel-chips pe-abas">${abas}</div>
-    <div class="pe-resumo"><span><b style="color:${CP}">${tot.p}</b> perfilados</span><span><b style="color:${CT}">${tot.t}</b> topografados</span><span><b style="color:${CA}">${tot.a}</b> azimutes</span>${tot.mp ? `<span><b>${num(tot.mp)}</b> m perfilados</span>` : ''}${tot.m ? `<span><b>${num(tot.m)}</b> m lançados</span>` : ''}</div>${linhas}
+    <div class="pe-resumo"><span class="pe-dest"><b style="color:${CP}">${num(tot.mp)} m</b> perfilados</span><span><b>${tot.p}</b> furos perfilados</span><span><b style="color:${CT}">${tot.t}</b> topografados</span><span><b style="color:${CA}">${tot.a}</b> azimutes</span></div>${linhas}
     <div class="hint pe-nota">Equipe vem da pergunta feita no checklist ao marcar. Marcações antigas ficam em "Sem equipe marcada".</div>`;
 }
 function abrirProdEquipes(){
