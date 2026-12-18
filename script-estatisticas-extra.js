@@ -110,7 +110,7 @@ function injetarBotaoPE(){
   b.addEventListener('click', abrirProdEquipes);
   const ref = document.getElementById('btn-apresentacao') || document.getElementById('btn-baixar-imagem-infografico'); topo.insertBefore(b, ref || null);
 }
-injetarBotaoPE();
+// (o botão fica no Início — ver script-home.js)
 
 // ===== 2) Estatísticas ao tocar no realce =====
 const estatAbertos = new Set();
