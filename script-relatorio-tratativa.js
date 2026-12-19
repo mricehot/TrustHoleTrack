@@ -152,7 +152,7 @@ async function exportarRelatorioTratativaPDF(anelIds, opc){
     doc.setFont('helvetica','normal'); doc.setFontSize(8); doc.setTextColor(80);
     const intro = doc.splitTextToSize('Diferença da boca de cada furo = coordenada levantada - coordenada de projeto (Conferência de Bocas), em metros. O desvio considerado é o 2D (distância horizontal).', 180);
     doc.text(intro, 15, y); y += intro.length * 3.6 + 3; doc.setTextColor(PRETO);
-    const XB = [15, 45, 85, 125, 160, 195];
+    const XB = [15, 51, 87, 123, 159, 195];
     const cabB = ()=>{ doc.setFillColor(...CINZA2); doc.setDrawColor(0); doc.rect(15, y, 180, 7, 'FD'); doc.setFont('helvetica','bold'); doc.setFontSize(7.5); doc.setTextColor(PRETO);
       ['FURO', 'DIF. X (m)', 'DIF. Y (m)', '2D (m)', 'STATUS'].forEach((t, c)=>{ if(c) doc.line(XB[c], y, XB[c], y + 7); if(c === 0) doc.text(t, XB[c] + 2, y + 4.7); else doc.text(t, XB[c + 1] - 2, y + 4.7, { align:'right' }); }); y += 7; };
     comBoca.forEach(({ g, ls })=>{

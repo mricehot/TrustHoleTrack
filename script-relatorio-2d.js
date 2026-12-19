@@ -351,7 +351,7 @@ async function gerarRelatorio2DPDF(){
     const quebra = (h, rec)=>{ if(y + h > 285.5){ novaPagina(); cab(codigoLequeCk(e.c)); infoLinha(); y = 42; if(rec) rec(); } };
     if(tabSep){ const hI = await imagem(reg, 15, 38, 180, 285 - 38 - 20); legenda(38 + hI + 8); novaPagina(); cab(codigoLequeCk(e.c)); infoLinha(); y = 42; }
     else { await imagem(reg, 15, 38, 180, Math.max(40, yLeg - 6 - 38)); legenda(yLeg); }
-    const COLS = [['FURO',15],['PLANEJADO (m)',34],['EXECUTADO (m)',34],['DESVIO (CM)',28],['OBSERVAÇÃO',69]];
+    const COLS = [['FURO',36],['PLANEJADO (m)',36],['EXECUTADO (m)',36],['DESVIO (CM)',36],['OBSERVAÇÃO',36]]; // 5 colunas iguais, as mesmas da tabela de collar
     doc.setLineWidth(0.2); doc.setDrawColor(0); doc.setFontSize(8);
     let x = 15;
     const cabTab = ()=>{ x = 15; doc.setLineWidth(0.2); doc.setDrawColor(0); doc.setFont(undefined,'bold'); doc.setFontSize(8); COLS.forEach(([t,w])=>{ doc.rect(x, y, w, linhaH); doc.text(t, x + w/2, y + 4.2, { align:'center' }); x += w; }); y += linhaH; doc.setFont(undefined,'normal'); doc.setFontSize(9); };
@@ -359,7 +359,7 @@ async function gerarRelatorio2DPDF(){
     fs.forEach(f=>{
       quebra(linhaH, cabTab);
       const cel = [String(f.numero), r2dNum(f.metragemEsperada), r2dNum(f.metragem > 0 ? f.metragem : ''), r2dNum(f.desvioCm), r2dObsAuto(f)];
-      x = 15; COLS.forEach(([,w],i)=>{ doc.rect(x, y, w, linhaH); doc.setFont(undefined, i === 3 && cel[i] ? 'bold' : 'normal'); doc.text(cel[i], x + w/2, y + 4.3, { align:'center', maxWidth: w - 2 }); x += w; }); y += linhaH;
+      x = 15; COLS.forEach(([,w],i)=>{ doc.rect(x, y, w, linhaH); doc.setFont(undefined, i === 3 && cel[i] ? 'bold' : 'normal'); if(i === 4 && cel[i]){ doc.setFontSize(7); const ls = doc.splitTextToSize(String(cel[i]), w - 2); doc.text(ls.slice(0, 2), x + w/2, y + (ls.length > 1 ? 3.2 : 4.3), { align:'center', lineHeightFactor:1.1 }); doc.setFontSize(9); } else doc.text(cel[i], x + w/2, y + 4.3, { align:'center', maxWidth: w - 2 }); x += w; }); y += linhaH;
     });
     // ---- diferença de collar ----
     if(tabSep){ y += 8; if(y + 40 > 285){ novaPagina(); cab(codigoLequeCk(e.c)); infoLinha(); y = 42; } }
@@ -371,7 +371,7 @@ async function gerarRelatorio2DPDF(){
       const ft = v=> (typeof bocaFmt === 'function' ? bocaFmt(v) : v.toFixed(3).replace('.', ',')).replace(/\u2212/g, '-'), fs3 = v=> (v > 0 ? '+' : '') + ft(v);
       const fora = cb.filter(f=> Math.hypot(f.bocaDx, f.bocaDy) > tp + 1e-9).length;
       doc.text('DIFERENÇA DE COLLAR (levantado - projeto, em m)  ·  ' + (fora ? fora + ' fora da tolerância (2D até ' + ft(tp) + ')' : 'todos dentro da tolerância'), 15, y); y += 3;
-      const CB = [['FURO',20],['DIF. X',40],['DIF. Y',40],['2D',40],['STATUS',40]];
+      const CB = [['FURO',36],['DIF. X',36],['DIF. Y',36],['2D',36],['STATUS',36]];
       doc.setLineWidth(0.2); doc.setDrawColor(0); doc.setFontSize(8);
       const cabCol = ()=>{ x = 15; doc.setLineWidth(0.2); doc.setDrawColor(0); doc.setFontSize(8); doc.setFont(undefined,'bold'); CB.forEach(([t,w])=>{ doc.rect(x, y, w, hB); doc.text(t, x + w/2, y + 3.8, { align:'center' }); x += w; }); y += hB; };
       cabCol();
