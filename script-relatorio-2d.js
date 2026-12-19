@@ -56,14 +56,12 @@ function r2dLequesDoRealce(anelId){
   return checklistLeques.filter(c=>c.anelId === anelId).map(estadoTratativaLeque)
     .sort((x,y)=> codigoLequeCk(x.c).localeCompare(codigoLequeCk(y.c), undefined, { numeric:true }));
 }
-// Situação automática do furo: obstruído/detonado marcado no checklist; senão, com executado lançado: 2,5 m ou mais a menos que o planejado = Obstruído, senão fica em branco. O texto digitado à mão sempre vale mais.
+// Situação automática do furo: obstruído/detonado marcado no checklist; senão fica em branco (a diferença de metragem não marca Obstruído sozinha). O texto digitado à mão sempre vale mais.
 const R2D_LIM_OBSTRUIDO = 2.5;
 function r2dObsAuto(f){
   if(f.obsTratamento) return f.obsTratamento;
   if(f.obstruido) return furoDetonado(f) ? 'Detonado' : 'Obstruído';
-  const esp = Number(f.metragemEsperada), real = Number(f.metragem);
-  if(esp > 0 && real > 0) return (esp - real >= R2D_LIM_OBSTRUIDO - 0.001) ? 'Obstruído' : '';
-  return '';
+  return ''; // nunca marca 'Obstruído' sozinho pela diferença de metragem: só o que está no checklist ou o texto digitado
 }
 const r2dNum = v => (v === null || v === undefined || v === '' || isNaN(Number(v))) ? '' : String(Math.round(Number(v) * 100) / 100).replace('.', ',');
 const r2dLer = s => { const t = String(s).trim().replace(',', '.'); return t === '' || isNaN(Number(t)) ? null : Number(t); };
