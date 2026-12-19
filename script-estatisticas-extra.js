@@ -48,6 +48,18 @@ function htmlPE(k){
     <div class="hint pe-nota">Equipe vem da pergunta feita no checklist ao marcar. Marcações antigas ficam em "Sem equipe marcada".</div>`;
 }
 
+
+// furos perfilados hoje cuja metragem NÃO é a real (usa a planejada ou não tem nenhuma): vira observação no resumo
+function perfiladosSemReal(){
+  const hoje = dataISOLocal(new Date()), lq = new Map(checklistLeques.map(c => [c.id, c]));
+  return checklistFurosNoEscopoAtual().filter(f => !f.obstruido && f.perfilado && f.perfiladoEm && chaveDia(f.perfiladoEm) === hoje && !(Number(f.metragem) > 0)).map(f => {
+    const c = lq.get(f.checklistLequeId), plan = Number(f.metragemEsperada) > 0 ? Number(f.metragemEsperada) : 0;
+    return { anelId: c && c.anelId, id: (c ? codigoLequeCk(c) : '') + '-F' + f.numero, plan };
+  });
+}
+const listaIds = l => l.slice(0, 8).map(x => x.id).join(', ') + (l.length > 8 ? ' e mais ' + (l.length - 8) : '');
+const textoSemReal = l => { const mp = l.reduce((t, x) => t + x.plan, 0), n = l.length;
+  return `${n} ${n === 1 ? 'furo' : 'furos'} sem metragem real (${listaIds(l)}): ${mp ? num(mp) + ' m contados pela profundidade planejada' : 'sem metros contados'}.`; };
 // ----- Boletim do dia (texto para o grupo de alinhamento) -----
 const sa = t => String(t == null ? '' : t).normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 function montarBoletimDia(){
@@ -72,6 +84,8 @@ function montarBoletimDia(){
   const eqs = rows.filter(r => r.total || r.mperf);
   if(eqs.length){ o += `\n\n*POR EQUIPE*`; eqs.forEach(r => { o += `\n${sa(r.nome)}: *${num(r.mperf)} m* (${r.perf} perf. | ${r.topo} topo | ${r.az} azim.)`; }); }
   if(reais.length){ o += `\n\n*POR REALCE*`; reais.forEach(([id, r]) => { const p = []; if(r.p) p.push(`${num(r.m)} m perfilados (${r.p} ${r.p === 1 ? 'furo' : 'furos'})`); if(r.t) p.push(`${r.t} topo`); if(r.a) p.push(`${r.a} azim.`); if(r.tr) p.push(`${r.tr} ${r.tr === 1 ? 'leque tratado' : 'leques tratados'}`); o += `\n${sa(nomeAnel(id))}: ${p.join(' | ')}`; }); }
+  const sr = perfiladosSemReal();
+  if(sr.length) o += `\n\n*OBS:* ${sa(textoSemReal(sr))} Metragem real ainda nao lancada.`;
   return o;
 }
 window.montarBoletimDia = montarBoletimDia;
@@ -80,7 +94,7 @@ window.montarBoletimDia = montarBoletimDia;
 function dadosResumoDia(){
   const hoje = dataISOLocal(new Date()), dentro = iso => iso && chaveDia(iso) === hoje;
   const lq = new Map(checklistLeques.map(c => [c.id, c])), nomeAnel = id => { const a = aneis.find(x => x.id === id); return a ? a.nome : 'Sem realce'; };
-  const por = new Map(), get = id => { if(!por.has(id)) por.set(id, { nome:nomeAnel(id), p:0, m:0, t:0, a:0, tr:0 }); return por.get(id); };
+  const por = new Map(), get = id => { if(!por.has(id)) por.set(id, { id, nome:nomeAnel(id), p:0, m:0, t:0, a:0, tr:0 }); return por.get(id); };
   checklistFurosNoEscopoAtual().forEach(f => { if(f.obstruido) return; const c = lq.get(f.checklistLequeId); if(!c) return; const r = get(c.anelId);
     if(f.perfilado && dentro(f.perfiladoEm)){ r.p++; r.m += (typeof metrosPerfilFuro === 'function' ? metrosPerfilFuro(f) : (Number(f.metragem) || 0)); }
     if(f.topografado && dentro(f.topografadoEm)) r.t++; if(f.azimuteOk && dentro(f.azimuteEm)) r.a++; });
@@ -91,13 +105,14 @@ function dadosResumoDia(){
 }
 function abrirResumoDia(){
   const root = document.getElementById('modal-root'); if(!root) return;
-  const { reais, tot, eqs } = dadosResumoDia(), d = new Date(), txt = montarBoletimDia();
+  const { reais, tot, eqs } = dadosResumoDia(), d = new Date(), txt = montarBoletimDia(), semRealPorAnel = {}; perfiladosSemReal().forEach(x => { semRealPorAnel[x.anelId] = (semRealPorAnel[x.anelId] || 0) + 1; });
   const dd2 = String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0');
   const kp = (v, r, c) => `<div class="rd-kpi"><b style="color:${c}">${v}</b><span>${r}</span></div>`;
   const vazio = !reais.length && !eqs.length;
   root.innerHTML = `<div class="modal-overlay" id="modal-overlay"><div class="modal-box modal-box-larga pe-box"><div class="pe-cab"><div class="pe-tit">Resumo do dia</div><div class="pe-sub">O que foi feito hoje · ${dd2}</div></div>
     ${vazio ? '<div class="hint">Nada registrado no checklist hoje.</div>' : `<div class="rd-kpis">${kp(num(tot.m) + ' m', 'perfilados', CP)}${kp(tot.p, tot.p === 1 ? 'furo perfilado' : 'furos perfilados', CP)}${kp(tot.t, 'topografados', CT)}${kp(tot.a, 'azimutes', CA)}${kp(tot.tr, tot.tr === 1 ? 'leque tratado' : 'leques tratados', '#555')}</div>
-    <div class="rd-sec">Por realce</div>${reais.map(r => `<div class="rd-lin"><b>${escHtml(r.nome)}</b><span>${r.p ? `<em style="color:${CP}">${num(r.m)} m</em> (${r.p} ${r.p === 1 ? 'furo' : 'furos'})` : ''}${r.t ? ` · ${r.t} topo` : ''}${r.a ? ` · ${r.a} azim.` : ''}${r.tr ? ` · ${r.tr} ${r.tr === 1 ? 'leque tratado' : 'leques tratados'}` : ''}</span></div>`).join('')}
+    <div class="rd-sec">Por realce</div>${reais.map(r => `<div class="rd-lin"><b>${escHtml(r.nome)}</b><span>${r.p ? `<em style="color:${CP}">${num(r.m)} m</em> (${r.p} ${r.p === 1 ? 'furo' : 'furos'})${semRealPorAnel[r.id] ? ` <span class="rd-est" title="inclui metros da profundidade planejada">* ${semRealPorAnel[r.id]} sem real</span>` : ''}` : ''}${r.t ? ` · ${r.t} topo` : ''}${r.a ? ` · ${r.a} azim.` : ''}${r.tr ? ` · ${r.tr} ${r.tr === 1 ? 'leque tratado' : 'leques tratados'}` : ''}</span></div>`).join('')}
+    ${(() => { const sr = perfiladosSemReal(); return sr.length ? `<div class="rd-obs">⚠ <b>Observação:</b> ${escHtml(textoSemReal(sr))} A metragem real ainda não foi lançada, então o total de metros é estimado.</div>` : ''; })()}
     <div class="rd-sec">Por equipe</div>${eqs.map(r => `<div class="rd-lin"><b>${escHtml(r.nome)}</b><span><em style="color:${CP}">${num(r.mperf)} m</em> · ${r.perf} perf. · ${r.topo} topo · ${r.az} azim.</span></div>`).join('')}`}
     <div class="pe-bol"><div class="pe-bol-t">📋 Boletim <small>para o grupo de alinhamento</small></div><pre id="rd-pre"></pre><div class="pe-bol-a"><button class="steel" id="rd-wa">Enviar no WhatsApp</button><button class="ghost" id="rd-copiar">Copiar texto</button></div></div>
     <div class="modal-actions"><button class="ghost" id="rd-eq">Produção das equipes</button><button class="ghost" id="rd-fechar">Fechar</button></div></div></div>`;
