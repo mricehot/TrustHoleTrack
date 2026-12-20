@@ -12,12 +12,116 @@ function r2dDB(){
     rq.onupgradeneeded = ()=> rq.result.createObjectStore('img'); rq.onsuccess = ()=> ok(rq.result); rq.onerror = ()=> falha(rq.error); }catch(e){ falha(e); } });
   return r2dDBp;
 }
-async function r2dImg(op, chave, valor){
+async function r2dImgLocal(op, chave, valor){
   try{ const d = await r2dDB();
     return await new Promise((ok, falha)=>{ const tx = d.transaction('img', op === 'get' ? 'readonly' : 'readwrite'), st = tx.objectStore('img');
       const rq = op === 'get' ? st.get(chave) : op === 'put' ? st.put(valor, chave) : st.delete(chave); rq.onsuccess = ()=> ok(rq.result); rq.onerror = ()=> falha(rq.error); });
   }catch(e){ return null; }
 }
+
+// ----- Nuvem: as imagens ficam no Supabase (bucket tratamento-imagens + tabela tratamento_imagens) para quem fizer o relatório ver as dos outros.
+// O aparelho continua com cópia local (abre sem sinal). Envio/apagar que falham ficam pendentes e tentam de novo na próxima sincronização.
+const R2D_BUCKET = 'tratamento-imagens', R2D_DEL_KEY = 'r2d_img_apagar_pend';
+const r2dEmpresaId = ()=> { const a = aneis.find(x=>x.empresaId); return a ? a.empresaId : null; };
+const r2dOnline = ()=> navigator.onLine !== false && typeof db !== 'undefined';
+function r2dPathNuvem(chave, blob){ return r2dEmpresaId() + '/' + chave.replace(/[^\w-]+/g, '_') + (/png/i.test(blob.type || '') ? '.png' : '.jpg'); }
+function r2dLerPendDel(){ try{ return JSON.parse(localStorage.getItem(R2D_DEL_KEY) || '[]') || []; }catch(e){ return []; } }
+function r2dGravarPendDel(l){ try{ localStorage.setItem(R2D_DEL_KEY, JSON.stringify(l)); }catch(e){} }
+async function r2dEnviarNuvem(chave, reg){
+  if(!r2dOnline() || !r2dEmpresaId() || !reg || !reg.blob) return false;
+  try{
+    const path = r2dPathNuvem(chave, reg.blob);
+    const up = await db.storage.from(R2D_BUCKET).upload(path, reg.blob, { upsert:true, contentType: reg.blob.type || 'image/jpeg' });
+    if(up.error) throw up.error;
+    const atual = await db.from('tratamento_imagens').select('id,path').eq('chave', chave).limit(1);
+    const campos = { path, w: reg.w || null, h: reg.h || null, tipo: reg.blob.type || null, usada_em: reg.usadaEm || null, atualizado_em: new Date().toISOString() };
+    let linha;
+    if(atual.data && atual.data[0]){ if(atual.data[0].path !== path) await db.storage.from(R2D_BUCKET).remove([atual.data[0].path]); linha = await db.from('tratamento_imagens').update(campos).eq('id', atual.data[0].id).select('atualizado_em').single(); }
+    else linha = await db.from('tratamento_imagens').insert({ chave, ...campos }).select('atualizado_em').single();
+    if(linha.error) throw linha.error;
+    await r2dImgLocal('put', chave, { ...reg, path, rev: linha.data.atualizado_em, pend: false });
+    return true;
+  }catch(e){ return false; }
+}
+async function r2dImg(op, chave, valor){
+  if(op === 'get') return r2dImgLocal('get', chave);
+  if(op === 'put'){
+    if(valor && valor.rev && !valor.pend){ // só mudou o "usada em": atualiza a linha, sem reenviar a imagem
+      await r2dImgLocal('put', chave, valor);
+      if(r2dOnline()) try{ await db.from('tratamento_imagens').update({ usada_em: valor.usadaEm || null }).eq('chave', chave); }catch(e){}
+      return;
+    }
+    const reg = { ...valor, rev: '', pend: true }; await r2dImgLocal('put', chave, reg);
+    await r2dEnviarNuvem(chave, reg); return;
+  }
+  // del
+  const antigo = await r2dImgLocal('get', chave); await r2dImgLocal('del', chave);
+  if(antigo && (antigo.rev || antigo.pend === false || antigo.path)){
+    const pend = r2dLerPendDel(); if(!pend.includes(chave)){ pend.push(chave); r2dGravarPendDel(pend); }
+  } else { const pend = r2dLerPendDel().filter(k=> k !== chave); r2dGravarPendDel(pend); }
+  r2dSincronizarNuvem(true);
+}
+async function r2dChavesLocais(){
+  try{ const d = await r2dDB(); return await new Promise((ok, no)=>{ const rq = d.transaction('img', 'readonly').objectStore('img').getAllKeys(); rq.onsuccess = ()=> ok(rq.result || []); rq.onerror = ()=> no(rq.error); }); }catch(e){ return []; }
+}
+let r2dSync = { rodando:false, ultimo:0 };
+async function r2dSincronizarNuvem(forcar){
+  if(r2dSync.rodando || !r2dOnline() || !r2dEmpresaId()) return;
+  if(!forcar && Date.now() - r2dSync.ultimo < 20000) return;
+  r2dSync.rodando = true; let mudou = false;
+  try{
+    // 1) apagados pendentes
+    let pend = r2dLerPendDel();
+    for(const chave of [...pend]){
+      const r = await db.from('tratamento_imagens').select('id,path').eq('chave', chave).limit(1);
+      if(r.error) continue;
+      if(r.data && r.data[0]){ await db.storage.from(R2D_BUCKET).remove([r.data[0].path]); const d = await db.from('tratamento_imagens').delete().eq('id', r.data[0].id); if(d.error) continue; }
+      pend = pend.filter(k=> k !== chave); r2dGravarPendDel(pend);
+    }
+    // 2) o que está na nuvem
+    const rem = await db.from('tratamento_imagens').select('chave,path,w,h,tipo,usada_em,atualizado_em').limit(2000);
+    if(rem.error) throw rem.error;
+    const nuvem = new Map((rem.data || []).map(r=> [r.chave, r])), locais = await r2dChavesLocais(), pendDel = new Set(r2dLerPendDel());
+    // 2a) baixa o que falta ou está mais novo
+    for(const [chave, r] of nuvem){
+      if(pendDel.has(chave)) continue;
+      const loc = locais.includes(chave) ? await r2dImgLocal('get', chave) : null;
+      if(loc && loc.pend) continue; // mudança local ainda não enviada: vale a local
+      if(loc && loc.rev && new Date(loc.rev).getTime() >= new Date(r.atualizado_em).getTime()){
+        if((r.usada_em || '') !== (loc.usadaEm || '')){ await r2dImgLocal('put', chave, { ...loc, usadaEm: r.usada_em || loc.usadaEm }); mudou = true; }
+        continue;
+      }
+      if(loc && !loc.rev) continue; // foto antiga só do aparelho: sobe abaixo se ainda não existe; se já existe na nuvem, a da nuvem vence no próximo ciclo
+      const dl = await db.storage.from(R2D_BUCKET).download(r.path);
+      if(dl.error || !dl.data) continue;
+      await r2dImgLocal('put', chave, { blob: dl.data, w: r.w, h: r.h, usadaEm: r.usada_em || undefined, rev: r.atualizado_em, pend: false, path: r.path }); mudou = true;
+    }
+    // 2b) sobe o que só existe no aparelho (pendente ou criado antes desta versão)
+    for(const chave of locais){
+      const loc = await r2dImgLocal('get', chave); if(!loc || !loc.blob) continue;
+      if(loc.pend || !loc.rev){
+        if(!loc.pend && nuvem.has(chave)){ // foto antiga local, mas já existe outra na nuvem: a da nuvem (de outra pessoa) vence
+          const r = nuvem.get(chave), dl = await db.storage.from(R2D_BUCKET).download(r.path);
+          if(!dl.error && dl.data){ await r2dImgLocal('put', chave, { blob: dl.data, w: r.w, h: r.h, usadaEm: r.usada_em || undefined, rev: r.atualizado_em, pend: false, path: r.path }); mudou = true; }
+          continue;
+        }
+        if(await r2dEnviarNuvem(chave, loc)) mudou = true;
+      } else if(!nuvem.has(chave) && !pendDel.has(chave)){ // foi apagada por outra pessoa
+        await r2dImgLocal('del', chave); mudou = true;
+      }
+    }
+  }catch(e){ /* sem sinal ou erro: tenta de novo depois */ }
+  r2dSync.rodando = false; r2dSync.ultimo = Date.now();
+  if(mudou){
+    if(r2dEstado){ Object.values(r2dEstado.urls || {}).forEach(u=>{ if(u) URL.revokeObjectURL(u); }); r2dEstado.urls = {}; try{ await r2dRender(); }catch(e){} }
+    if(dlEstado){ if(dlEstado.url) URL.revokeObjectURL(dlEstado.url); if(dlEstado.urlTab) URL.revokeObjectURL(dlEstado.urlTab); dlEstado.url = undefined; dlEstado.urlTab = undefined; try{ await dlRender(); }catch(e){} }
+  }
+}
+window.addEventListener('online', ()=> r2dSincronizarNuvem(true));
+document.addEventListener('visibilitychange', ()=> { if(!document.hidden && (r2dEstado || dlEstado)) r2dSincronizarNuvem(); });
+setInterval(()=> { if(r2dEstado || dlEstado) r2dSincronizarNuvem(); }, 45000);
+setTimeout(()=> r2dSincronizarNuvem(true), 6000);
+
 // Reduz a imagem (máx. 1800 px no maior lado, JPEG) para não pesar no aparelho nem no PDF.
 // Guarda a imagem em alta qualidade: até 3200 px, PNG sem perda quando a origem é PNG (prints de desenho técnico),
 // ou JPEG qualidade 95 nos demais casos. O PDF reduz depois, só se passar de ~300 dpi.
@@ -85,7 +189,7 @@ async function abrirRelatorio2D(anelId){
   const lista = r2dLequesDoRealce(a.id).filter(e=>e.tratado);
   if(!lista.length){ showToast('Esse realce ainda não tem leques tratados.', { tipo:'aviso' }); return; }
   r2dEstado = { anelId: a.id, incluir: new Set((lista.filter(e=>!r2dJaExportado(e.c)).length ? lista.filter(e=>!r2dJaExportado(e.c)) : lista).map(e=>e.c.id)), aberto: null, urls: {}, coord: (()=>{ try{ return bcLerCfg(a.id).coordRel === true; }catch(e){ return false; } })(), projeto: (()=>{ try{ return localStorage.getItem('r2d_projeto') || ''; }catch(e){ return ''; } })() };
-  await r2dRender();
+  await r2dRender(); r2dSincronizarNuvem(true);
 }
 
 async function r2dUrl(chave){
@@ -189,7 +293,7 @@ function r2dSalvarCampoFuro(t, campo){
 
 // ---------- Dados do leque (preenchidos na hora do tratamento, antes do relatório geral) ----------
 let dlEstado = null; // { id, url }
-async function abrirDadosLeque(id){ dlEstado = { id, url: undefined }; await dlRender(); }
+async function abrirDadosLeque(id){ dlEstado = { id, url: undefined }; await dlRender(); r2dSincronizarNuvem(true); }
 function dlContarPreenchidos(){ if(!dlEstado) return 0; return checklistFurosDoLeque(dlEstado.id).reduce((n, f)=> n + (f.desvioCm != null && f.desvioCm !== '' ? 1 : 0) + (f.obsTratamento ? 1 : 0), 0); }
 function dlFechar(){ if(dlEstado && dlEstado.url) URL.revokeObjectURL(dlEstado.url); if(dlEstado && dlEstado.urlTab) URL.revokeObjectURL(dlEstado.urlTab); dlEstado = null; el('modal-root').innerHTML = ''; }
 async function dlRender(){
@@ -289,6 +393,7 @@ async function gerarRelatorio2DPDF(){
   const geral = await r2dImg('get', 'geral:' + a.id);
   if(!geral && !lista.length){ showToast('Marque ao menos um leque (ou anexe a imagem geral).', { tipo:'aviso' }); return; }
   showToast('Gerando o PDF…');
+  await r2dSincronizarNuvem(true); // pega as imagens que outras pessoas anexaram
   const doc = new window.jspdf.jsPDF(), NOME = a.nome;
   // Marca d'água ATRÁS do conteúdo (desenhada antes de tudo em cada página) e bem suave; as imagens (fundo opaco) a cobrem.
   const marca = ()=>{ const T = 130; doc.saveGraphicsState(); doc.setGState(new doc.GState({ opacity: 0.05 }));
