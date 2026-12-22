@@ -19,6 +19,7 @@ function renderManuais(){
     const ref = document.getElementById('envios-root');
     if(ref && ref.nextSibling) view.insertBefore(root, ref.nextSibling); else view.appendChild(root);
   }
+  manMontarAbas(view);
   const e2 = escHtml, f = manForm, ed = f && f.id ? tratamentosManuais.find(x=> x.id === f.id) : null;
   const lista = tratamentosManuais.slice().sort((a, b)=> b.data.localeCompare(a.data) || String(b.ts).localeCompare(String(a.ts)));
   const vis = manTodos ? lista : lista.slice(0, 8);
@@ -43,6 +44,19 @@ function renderManuais(){
       <button type="button" class="env-del" onclick="removerManual('${m.id}')" aria-label="Apagar tratamento manual" title="Apagar">✕</button></li>`).join('');
   const mais = lista.length > 8 ? `<button type="button" class="ghost" style="margin-top:8px" onclick="manTodos=!manTodos;renderManuais()">${manTodos ? 'Mostrar só os últimos' : 'Ver todos (' + lista.length + ')'}</button>` : '';
   root.innerHTML = `<div class="env-topo" style="margin-top:18px"><h2>Tratamentos manuais</h2><span class="hint">tratamentos feitos fora do sistema — entram nos totais de tratados</span></div>${form}${lista.length ? `<ul class="env-lista" style="margin-top:8px">${linhas}</ul>${mais}` : (f ? '' : '<div class="trat-vazio">Nenhum tratamento manual registrado.</div>')}`;
+}
+// Envios e Tratamentos manuais dividem a mesma tela: abas em vez de duas listas empilhadas.
+function manMontarAbas(view){
+  let sub = 'envios'; try{ sub = localStorage.getItem('perfilagem-sub-envman') || 'envios'; }catch(e){}
+  view.dataset.sub = sub;
+  let bar = document.getElementById('envman-abas');
+  if(!bar){
+    bar = document.createElement('div'); bar.id = 'envman-abas'; bar.className = 'home-modo'; bar.setAttribute('role', 'group');
+    bar.innerHTML = '<button type="button" data-sub="envios">Envios</button><button type="button" data-sub="manuais">Tratamentos manuais</button>';
+    bar.onclick = ev=>{ const b = ev.target.closest('button[data-sub]'); if(!b) return; try{ localStorage.setItem('perfilagem-sub-envman', b.dataset.sub); }catch(e){} manMontarAbas(view); };
+    const ref = document.getElementById('envios-root'); view.insertBefore(bar, ref || null);
+  }
+  bar.querySelectorAll('button').forEach(b=> b.className = b.dataset.sub === sub ? 'steel' : 'ghost');
 }
 function abrirFormManual(id){ manForm = { id: id || null }; renderManuais(); const r = document.getElementById('manuais-root'); if(r) r.scrollIntoView({ block:'nearest' }); }
 function salvarManual(){

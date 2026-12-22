@@ -207,15 +207,14 @@ function csTabelas(){
   return { collar, survey, nomeRealce };
 }
 const csNomeArq = (ext, sufixo) => `collar_survey_${csChave(csTabelas().nomeRealce || 'realce')}${sufixo ? '_' + sufixo : ''}_${new Date().toISOString().slice(0, 10)}.${ext}`;
-function csBaixarBlob(blob, nome){ const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = nome; document.body.appendChild(a); a.click(); document.body.removeChild(a); setTimeout(()=>URL.revokeObjectURL(url), 1000); }
 async function csExportarExcel(csv){
   const { collar, survey } = csTabelas();
   if(!collar.length){ showToast('Este realce não tem furos.', { tipo:'aviso' }); return; }
   if(csv){
     const q = v => { const s = v == null ? '' : (typeof v === 'number' ? String(v).replace('.', ',') : String(v)); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
     const mk = (cols, rows) => '﻿' + [cols].concat(rows).map(r=> r.map(q).join(';')).join('\r\n');
-    csBaixarBlob(new Blob([mk(CS_COLS_COLLAR, collar)], { type:'text/csv;charset=utf-8' }), csNomeArq('csv', 'collar'));
-    csBaixarBlob(new Blob([mk(CS_COLS_SURVEY, survey)], { type:'text/csv;charset=utf-8' }), csNomeArq('csv', 'survey'));
+    baixarBlob(new Blob([mk(CS_COLS_COLLAR, collar)], { type:'text/csv;charset=utf-8' }), csNomeArq('csv', 'collar'));
+    baixarBlob(new Blob([mk(CS_COLS_SURVEY, survey)], { type:'text/csv;charset=utf-8' }), csNomeArq('csv', 'survey'));
     showToast('CSV de collar e de survey gerados (padrão ; e vírgula decimal).', { tipo:'ok' }); return;
   }
   try{
@@ -224,7 +223,7 @@ async function csExportarExcel(csv){
     const s2 = X.utils.aoa_to_sheet([CS_COLS_SURVEY].concat(survey)); s2['!cols'] = CS_COLS_SURVEY.map((c, i)=>({ wch: i === 0 ? 14 : 16 }));
     X.utils.book_append_sheet(wb, s1, 'Collar'); X.utils.book_append_sheet(wb, s2, 'Survey');
     const out = X.write(wb, { type:'array', bookType:'xlsx' });
-    csBaixarBlob(new Blob([out], { type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), csNomeArq('xlsx'));
+    baixarBlob(new Blob([out], { type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), csNomeArq('xlsx'));
     showToast('Excel gerado com as abas Collar e Survey.', { tipo:'ok' });
   }catch(e){ showToast('Não foi possível gerar o Excel: ' + (e.message || e) + ' Use o CSV.', { tipo:'aviso' }); }
 }

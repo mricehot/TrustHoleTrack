@@ -2766,7 +2766,7 @@ body.modo-leitura .alerta-falhas{ top:62px !important; }
 }
 
 /* ===== Tratamento dos dados (aba Perfilagem) ===== */
-#view-perfilagem.com-tratativa > :not(#tratativa-root):not(#envios-root):not(#manuais-root){ display:none !important; }
+#view-perfilagem.com-tratativa > :not(#tratativa-root):not(#envios-root):not(#manuais-root):not(#envman-abas){ display:none !important; }
 #tratativa-root{ display:block; }
 .trat-topo{ display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin:4px 0 12px; }
 .trat-topo h2{ margin:0; font-size:1.25rem; }
@@ -3683,3 +3683,7 @@ body.modo-leitura .lm-ck,body.modo-leitura .lm-novo{pointer-events:none}
 .rr-ico{ font-size:22px; }
 .rr-tx{ display:flex; flex-direction:column; gap:2px; }
 .rr-tx small{ opacity:.7; font-weight:400; }
+
+#view-perfilagem[data-sub="manuais"] #envios-root{ display:none; }
+#view-perfilagem[data-sub="envios"] #manuais-root{ display:none; }
+#envman-abas{ margin-top:18px; }
