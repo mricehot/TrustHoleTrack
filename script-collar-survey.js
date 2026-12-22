@@ -233,7 +233,7 @@ async function csExportarPDF(){
   if(!collar.length){ showToast('Este realce não tem furos.', { tipo:'aviso' }); return; }
   const { jsPDF } = window.jspdf; const doc = new jsPDF({ orientation:'landscape', unit:'mm', format:'a4' });
   const W = 297, ML = 12, hoje = new Date().toLocaleDateString('pt-BR');
-  try{ doc.addImage('data:image/png;base64,' + R2D_LOGO_B64, 'PNG', W - ML - 50, 8, 50, 50 * 216 / 943); }catch(e){}
+  pdfLogoTrust(doc, W - ML - 50, 8, 50);
   doc.setFont('helvetica', 'bold'); doc.setFontSize(15); doc.text('COLLAR, SURVEY E PROFUNDIDADE', ML, 15);
   doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(110);
   doc.text(`Realce: ${nomeRealce}${configApp.projetoAtivo ? '  ·  Projeto: ' + configApp.projetoAtivo : ''}  ·  Emitido em ${hoje}`, ML, 21); doc.setTextColor(0);

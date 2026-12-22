@@ -216,7 +216,7 @@ async function gerarPDFEnvioSimples(e){
   const { jsPDF } = window.jspdf; const doc = new jsPDF({ unit:'mm', format:'a4' });
   const fn = (v, d) => (Math.round(Number(v) * Math.pow(10, d)) / Math.pow(10, d)).toFixed(d).replace('.', ',');
   const dataBR = e.data.slice(8, 10) + '/' + e.data.slice(5, 7) + '/' + e.data.slice(0, 4);
-  try{ doc.addImage('data:image/png;base64,' + R2D_LOGO_B64, 'PNG', 15, 11, 54, 54 * 216 / 943); }catch(x){}
+  pdfLogoTrust(doc, 15, 11, 54);
   doc.setFont('helvetica', 'bold'); doc.setFontSize(15); doc.text('ENVIO DO TRATAMENTO', 195, 17, { align:'right' });
   doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(110); doc.text('Enviado em ' + dataBR, 195, 23, { align:'right' }); doc.setTextColor(0);
   doc.setDrawColor(180); doc.line(15, 32, 195, 32);

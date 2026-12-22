@@ -84,6 +84,6 @@ function abrirAndamentoRealce(anelId){
   el('modal-cancelar').addEventListener('click', fechar);
   el('modal-overlay').addEventListener('click', e=>{ if(e.target.id === 'modal-overlay') fechar(); });
   el('and-copiar').addEventListener('click', async ()=>{ try{ await navigator.clipboard.writeText(textoAndamentoRealce(anelId)); showToast('Texto copiado.', { tipo:'ok' }); }catch(e){ showToast('Não consegui copiar; selecione o texto e copie.', { tipo:'aviso' }); } });
-  el('and-wpp').addEventListener('click', ()=>{ window.open('https://wa.me/?text=' + encodeURIComponent(textoAndamentoRealce(anelId)), '_blank', 'noopener'); });
+  el('and-wpp').addEventListener('click', ()=>{ enviarWhatsApp(textoAndamentoRealce(anelId)); });
   el('and-pdf').addEventListener('click', async ()=>{ try{ await exportarAndamentoRealcePDF(anelId); fechar(); }catch(e){ console.error(e); showToast('Não consegui gerar o PDF.', { tipo:'erro' }); } });
 }

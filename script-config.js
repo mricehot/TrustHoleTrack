@@ -284,7 +284,7 @@ function desenharResumoPDF(doc, y, stats){
 async function desenharCabecalhoTurnoPDF(doc, opcoes={}){
   const titulo = opcoes.titulo || 'RELATÓRIO DE PERFILAGEM DE LAVRA';
 
-  try{ doc.addImage('data:image/png;base64,'+R2D_LOGO_B64, 'PNG', 195 - 48, 9, 48, 48 * 216 / 943); }catch(e){} // logos Trust + ERO à direita
+  pdfLogoTrust(doc, 195 - 48, 9, 48); // logos Trust + ERO à direita
 
   doc.setFontSize(PDF_FONT_TITULO); doc.setFont(undefined,'bold');
   doc.text(titulo, 15, 15, { maxWidth: 128 });
