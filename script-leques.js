@@ -146,7 +146,7 @@ function htmlLinhaAnel(a, info){
   const b = (icone, rotulo, onclick, extra, titulo)=> `<button type="button" class="ar-btn ${extra || ''}" onclick="${onclick}"${titulo ? ` title="${escHtml(titulo)}"` : ''}><span class="ar-ico" aria-hidden="true">${icone}</span><span>${rotulo}</span></button>`;
   const envio = [
     b('💬', 'WhatsApp', `enviarRealceWhatsApp('${a.id}')`, '', 'enviar as informações deste realce pelo WhatsApp (sem PDF)'),
-    b('🖼', 'Imagem', `enviarImagemRealce('${a.id}')`, '', 'relatório deste realce como imagem (para o WhatsApp)'),
+    b('📑', 'Relatórios', `abrirRelatoriosRealce('${a.id}')`, '', 'imagem, andamento e Relatório 2D deste realce, num só lugar'),
     temFotos ? b('📷', 'Fotos', `enviarFotosWhatsApp(checklistDoAnel('${a.id}').map(c=>c.id))`, '', 'enviar as fotos dos furos deste realce (como imagens)') : '',
     a.planoPath ? b('📄', 'Plano', `abrirPlano('${a.id}')`, '', 'abrir o PDF do plano de perfuração (fica guardado no aparelho)') : ''
   ].join('');
@@ -195,6 +195,32 @@ function htmlLinhaAnel(a, info){
       </div>
     </div>
   `;
+}
+
+// Um só lugar para os relatórios do realce (antes: Imagem no menu ⋯, Andamento e Relatório 2D no Tratamento).
+function abrirRelatoriosRealce(id){
+  const a = aneis.find(x=>x.id===id); if(!a) return;
+  const root = el('modal-root'); if(!root) return;
+  const op = (ico, tit, desc, fn)=> `<button type="button" class="ghost rr-op" data-rr="${fn}"><span class="rr-ico" aria-hidden="true">${ico}</span><span class="rr-tx"><b>${tit}</b><small>${desc}</small></span></button>`;
+  root.innerHTML = `
+    <div class="modal-overlay" id="modal-overlay">
+      <div class="modal-box">
+        <p style="font-weight:700;margin:0 0 10px;">Relatórios · ${escHtml(a.nome)}</p>
+        <div class="rr-lista">
+          ${op('🖼', 'Imagem do realce', 'situação dos leques e furos, para o WhatsApp', 'img')}
+          ${op('📊', 'Andamento', 'resumo para a equipe: texto, WhatsApp ou PDF', 'and')}
+          ${op('📐', 'Relatório 2D', 'PDF com imagem geral e tabela de furos por leque', '2d')}
+        </div>
+        <div class="modal-actions"><button class="ghost" id="rr-fechar">Fechar</button></div>
+      </div>
+    </div>`;
+  const fechar = ()=>{ root.innerHTML = ''; };
+  el('rr-fechar').onclick = fechar;
+  el('modal-overlay').addEventListener('click', e=>{ if(e.target.id === 'modal-overlay') fechar(); });
+  root.querySelectorAll('.rr-op').forEach(bt=> bt.onclick = ()=>{
+    const k = bt.dataset.rr; fechar();
+    if(k === 'img') enviarImagemRealce(id); else if(k === 'and') abrirAndamentoRealce(id); else abrirRelatorio2D(id);
+  });
 }
 
 function alternarMenuRealce(id, btn){

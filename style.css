@@ -3677,3 +3677,9 @@ body.modo-leitura .lm-ck,body.modo-leitura .lm-novo{pointer-events:none}
 .rd-est{ color:#b07a00; font-size:11.5px; font-weight:700; }
 
 .md-resumo{ margin-top:8px; }
+
+.rr-lista{ display:flex; flex-direction:column; gap:8px; margin-bottom:10px; }
+.rr-op{ display:flex; align-items:center; gap:12px; text-align:left; padding:10px 12px; width:100%; }
+.rr-ico{ font-size:22px; }
+.rr-tx{ display:flex; flex-direction:column; gap:2px; }
+.rr-tx small{ opacity:.7; font-weight:400; }
