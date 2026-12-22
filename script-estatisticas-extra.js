@@ -52,7 +52,7 @@ function htmlPE(k){
 // furos perfilados hoje cuja metragem NÃO é a real (usa a planejada ou não tem nenhuma): vira observação no resumo
 function perfiladosSemReal(){
   const hoje = dataISOLocal(new Date()), lq = new Map(checklistLeques.map(c => [c.id, c]));
-  return checklistFurosNoEscopoAtual().filter(f => !f.obstruido && f.perfilado && f.perfiladoEm && chaveDia(f.perfiladoEm) === hoje && !(Number(f.metragem) > 0)).map(f => {
+  return checklistFurosNoEscopoAtual().filter(f => !f.obstruido && f.perfilado && f.perfiladoEm && chaveDia(f.perfiladoEm) === hoje && !(Number(f.metragem) > 0) && (!rdSoEu || f.perfiladoPor === meuNome())).map(f => {
     const c = lq.get(f.checklistLequeId), plan = Number(f.metragemEsperada) > 0 ? Number(f.metragemEsperada) : 0;
     return { anelId: c && c.anelId, id: (c ? codigoLequeCk(c) : '') + '-F' + f.numero, plan };
   });
@@ -60,6 +60,9 @@ function perfiladosSemReal(){
 const listaIds = l => l.slice(0, 8).map(x => x.id).join(', ') + (l.length > 8 ? ' e mais ' + (l.length - 8) : '');
 const textoSemReal = l => { const mp = l.reduce((t, x) => t + x.plan, 0), n = l.length;
   return `${n} ${n === 1 ? 'furo' : 'furos'} sem metragem real (${listaIds(l)}): ${mp ? num(mp) + ' m contados pela profundidade planejada' : 'sem metros contados'}.`; };
+// "Só eu": o Resumo do dia pode mostrar apenas as marcações feitas pelo usuário logado (azimute não guarda autor, então fica de fora).
+let rdSoEu = false;
+const meuNome = () => (typeof nomeDoUsuario === 'function' ? nomeDoUsuario() : '');
 // ----- Boletim do dia (texto para o grupo de alinhamento) -----
 const sa = t => String(t == null ? '' : t).normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 function montarBoletimDia(){
@@ -68,20 +71,21 @@ function montarBoletimDia(){
   const por = new Map(), get = id => { if(!por.has(id)) por.set(id, { p:0, m:0, t:0, a:0, tr:0 }); return por.get(id); };
   checklistFurosNoEscopoAtual().forEach(f => {
     if(f.obstruido) return; const c = lqPorId.get(f.checklistLequeId); if(!c) return; const r = get(c.anelId);
-    if(f.perfilado && dentro(f.perfiladoEm)){ r.p++; r.m += (typeof metrosPerfilFuro === 'function' ? metrosPerfilFuro(f) : (Number(f.metragem) || 0)); }
-    if(f.topografado && dentro(f.topografadoEm)) r.t++;
-    if(f.azimuteOk && dentro(f.azimuteEm)) r.a++;
+    const eu = !rdSoEu || null, me = meuNome();
+    if(f.perfilado && dentro(f.perfiladoEm) && (eu || f.perfiladoPor === me)){ r.p++; r.m += (typeof metrosPerfilFuro === 'function' ? metrosPerfilFuro(f) : (Number(f.metragem) || 0)); }
+    if(f.topografado && dentro(f.topografadoEm) && (eu || f.topografadoPor === me)) r.t++;
+    if(!rdSoEu && f.azimuteOk && dentro(f.azimuteEm)) r.a++;
   });
-  checklistLeques.forEach(c => { if(c.tratado && dentro(c.tratadoEm)) get(c.anelId).tr++; });
+  checklistLeques.forEach(c => { if(c.tratado && dentro(c.tratadoEm) && (!rdSoEu || c.tratadoPor === meuNome())) get(c.anelId).tr++; });
   const reais = [...por.entries()].filter(([, r]) => r.p || r.t || r.a || r.tr).sort((x, y) => y[1].m - x[1].m);
-  const tot = rows.reduce((t, r) => ({ p:t.p + r.perf, t:t.t + r.topo, a:t.a + r.az, m:t.m + r.mperf }), { p:0, t:0, a:0, m:0 });
+  const tot = reais.reduce((t, [, r]) => ({ p:t.p + r.p, t:t.t + r.t, a:t.a + r.a, m:t.m + r.m }), { p:0, t:0, a:0, m:0 });
   const d = new Date(), dd2 = String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0');
   const dias = ['domingo', 'segunda-feira', 'terca-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sabado'];
-  let o = `📋 *BOLETIM DIARIO* - ${dd2} (${dias[d.getDay()]})\n`;
+  let o = `📋 *BOLETIM DIARIO* - ${dd2} (${dias[d.getDay()]})${rdSoEu ? ' - so minhas marcacoes' : ''}\n`;
   if(!tot.p && !tot.t && !tot.a && !reais.length) return o + '\nSem producao registrada no checklist hoje.';
   o += `\n*PERFILAGEM DO DIA*\n*${num(tot.m)} m* em ${tot.p} ${tot.p === 1 ? 'furo' : 'furos'}`;
   o += `\nTopografia: ${tot.t} ${tot.t === 1 ? 'furo' : 'furos'} | Azimute: ${tot.a} ${tot.a === 1 ? 'furo' : 'furos'}`;
-  const eqs = rows.filter(r => r.total || r.mperf);
+  const eqs = rdSoEu ? [] : rows.filter(r => r.total || r.mperf);
   if(eqs.length){ o += `\n\n*POR EQUIPE*`; eqs.forEach(r => { o += `\n${sa(r.nome)}: *${num(r.mperf)} m* (${r.perf} perf. | ${r.topo} topo | ${r.az} azim.)`; }); }
   if(reais.length){ o += `\n\n*POR REALCE*`; reais.forEach(([id, r]) => { const p = []; if(r.p) p.push(`${num(r.m)} m perfilados (${r.p} ${r.p === 1 ? 'furo' : 'furos'})`); if(r.t) p.push(`${r.t} topo`); if(r.a) p.push(`${r.a} azim.`); if(r.tr) p.push(`${r.tr} ${r.tr === 1 ? 'leque tratado' : 'leques tratados'}`); o += `\n${sa(nomeAnel(id))}: ${p.join(' | ')}`; }); }
   const sr = perfiladosSemReal();
@@ -96,29 +100,34 @@ function dadosResumoDia(){
   const lq = new Map(checklistLeques.map(c => [c.id, c])), nomeAnel = id => { const a = aneis.find(x => x.id === id); return a ? a.nome : 'Sem realce'; };
   const por = new Map(), get = id => { if(!por.has(id)) por.set(id, { id, nome:nomeAnel(id), p:0, m:0, t:0, a:0, tr:0 }); return por.get(id); };
   checklistFurosNoEscopoAtual().forEach(f => { if(f.obstruido) return; const c = lq.get(f.checklistLequeId); if(!c) return; const r = get(c.anelId);
-    if(f.perfilado && dentro(f.perfiladoEm)){ r.p++; r.m += (typeof metrosPerfilFuro === 'function' ? metrosPerfilFuro(f) : (Number(f.metragem) || 0)); }
-    if(f.topografado && dentro(f.topografadoEm)) r.t++; if(f.azimuteOk && dentro(f.azimuteEm)) r.a++; });
-  checklistLeques.forEach(c => { if(c.tratado && dentro(c.tratadoEm)) get(c.anelId).tr++; });
+    const me = meuNome();
+    if(f.perfilado && dentro(f.perfiladoEm) && (!rdSoEu || f.perfiladoPor === me)){ r.p++; r.m += (typeof metrosPerfilFuro === 'function' ? metrosPerfilFuro(f) : (Number(f.metragem) || 0)); }
+    if(f.topografado && dentro(f.topografadoEm) && (!rdSoEu || f.topografadoPor === me)) r.t++; if(!rdSoEu && f.azimuteOk && dentro(f.azimuteEm)) r.a++; });
+  checklistLeques.forEach(c => { if(c.tratado && dentro(c.tratadoEm) && (!rdSoEu || c.tratadoPor === meuNome())) get(c.anelId).tr++; });
   const reais = [...por.values()].filter(r => r.p || r.t || r.a || r.tr).sort((x, y) => y.m - x.m);
   const tot = reais.reduce((t, r) => ({ p:t.p + r.p, m:t.m + r.m, t:t.t + r.t, a:t.a + r.a, tr:t.tr + r.tr }), { p:0, m:0, t:0, a:0, tr:0 });
-  return { reais, tot, eqs: calcPE('hoje').rows.filter(r => r.total || r.mperf) };
+  return { reais, tot, eqs: rdSoEu ? [] : calcPE('hoje').rows.filter(r => r.total || r.mperf) };
 }
-function abrirResumoDia(){
+function abrirResumoDia(soEu){
+  if(typeof soEu === 'boolean') rdSoEu = soEu;
   const root = document.getElementById('modal-root'); if(!root) return;
   const { reais, tot, eqs } = dadosResumoDia(), d = new Date(), txt = montarBoletimDia(), semRealPorAnel = {}; perfiladosSemReal().forEach(x => { semRealPorAnel[x.anelId] = (semRealPorAnel[x.anelId] || 0) + 1; });
   const dd2 = String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0');
   const kp = (v, r, c) => `<div class="rd-kpi"><b style="color:${c}">${v}</b><span>${r}</span></div>`;
   const vazio = !reais.length && !eqs.length;
-  root.innerHTML = `<div class="modal-overlay" id="modal-overlay"><div class="modal-box modal-box-larga pe-box"><div class="pe-cab"><div class="pe-tit">Resumo do dia</div><div class="pe-sub">O que foi feito hoje · ${dd2}</div></div>
-    ${vazio ? '<div class="hint">Nada registrado no checklist hoje.</div>' : `<div class="rd-kpis">${kp(num(tot.m) + ' m', 'perfilados', CP)}${kp(tot.p, tot.p === 1 ? 'furo perfilado' : 'furos perfilados', CP)}${kp(tot.t, 'topografados', CT)}${kp(tot.a, 'azimutes', CA)}${kp(tot.tr, tot.tr === 1 ? 'leque tratado' : 'leques tratados', '#555')}</div>
+  root.innerHTML = `<div class="modal-overlay" id="modal-overlay"><div class="modal-box modal-box-larga pe-box"><div class="pe-cab"><div class="pe-tit">Resumo do dia</div><div class="pe-sub">O que foi feito hoje · ${dd2}${rdSoEu ? ' · só as suas marcações' : ''}</div></div>
+    <div class="home-modo" role="group" aria-label="Quem"><button type="button" class="${rdSoEu ? 'ghost' : 'steel'}" id="rd-todos">Todos</button><button type="button" class="${rdSoEu ? 'steel' : 'ghost'}" id="rd-eu">Só eu</button></div>
+    ${vazio ? `<div class="hint">${rdSoEu ? 'Você ainda não marcou nada hoje.' : 'Nada registrado no checklist hoje.'}</div>` : `<div class="rd-kpis">${kp(num(tot.m) + ' m', 'perfilados', CP)}${kp(tot.p, tot.p === 1 ? 'furo perfilado' : 'furos perfilados', CP)}${kp(tot.t, 'topografados', CT)}${rdSoEu ? '' : kp(tot.a, 'azimutes', CA)}${kp(tot.tr, tot.tr === 1 ? 'leque tratado' : 'leques tratados', '#555')}</div>
     <div class="rd-sec">Por realce</div>${reais.map(r => `<div class="rd-lin"><b>${escHtml(r.nome)}</b><span>${r.p ? `<em style="color:${CP}">${num(r.m)} m</em> (${r.p} ${r.p === 1 ? 'furo' : 'furos'})${semRealPorAnel[r.id] ? ` <span class="rd-est" title="inclui metros da profundidade planejada">* ${semRealPorAnel[r.id]} sem real</span>` : ''}` : ''}${r.t ? ` · ${r.t} topo` : ''}${r.a ? ` · ${r.a} azim.` : ''}${r.tr ? ` · ${r.tr} ${r.tr === 1 ? 'leque tratado' : 'leques tratados'}` : ''}</span></div>`).join('')}
     ${(() => { const sr = perfiladosSemReal(); return sr.length ? `<div class="rd-obs">⚠ <b>Observação:</b> ${escHtml(textoSemReal(sr))} A metragem real ainda não foi lançada, então o total de metros é estimado.</div>` : ''; })()}
-    <div class="rd-sec">Por equipe</div>${eqs.map(r => `<div class="rd-lin"><b>${escHtml(r.nome)}</b><span><em style="color:${CP}">${num(r.mperf)} m</em> · ${r.perf} perf. · ${r.topo} topo · ${r.az} azim.</span></div>`).join('')}`}
+    ${eqs.length ? '<div class="rd-sec">Por equipe</div>' : ''}${eqs.map(r => `<div class="rd-lin"><b>${escHtml(r.nome)}</b><span><em style="color:${CP}">${num(r.mperf)} m</em> · ${r.perf} perf. · ${r.topo} topo · ${r.az} azim.</span></div>`).join('')}`}
     <div class="pe-bol"><div class="pe-bol-t">📋 Boletim <small>para o grupo de alinhamento</small></div><pre id="rd-pre"></pre><div class="pe-bol-a"><button class="steel" id="rd-wa">Enviar no WhatsApp</button><button class="ghost" id="rd-copiar">Copiar texto</button></div></div>
     <div class="modal-actions"><button class="ghost" id="rd-eq">Produção das equipes</button><button class="ghost" id="rd-fechar">Fechar</button></div></div></div>`;
   document.getElementById('rd-pre').textContent = txt;
   document.getElementById('rd-wa').onclick = () => enviarWhatsApp(txt);
   document.getElementById('rd-copiar').onclick = async () => { const ok = await copiarTextoResumo(txt); showToast(ok ? 'Boletim copiado. É só colar no grupo.' : 'Não consegui copiar; selecione o texto e copie.'); };
+  document.getElementById('rd-todos').onclick = () => abrirResumoDia(false);
+  document.getElementById('rd-eu').onclick = () => abrirResumoDia(true);
   document.getElementById('rd-fechar').onclick = () => { root.innerHTML = ''; };
   document.getElementById('rd-eq').onclick = () => abrirProdEquipes();
   document.getElementById('modal-overlay').addEventListener('click', ev => { if(ev.target.id === 'modal-overlay') root.innerHTML = ''; });

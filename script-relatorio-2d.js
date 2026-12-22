@@ -170,6 +170,21 @@ function r2dObsAuto(f){
 const r2dNum = v => (v === null || v === undefined || v === '' || isNaN(Number(v))) ? '' : String(Math.round(Number(v) * 100) / 100).replace('.', ',');
 const r2dLer = s => { const t = String(s).trim().replace(',', '.'); return t === '' || isNaN(Number(t)) ? null : Number(t); };
 
+
+// Peças compartilhadas pelo Relatório 2D e pela janela "Dados do leque" (mesma tabela e mesmo bloco de imagem; só muda o atributo dos campos).
+function r2dTabelaFuros(fs, attr){
+  return `<div class="r2d-tab-scroll"><table class="r2d-tab"><colgroup><col style="width:11%"><col style="width:17%"><col style="width:19%"><col style="width:18%"><col style="width:35%"></colgroup><thead><tr><th>Furo</th><th>Plan. (m)</th><th>Exec. (m)</th><th>Desvio (cm)</th><th>Observação</th></tr></thead><tbody>
+      ${fs.map(f=>`<tr data-furo="${f.id}"><td><b>${escHtml(String(f.numero))}</b></td><td>${r2dNum(f.metragemEsperada)}</td>
+        <td><input inputmode="decimal" ${attr}="metragem" value="${r2dNum(f.metragem > 0 ? f.metragem : '')}" aria-label="Executado do furo ${escHtml(String(f.numero))}"></td>
+        <td><input inputmode="decimal" ${attr}="desvioCm" value="${r2dNum(f.desvioCm)}" aria-label="Desvio em cm do furo ${escHtml(String(f.numero))}"></td>
+        <td><input type="text" ${attr}="obsTratamento" maxlength="60" value="${escHtml(r2dObsAuto(f))}" placeholder="Obstruído, Varado…" aria-label="Observação do furo ${escHtml(String(f.numero))}"></td></tr>`).join('') || '<tr><td colspan="5">Esse leque ainda não tem furos.</td></tr>'}
+    </tbody></table></div>`;
+}
+function r2dBlocoImagem(url, cod, cava, btnAnexar, btnRemover){
+  return `<div class="r2d-img-linha">${url ? `<img src="${url}" alt="imagem do ${escHtml(cod)}">` : `<div class="r2d-img-vazia">${cava ? 'Anexe a imagem do realce' : 'Anexe a imagem deste leque'}</div>`}
+      <div class="r2d-img-acoes"><button type="button" class="steel" ${btnAnexar}>${url ? 'Trocar imagem' : 'Anexar imagem'}</button>${url ? `<button type="button" class="ghost" ${btnRemover}>Remover</button>` : ''}<small class="hint">a imagem fica na nuvem: quem abrir o relatório vê</small></div></div>`;
+}
+
 // Leques que já saíram em algum Relatório 2D (neste aparelho): id -> { em, t:tratadoEm }. O próximo relatório já abre só com os novos.
 function r2dExportados(){ try{ return JSON.parse(localStorage.getItem('r2d_exportados') || '{}') || {}; }catch(e){ return {}; } }
 function r2dJaExportado(c){ const r = r2dExportados()[c.id]; return !!r && r.t === (c.tratadoEm || ''); } // se foi tratado de novo depois, volta a ser novo
@@ -212,14 +227,8 @@ async function r2dRender(){
         <button type="button" class="ghost" data-r2d-abrir="${id}" aria-expanded="${aberto}">${aberto ? 'Fechar ▲' : 'Imagem e tabela ▼'}</button>
       </div>
       ${aberto ? `<div class="r2d-corpo">
-        <div class="r2d-img-linha">${url ? `<img src="${url}" alt="imagem do ${escHtml(cod)}">` : `<div class="r2d-img-vazia">${cava ? 'Anexe a imagem do realce' : 'Anexe a imagem deste leque'}</div>`}
-          <div class="r2d-img-acoes"><button type="button" class="steel" data-r2d-anexar="leque:${id}">${url ? 'Trocar imagem' : 'Anexar imagem'}</button>${url ? `<button type="button" class="ghost" data-r2d-remover="leque:${id}">Remover</button>` : ''}</div></div>
-        <div class="r2d-tab-scroll"><table class="r2d-tab"><thead><tr><th>Furo</th><th>Planejado (m)</th><th>Executado (m)</th><th>Desvio (cm)</th><th>Observação</th></tr></thead><tbody>
-          ${fs.map(f=>`<tr data-furo="${f.id}"><td><b>${escHtml(String(f.numero))}</b></td><td>${r2dNum(f.metragemEsperada)}</td>
-            <td><input inputmode="decimal" data-r2d-campo="metragem" value="${r2dNum(f.metragem > 0 ? f.metragem : '')}" aria-label="Executado do furo ${escHtml(String(f.numero))}"></td>
-            <td><input inputmode="decimal" data-r2d-campo="desvioCm" value="${r2dNum(f.desvioCm)}" aria-label="Desvio em cm do furo ${escHtml(String(f.numero))}"></td>
-            <td><input type="text" data-r2d-campo="obsTratamento" maxlength="60" value="${escHtml(r2dObsAuto(f))}" placeholder="Obstruído, Varado…" aria-label="Observação do furo ${escHtml(String(f.numero))}"></td></tr>`).join('') || '<tr><td colspan="5">Sem furos.</td></tr>'}
-        </tbody></table></div></div>` : ''}
+        ${r2dBlocoImagem(url, cod, cava, `data-r2d-anexar="leque:${id}"`, `data-r2d-remover="leque:${id}"`)}
+        ${r2dTabelaFuros(fs, 'data-r2d-campo')}</div>` : ''}
     </div>`);
   }
   el('modal-root').innerHTML = `<div class="modal-overlay" id="modal-overlay"><div class="modal-box modal-box-larga r2d-box">
@@ -307,14 +316,8 @@ async function dlRender(){
     <p style="font-weight:700;margin:0 0 2px;">Dados do leque · ${escHtml(cod)}</p>
     <div class="hint" style="margin-bottom:10px;">${escHtml(a.nome)} · ${c.tratado ? 'tratado' + (c.tratadoEm ? ' em ' + fmtDataBR(c.tratadoEm) : '') : 'ainda não marcado como tratado'}. O que você preencher aqui já vai para o Relatório 2D e para o relatório geral.</div>
     <div class="dl-corpo">
-    <div class="r2d-img-linha">${st.url ? `<img src="${st.url}" alt="imagem do ${escHtml(cod)}">` : `<div class="r2d-img-vazia">${cava ? 'Anexe a imagem do realce' : 'Anexe a imagem deste leque'}</div>`}
-      <div class="r2d-img-acoes"><button type="button" class="steel" data-dl-anexar>${st.url ? 'Trocar imagem' : 'Anexar imagem'}</button>${st.url ? '<button type="button" class="ghost" data-dl-remover>Remover</button>' : ''}<small class="hint">a imagem fica guardada só neste aparelho</small></div></div>
-    <div class="r2d-tab-scroll"><table class="r2d-tab"><colgroup><col style="width:11%"><col style="width:17%"><col style="width:19%"><col style="width:18%"><col style="width:35%"></colgroup><thead><tr><th>Furo</th><th>Plan. (m)</th><th>Exec. (m)</th><th>Desvio (cm)</th><th>Observação</th></tr></thead><tbody>
-      ${fs.map(f=>`<tr data-furo="${f.id}"><td><b>${escHtml(String(f.numero))}</b></td><td>${r2dNum(f.metragemEsperada)}</td>
-        <td><input inputmode="decimal" data-dl-campo="metragem" value="${r2dNum(f.metragem > 0 ? f.metragem : '')}" aria-label="Executado do furo ${escHtml(String(f.numero))}"></td>
-        <td><input inputmode="decimal" data-dl-campo="desvioCm" value="${r2dNum(f.desvioCm)}" aria-label="Desvio em cm do furo ${escHtml(String(f.numero))}"></td>
-        <td><input type="text" data-dl-campo="obsTratamento" maxlength="60" value="${escHtml(r2dObsAuto(f))}" placeholder="Obstruído, Varado…" aria-label="Observação do furo ${escHtml(String(f.numero))}"></td></tr>`).join('') || '<tr><td colspan="5">Esse leque ainda não tem furos.</td></tr>'}
-    </tbody></table></div>
+    ${r2dBlocoImagem(st.url, cod, cava, 'data-dl-anexar', 'data-dl-remover')}
+    ${r2dTabelaFuros(fs, 'data-dl-campo')}
     </div>
     <input type="file" id="dl-arq" accept="image/*" hidden><input type="file" id="dl-csv" accept=".csv,.txt,text/csv,text/plain" hidden>
     <div class="modal-actions"><button class="ghost" id="dl-fechar">Fechar</button><button class="ghost" id="dl-puxar-csv" title="preenche o executado (metragem real) de cada furo a partir de um CSV: furo;metragem ou leque;furo;metragem">⬆ Puxar executado (CSV)</button><button class="ghost dl-salvar" id="dl-salvar" title="guarda o que já foi preenchido, sem marcar o leque como tratado">Salvar parcial</button>${c.tratado ? '' : '<button class="steel" id="dl-tratar">Marcar como tratado</button>'}</div>

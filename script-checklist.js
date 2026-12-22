@@ -712,50 +712,7 @@ function montarRelatorioChecklistParaWhatsApp(idsRealces){
   return msg.trim();
 }
 
-// Rodape do relatorio: produtividade da SEMANA ATUAL por equipe, com os nomes
-// dos integrantes. Texto so em ASCII (sem acentos), como o resto da mensagem.
-function montarBlocoProdutividadeSemanalWhatsApp(){
-  const inicio = inicioDaSemana(new Date());
-  const fim = new Date(inicio); fim.setDate(fim.getDate() + 6);
-  const semana = dataISOLocal(inicio);
-  const projeto = configApp.projetoAtivo || '';
-  const dd = d => String(d.getDate()).padStart(2,'0') + '/' + String(d.getMonth()+1).padStart(2,'0');
-  const num = n => (Math.round(n*10)/10).toFixed(1).replace('.', ',');
-  const plural = (n, um, varios) => n + ' ' + (n === 1 ? um : varios);
-  const semAcento = t => String(t).normalize('NFD').replace(/[̀-ͯ]/g, '');
-  const lista = equipesDoProjeto();
-  let out = `📈 *PRODUTIVIDADE SEMANAL*\n${dd(inicio)} a ${dd(fim)}${projeto ? ' - Projeto ' + semAcento(projeto) : ''}\n\n`;
-  if(lista.length === 0) return out + 'Nenhuma equipe cadastrada neste projeto.';
-  let totM = 0, totP = 0;
-  out += lista.map(e=>{
-    const r = somaLancamentos(e.id, dataISOLocal(inicio), dataISOLocal(fim));
-    const m = r.metros, p = r.pontos;
-    totM += m; totP += p;
-    const dados = (r.qtd === 0) ? 'sem lancamento' : `${num(m)} m perfilados | ${plural(p, 'ponto topografado', 'pontos topografados')}`;
-    return `*${semAcento(e.nome)}*${e.integrantes ? ' (' + semAcento(e.integrantes) + ')' : ''}\n${dados}`;
-  }).join('\n\n');
-  out += `\n\n*Total da semana:* ${num(totM)} m perfilados | ${plural(totP, 'ponto topografado', 'pontos topografados')}`;
-  return out;
-}
 
-function montarBlocoProdutividadeMensalWhatsApp(){
-  const chave = chaveMesComOffset(0);
-  const semAcento = t => String(t).normalize('NFD').replace(/[̀-ͯ]/g, '');
-  const num = n => (Math.round(n*10)/10).toFixed(1).replace('.', ',');
-  const plural = (n, um, varios) => n + ' ' + (n === 1 ? um : varios);
-  const { lista, porEquipe, semanas } = calcularProdutividadeMensal(chave);
-  const projeto = configApp.projetoAtivo || '';
-  let out = `📈 *PRODUTIVIDADE MENSAL*\n${semAcento(nomeMesDaChave(chave))}${projeto ? ' - Projeto ' + semAcento(projeto) : ''}\n\n`;
-  if(lista.length === 0) return out + 'Nenhuma equipe cadastrada neste projeto.';
-  let totM = 0, totP = 0;
-  out += lista.map(e=>{
-    const d = porEquipe[e.id]; totM += d.metros; totP += d.pontos;
-    return `*${semAcento(e.nome)}*${e.integrantes ? ' (' + semAcento(e.integrantes) + ')' : ''}\n${num(d.metros)} m perfilados | ${plural(d.pontos, 'ponto topografado', 'pontos topografados')}`;
-  }).join('\n\n');
-  out += `\n\n*Total do mes:* ${num(totM)} m perfilados | ${plural(totP, 'ponto topografado', 'pontos topografados')}`;
-  out += `\n(${semanas.length} ${semanas.length === 1 ? 'dia com lancamento' : 'dias com lancamento'})`;
-  return out;
-}
 
 async function copiarTextoResumo(texto){
   try{
@@ -1457,18 +1414,6 @@ function definirEquipeFuro(id, campo, valor){
 function alternarEquipeFuro(id){
   if(furosComEquipeAberta.has(id)) furosComEquipeAberta.delete(id); else furosComEquipeAberta.add(id);
   renderChecklist();
-}
-// Bloco para o WhatsApp: furos por equipe (exceções por furo valem sobre a equipe do leque).
-function blocoEquipesWhatsApp(itens){
-  const perf = new Map(), topo = new Map();
-  itens.forEach(c=> checklistFurosDoLeque(c.id).forEach(f=>{
-    if(f.perfilado){ const n = nomeDaEquipeId(equipePerfEfetivaId(f)); if(n) perf.set(n, (perf.get(n)||0)+1); }
-    if(f.topografado){ const n = nomeDaEquipeId(equipeTopoEfetivaId(f)); if(n) topo.set(n, (topo.get(n)||0)+1); }
-  }));
-  const linhas = [];
-  perf.forEach((q,n)=> linhas.push(`Perfilagem - ${semAcento(n)}: ${q} furo(s)`));
-  topo.forEach((q,n)=> linhas.push(`Topografia - ${semAcento(n)}: ${q} furo(s)`));
-  return linhas.length ? `👷 *POR EQUIPE*\n${linhas.join('\n')}` : '';
 }
 function textoEquipesLeque(c){
   // Equipe do leque; se não houver, as equipes que de fato marcaram os furos (preenchidas pelo usuário logado).
