@@ -161,13 +161,6 @@ async function baixarPE(){
   finally{ btn.disabled = false; btn.textContent = 'Baixar imagem'; }
 }
 window.abrirProdEquipes = abrirProdEquipes;
-function injetarBotaoPE(){
-  const topo = document.querySelector('#view-infografico .view-card-header'); if(!topo || document.getElementById('btn-prod-equipes')) return;
-  const b = document.createElement('button'); b.type = 'button'; b.id = 'btn-prod-equipes'; b.className = 'steel';
-  b.title = 'só a produção das equipes: perfilados, topografados e azimutes por equipe'; b.textContent = '👥 Produção das equipes';
-  b.addEventListener('click', abrirProdEquipes);
-  const ref = document.getElementById('btn-apresentacao') || document.getElementById('btn-baixar-imagem-infografico'); topo.insertBefore(b, ref || null);
-}
 // (o botão fica no Início — ver script-home.js)
 
 // ===== 2) Estatísticas ao tocar no realce =====
