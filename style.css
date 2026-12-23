@@ -3727,3 +3727,16 @@ body.modo-leitura .lm-ck,body.modo-leitura .lm-novo{pointer-events:none}
 .la-tag{ min-width:0; white-space:nowrap; }
 .la-ac{ padding:4px 0; }
 .la-ac + .la-ac{ border-top:1px dashed var(--line,#ddd); margin-top:2px; }
+
+/* Cada realce = um painel próprio, recolhível */
+.la-realce{ margin-top:14px; border:1px solid var(--line,#d6d6de); border-radius:12px; background:var(--surface-2,#f4f4f8); overflow:hidden; }
+.la-realce > summary{ display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; padding:10px 14px; cursor:pointer; list-style:none; background:#2f3a4f; color:#fff; }
+.la-realce > summary::-webkit-details-marker{ display:none; }
+.la-realce > summary::before{ content:'▾'; font-size:.9rem; opacity:.8; transition:transform .15s; }
+.la-realce:not([open]) > summary::before{ transform:rotate(-90deg); }
+.la-rnome{ font-weight:700; font-size:1rem; letter-spacing:.2px; }
+.la-rqtd{ opacity:.75; font-size:.82rem; }
+.la-chips{ display:flex; flex-wrap:wrap; gap:6px; margin-left:auto; }
+.la-chip{ font-size:.72rem; font-weight:600; padding:2px 8px; border-radius:999px; color:#fff; }
+.la-chip-perf{ background:#1f8a4c; } .la-chip-topo{ background:#1f63b0; } .la-chip-az{ background:#8a5cc2; }
+.la-realce .la-lista{ padding:12px; margin:0; }
