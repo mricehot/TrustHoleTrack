@@ -982,8 +982,9 @@ function abrirModalEquipes(){
   el('modal-overlay').addEventListener('click', (ev)=>{ if(ev.target.id === 'modal-overlay') fechar(); });
 
   // Salva nome/integrantes editados de todas as equipes listadas.
+  let conflitoMover = '';
   const salvarEdicoes = ()=>{
-    let alterou = false;
+    let alterou = false; conflitoMover = '';
     root.querySelectorAll('.equipe-edit-lista .equipe-edit-item').forEach(item=>{
       const e = equipes.find(x=>x.id === item.dataset.id);
       if(!e) return;
@@ -998,7 +999,7 @@ function abrirModalEquipes(){
       const metaMes = mesTxt !== '' && !isNaN(mesNum) && mesNum > 0 ? mesNum : null;
       const projNovo = item.querySelector('.eq-proj') ? item.querySelector('.eq-proj').value : e.projeto;
       if(projNovo !== e.projeto){
-        if(equipes.some(x=> x.id !== e.id && x.projeto === projNovo && x.nome.toLowerCase() === nome.toLowerCase())){ showToast(`Já existe uma equipe "${nome}" em ${projNovo || 'Geral'}; renomeie antes de mover.`, { tipo:'aviso' }); return; }
+        if(equipes.some(x=> x.id !== e.id && x.projeto === projNovo && x.nome.toLowerCase() === nome.toLowerCase())){ conflitoMover = `Não movi "${nome}": o projeto ${projNovo || 'Geral'} já tem uma equipe com esse nome (com a produção dela). Renomeie esta equipe ou apague-a.`; return; }
         e.projeto = projNovo; alterou = true;
         enfileirar('equipes', 'update', { id: e.id, projeto: projNovo });
       }
@@ -1036,6 +1037,7 @@ function abrirModalEquipes(){
   });
   el('modal-salvar-equipes').addEventListener('click', ()=>{
     salvarEdicoes();
+    if(conflitoMover){ showToast(conflitoMover, { erro:true }); return; } // continua na tela: nada foi movido
     if(el('eq-novo-nome').value.trim()){ const r = adicionarDaLinhaNova(); if(r === null) return; }
     showToast('Equipes salvas.');
     fechar();
