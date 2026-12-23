@@ -936,6 +936,12 @@ function renderProdutividadeMensal(){
 }
 
 // ---------- Gerenciar equipes (adicionar / editar / apagar) ----------
+// Opções do seletor de projeto da equipe: Geral (sem projeto) + os projetos cadastrados.
+function opcoesProjetoEquipe(atual){
+  const nomes = (typeof projetos !== 'undefined' ? projetos : []).map(p=> p.nome).filter(Boolean);
+  if(atual && !nomes.includes(atual)) nomes.push(atual);
+  return `<option value="" ${!atual ? 'selected' : ''}>Geral (sem projeto)</option>` + nomes.map(n=> `<option value="${escHtml(n)}" ${n === atual ? 'selected' : ''}>${escHtml(n)}</option>`).join('');
+}
 function abrirModalEquipes(){
   if(!exigirGestor('gerenciar equipes')) return;
   const root = el('modal-root');
@@ -945,6 +951,7 @@ function abrirModalEquipes(){
     <div class="equipe-edit-item" data-id="${e.id}">
       <div class="field"><label>Nome da equipe</label><input type="text" class="eq-nome" value="${escHtml(e.nome)}" maxlength="40"></div>
       <div class="field"><label>Integrantes</label><input type="text" class="eq-integrantes" value="${escHtml(e.integrantes)}" maxlength="120" placeholder="ex.: João / Maria"></div>
+      <div class="field"><label>Projeto</label><select class="eq-proj">${opcoesProjetoEquipe(e.projeto)}</select></div>
       <div class="field"><label>Meta semanal de metros (opcional)</label><input type="text" inputmode="decimal" class="eq-meta" value="${e.metaSemanal > 0 ? String(e.metaSemanal).replace('.', ',') : ''}" maxlength="8" placeholder="ex.: 120"></div>
       <div class="field"><label>Meta mensal de metros (opcional)</label><input type="text" inputmode="decimal" class="eq-meta-mes" value="${e.metaMensal > 0 ? String(e.metaMensal).replace('.', ',') : ''}" maxlength="8" placeholder="vazio = calcula pela semanal"></div>
       <button type="button" class="ghost perigo eq-apagar" data-id="${e.id}">Apagar equipe</button>
@@ -989,6 +996,12 @@ function abrirModalEquipes(){
       const mesTxt = (item.querySelector('.eq-meta-mes') ? item.querySelector('.eq-meta-mes').value : '').trim().replace(',', '.');
       const mesNum = parseFloat(mesTxt);
       const metaMes = mesTxt !== '' && !isNaN(mesNum) && mesNum > 0 ? mesNum : null;
+      const projNovo = item.querySelector('.eq-proj') ? item.querySelector('.eq-proj').value : e.projeto;
+      if(projNovo !== e.projeto){
+        if(equipes.some(x=> x.id !== e.id && x.projeto === projNovo && x.nome.toLowerCase() === nome.toLowerCase())){ showToast(`Já existe uma equipe "${nome}" em ${projNovo || 'Geral'}; renomeie antes de mover.`, { tipo:'aviso' }); return; }
+        e.projeto = projNovo; alterou = true;
+        enfileirar('equipes', 'update', { id: e.id, projeto: projNovo });
+      }
       if(nome !== e.nome || integrantes !== e.integrantes || meta !== (e.metaSemanal > 0 ? e.metaSemanal : null) || metaMes !== (e.metaMensal > 0 ? e.metaMensal : null)){
         e.nome = nome; e.integrantes = integrantes; e.metaSemanal = meta; e.metaMensal = metaMes; alterou = true;
         enfileirar('equipes', 'update', { id: e.id, nome: e.nome, integrantes: e.integrantes, meta_semanal_metros: meta, meta_mensal_metros: metaMes });
