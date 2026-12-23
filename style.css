@@ -3696,3 +3696,7 @@ body.modo-leitura .lm-ck,body.modo-leitura .lm-novo{pointer-events:none}
 .ua-qd{ flex:0 0 auto; opacity:.65; font-size:.8rem; white-space:nowrap; }
 .ua-mais{ margin-top:8px; }
 #home-ultimas h3 small{ font-weight:400; opacity:.65; margin-left:6px; }
+
+/* Plano sempre à vista no topo do Checklist, mesmo com o topo minimizado */
+.btn-plano-topo{ margin-left:auto; }
+.btn-plano-topo + .btn-min-ckp{ margin-left:8px; }
