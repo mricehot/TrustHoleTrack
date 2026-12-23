@@ -135,7 +135,6 @@ function renderHome(){
 }
 
 // ---------- Leques em andamento: próxima ação útil para a equipe (por leque, não só contagem) ----------
-let homeAndTodos = false;
 function lequesEmAndamentoHome(){
   const escopo = aneisNoEscopoAtual().filter(a=> !a.detonado), ids = new Set(escopo.map(a=>a.id));
   const furos = checklistFurosNoEscopoAtual(), out = [];
@@ -158,13 +157,50 @@ function lequesEmAndamentoHome(){
   out.sort((x, y)=> x.prio - y.prio || x.a.nome.localeCompare(y.a.nome) || Number(x.c.numero) - Number(y.c.numero));
   return out;
 }
+// Agrupa por realce (ordem alfabética); dentro de cada um, os mais travados primeiro.
+function lequesEmAndamentoPorRealce(){
+  const m = new Map();
+  lequesEmAndamentoHome().forEach(i=>{ if(!m.has(i.a.id)) m.set(i.a.id, { a:i.a, itens:[] }); m.get(i.a.id).itens.push(i); });
+  return [...m.values()].sort((x, y)=> x.a.nome.localeCompare(y.a.nome, 'pt-BR', { numeric:true }));
+}
 function htmlLequesEmAndamentoHome(){
-  const itens = lequesEmAndamentoHome(), e2 = escHtml, vis = homeAndTodos ? itens : itens.slice(0, 8);
-  const li = vis.map(i=> `<li class="la-${i.acoes[0].k}" onclick="irParaRealceHome('${i.a.id}','checklist')" tabindex="0" onkeydown="if(event.key==='Enter'){ this.click(); }">
-      <div class="la-cab"><b>${e2(codigoLequeCk(i.c))}</b><span>${e2(i.a.nome)}</span><small>${i.feitos}/${i.n} perf. + topo</small></div>
-      ${i.acoes.map(x=> `<div class="la-ac"><span aria-hidden="true">${x.ic}</span><span>${e2(x.txt)}${x.sub ? ` <small>(${x.sub})</small>` : ''}</span></div>`).join('')}</li>`).join('');
-  const mais = itens.length > 8 ? `<button type="button" class="ghost ua-mais" onclick="homeAndTodos=!homeAndTodos;renderHome()">${homeAndTodos ? 'Mostrar só os primeiros' : 'Ver todos (' + itens.length + ')'}</button>` : '';
-  return `<section class="home-card" id="home-andamento"><h3>Leques em andamento <small>próxima ação útil</small></h3>${li ? `<ul class="la-lista">${li}</ul>${mais}` : '<div class="hint">Nenhum leque parado no meio do caminho. 👍</div>'}</section>`;
+  const grupos = lequesEmAndamentoPorRealce(), e2 = escHtml;
+  const card = i=> `<li class="la-${i.acoes[0].k}" onclick="irParaRealceHome('${i.a.id}','checklist')" tabindex="0" onkeydown="if(event.key==='Enter'){ this.click(); }">
+      <div class="la-cab"><b>${e2(codigoLequeCk(i.c))}</b><small>${i.feitos}/${i.n} perf. + topo</small></div>
+      ${i.acoes.map(x=> `<div class="la-ac"><span aria-hidden="true">${x.ic}</span><span>${e2(x.txt)}${x.sub ? ` <small>(${x.sub})</small>` : ''}</span></div>`).join('')}</li>`;
+  const blocos = grupos.map(g=> `<div class="la-realce"><h4>${e2(g.a.nome)} <small>${g.itens.length} ${g.itens.length === 1 ? 'leque' : 'leques'}</small></h4><ul class="la-lista">${g.itens.map(card).join('')}</ul></div>`).join('');
+  const pdf = grupos.length ? `<button type="button" class="ghost la-pdf" onclick="exportarLequesEmAndamentoPDF()" title="PDF com as próximas ações, separado por realce">⬇ PDF</button>` : '';
+  return `<section class="home-card" id="home-andamento"><div class="la-topo"><h3>Leques em andamento <small>próxima ação útil, por realce</small></h3>${pdf}</div>${blocos || '<div class="hint">Nenhum leque parado no meio do caminho. 👍</div>'}</section>`;
+}
+async function exportarLequesEmAndamentoPDF(){
+  if(!window.jspdf){ showToast('Biblioteca de PDF ainda carregando, tente novamente em 1s.'); return; }
+  const grupos = lequesEmAndamentoPorRealce(); if(!grupos.length){ showToast('Nenhum leque em andamento.'); return; }
+  const doc = new window.jspdf.jsPDF();
+  let y = await desenharCabecalhoTurnoPDF(doc, { titulo:'LEQUES EM ANDAMENTO' });
+  doc.setFontSize(9.5); doc.setFont(undefined, 'normal'); doc.setTextColor(90);
+  doc.text(`Próxima ação útil por leque · posição em ${new Date().toLocaleDateString('pt-BR')} ${new Date().toLocaleTimeString('pt-BR', { hour:'2-digit', minute:'2-digit' })}`, 15, y); doc.setTextColor(0); y += 8;
+  const COR = { perf:[31,138,76], topo:[31,99,176], az:[138,92,194] };
+  const pagina = (need)=>{ if(y + need > 284){ doc.addPage(); y = 20; return true; } return false; };
+  grupos.forEach(g=>{
+    pagina(26);
+    doc.setFillColor(235,235,242); doc.rect(15, y - 5, 180, 7.5, 'F');
+    doc.setFontSize(11); doc.setFont(undefined, 'bold'); doc.setTextColor(0); doc.text(g.a.nome, 17, y);
+    doc.setFontSize(9); doc.setFont(undefined, 'normal'); doc.setTextColor(90); doc.text(`${g.itens.length} ${g.itens.length === 1 ? 'leque' : 'leques'}`, 193, y, { align:'right' }); doc.setTextColor(0); y += 8;
+    g.itens.forEach(i=>{
+      const linhas = [];
+      i.acoes.forEach(x=> doc.splitTextToSize(`${x.txt}${x.sub ? ' (' + x.sub + ')' : ''}`, 128).forEach((t, k)=> linhas.push({ t, cor:COR[x.k], ini:k === 0 })));
+      pagina(linhas.length * 4.8 + 3);
+      doc.setFontSize(10); doc.setFont(undefined, 'bold'); doc.text(codigoLequeCk(i.c), 17, y);
+      doc.setFont(undefined, 'normal'); doc.setFontSize(8.5); doc.setTextColor(90); doc.text(`${i.feitos}/${i.n} perf.+topo`, 47, y); doc.setTextColor(0);
+      doc.setFontSize(9.5);
+      linhas.forEach(l=>{ if(l.ini){ doc.setFillColor(...l.cor); doc.rect(70, y - 2.6, 2.6, 2.6, 'F'); } doc.text(l.t, 75, y); y += 4.8; });
+      doc.setDrawColor(225); doc.line(15, y - 2.2, 195, y - 2.2); y += 1.4;
+    });
+    y += 3;
+  });
+  adicionarMarcaDaguaPDF(doc); adicionarNumeracaoPaginas(doc);
+  await baixarOuCompartilharPDF(doc, `leques-em-andamento_${dataISOLocal(new Date())}.pdf`, true);
+  showToast('PDF de leques em andamento gerado.', { tipo:'ok' });
 }
 
 // ---------- Últimas alterações: o que foi feito no sistema e por quem (vem dos dados já carregados; sem rede) ----------

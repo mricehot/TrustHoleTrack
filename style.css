@@ -3707,3 +3707,7 @@ body.modo-leitura .lm-ck,body.modo-leitura .lm-novo{pointer-events:none}
 .la-cab{ display:flex; align-items:baseline; gap:8px; margin-bottom:4px; } .la-cab span{ opacity:.7; font-size:.85rem; flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .la-cab small{ opacity:.6; white-space:nowrap; }
 .la-ac{ display:flex; gap:6px; font-size:.9rem; padding:2px 0; overflow-wrap:anywhere; } .la-ac small{ opacity:.65; }
 #home-andamento h3 small{ font-weight:400; opacity:.65; margin-left:6px; }
+
+.la-topo{ display:flex; align-items:center; gap:10px; } .la-topo h3{ flex:1; margin:0; }
+.la-realce{ margin-top:12px; } .la-realce h4{ margin:0 0 6px; font-size:.95rem; } .la-realce h4 small{ font-weight:400; opacity:.65; margin-left:6px; }
+.la-realce .la-lista{ margin-top:0; }
