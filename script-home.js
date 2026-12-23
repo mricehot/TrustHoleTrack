@@ -177,8 +177,23 @@ function htmlLequesEmAndamentoHome(){
       <div class="la-cab"><b>${e2(codigoLequeCk(i.c))}</b><small>${i.n} ${i.n === 1 ? 'furo' : 'furos'} · ${i.feitos} completo${i.feitos === 1 ? '' : 's'}</small></div>
       ${i.acoes.map(x=> `<div class="la-ac la-ac-${x.k}"><span class="la-tag">${x.verbo}</span><span class="la-corpo"><b>${x.qtd} ${x.qtd === 1 ? 'furo' : 'furos'}</b> · ${e2(x.furos)}${x.sub ? `<small>${x.sub}</small>` : ''}</span></div>`).join('')}</li>`;
   const blocos = grupos.map(g=> `<div class="la-realce"><h4>${e2(g.a.nome)} <small>${g.itens.length} ${g.itens.length === 1 ? 'leque' : 'leques'}</small></h4><ul class="la-lista">${g.itens.map(card).join('')}</ul></div>`).join('');
-  const pdf = grupos.length ? `<button type="button" class="ghost la-pdf" onclick="exportarLequesEmAndamentoPDF()" title="PDF com as próximas ações, separado por realce">⬇ PDF</button>` : '';
+  const pdf = grupos.length ? `<button type="button" class="steel la-wpp" onclick="enviarLequesEmAndamentoWhatsApp()" title="envia este andamento como texto no WhatsApp (não usa memória do aparelho)">💬 WhatsApp</button><button type="button" class="ghost la-pdf" onclick="exportarLequesEmAndamentoPDF()" title="PDF com as próximas ações, separado por realce">⬇ PDF</button>` : '';
   return `<section class="home-card" id="home-andamento"><div class="la-head"><h3>Leques em andamento <small>próxima ação útil, por realce</small></h3>${pdf}</div>${blocos || '<div class="hint">Nenhum leque parado no meio do caminho. 👍</div>'}</section>`;
+}
+// Texto para o grupo (WhatsApp): sem acentos, como os outros boletins.
+function montarLequesEmAndamentoWhatsApp(){
+  const grupos = lequesEmAndamentoPorRealce(), d = new Date();
+  const dd = String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + ' ' + d.toLocaleTimeString('pt-BR', { hour:'2-digit', minute:'2-digit' });
+  let o = `📋 *LEQUES EM ANDAMENTO* - ${dd}\nProxima acao util por leque\n`;
+  grupos.forEach(g=>{
+    o += `\n*${g.a.nome}* (${g.itens.length} ${g.itens.length === 1 ? 'leque' : 'leques'})\n`;
+    g.itens.forEach(i=>{ o += `${codigoLequeCk(i.c)}: ` + i.acoes.map(x=> `${x.verbo.toLowerCase()} ${x.qtd} ${x.qtd === 1 ? 'furo' : 'furos'} (${x.furos})${x.k === 'perf' ? (x.qtd > 1 ? ' - ja topografados' : ' - ja topografado') : x.k === 'topo' ? (x.qtd > 1 ? ' - ja perfilados' : ' - ja perfilado') : ''}`).join(' | ') + '\n'; });
+  });
+  return semAcento(o).replace(/[–]/g, '-').trim();
+}
+function enviarLequesEmAndamentoWhatsApp(){
+  if(!lequesEmAndamentoPorRealce().length){ showToast('Nenhum leque em andamento.'); return; }
+  enviarWhatsApp(montarLequesEmAndamentoWhatsApp());
 }
 async function exportarLequesEmAndamentoPDF(){
   if(!window.jspdf){ showToast('Biblioteca de PDF ainda carregando, tente novamente em 1s.'); return; }
