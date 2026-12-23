@@ -155,9 +155,9 @@ function lequesEmAndamentoHome(){
     const iniciou = u.some(f=> f.perfilado || f.topografado);
     if(!iniciou) return;
     const acoes = [];
-    if(topoSemPerf.length) acoes.push({ k:'perf', verbo:'Perfilar', qtd:topoSemPerf.length, furos:nomes(topoSemPerf), txt:`perfilar ${nomes(topoSemPerf)}`, sub:'já topografado' + (topoSemPerf.length > 1 ? 's' : '') });
-    if(perfSemTopo.length) acoes.push({ k:'topo', verbo:'Topografar', qtd:perfSemTopo.length, furos:nomes(perfSemTopo), txt:`topografar ${nomes(perfSemTopo)}`, sub:'já perfilado' + (perfSemTopo.length > 1 ? 's' : '') });
-    if(semAz.length) acoes.push({ k:'az', verbo:'Azimutar', qtd:semAz.length, furos:nomes(semAz), txt:`azimutar ${nomes(semAz)}`, sub:'' });
+    if(topoSemPerf.length) acoes.push({ k:'perf', verbo:'Falta perfilar', qtd:topoSemPerf.length, furos:nomes(topoSemPerf), txt:`perfilar ${nomes(topoSemPerf)}`, sub:(topoSemPerf.length > 1 ? 'topografados, sem perfilagem' : 'topografado, sem perfilagem') });
+    if(perfSemTopo.length) acoes.push({ k:'topo', verbo:'Falta topografar', qtd:perfSemTopo.length, furos:nomes(perfSemTopo), txt:`topografar ${nomes(perfSemTopo)}`, sub:(perfSemTopo.length > 1 ? 'perfilados, sem topografia' : 'perfilado, sem topografia') });
+    if(semAz.length) acoes.push({ k:'az', verbo:'Falta azimute', qtd:semAz.length, furos:nomes(semAz), txt:`azimutar ${nomes(semAz)}`, sub:(semAz.length > 1 ? 'topografados, sem azimute' : 'topografado, sem azimute') });
     if(!acoes.length) return;
     const a = escopo.find(x=> x.id === c.anelId);
     out.push({ c, a, acoes, prio: topoSemPerf.length ? 0 : perfSemTopo.length ? 1 : 2, feitos: u.filter(f=> f.perfilado && f.topografado).length, n: u.length });
@@ -187,7 +187,7 @@ function montarLequesEmAndamentoWhatsApp(){
   let o = `📋 *LEQUES EM ANDAMENTO* - ${dd}\nProxima acao util por leque\n`;
   grupos.forEach(g=>{
     o += `\n*${g.a.nome}* (${g.itens.length} ${g.itens.length === 1 ? 'leque' : 'leques'})\n`;
-    g.itens.forEach(i=>{ o += `${codigoLequeCk(i.c)}: ` + i.acoes.map(x=> `${x.verbo.toLowerCase()} ${x.qtd} ${x.qtd === 1 ? 'furo' : 'furos'} (${x.furos})${x.k === 'perf' ? (x.qtd > 1 ? ' - ja topografados' : ' - ja topografado') : x.k === 'topo' ? (x.qtd > 1 ? ' - ja perfilados' : ' - ja perfilado') : ''}`).join(' | ') + '\n'; });
+    g.itens.forEach(i=>{ o += `${codigoLequeCk(i.c)}: ` + i.acoes.map(x=> `${x.verbo.toLowerCase()} em ${x.qtd} ${x.qtd === 1 ? 'furo' : 'furos'} (${x.furos}) - ${x.sub}`).join(' | ') + '\n'; });
   });
   return semAcento(o).replace(/[–]/g, '-').trim();
 }

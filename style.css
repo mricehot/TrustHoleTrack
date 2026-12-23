@@ -3723,3 +3723,7 @@ body.modo-leitura .lm-ck,body.modo-leitura .lm-novo{pointer-events:none}
 .la-ac-perf .la-tag{ background:#1f8a4c; } .la-ac-topo .la-tag{ background:#1f63b0; } .la-ac-az .la-tag{ background:#8a5cc2; }
 .la-corpo{ flex:1; min-width:0; overflow-wrap:anywhere; } .la-corpo small{ display:block; opacity:.6; font-size:.76rem; }
 .la-realce h4{ padding-bottom:4px; border-bottom:1px solid var(--line,#ddd); text-transform:none; letter-spacing:0; font-size:.98rem; }
+
+.la-tag{ min-width:0; white-space:nowrap; }
+.la-ac{ padding:4px 0; }
+.la-ac + .la-ac{ border-top:1px dashed var(--line,#ddd); margin-top:2px; }
