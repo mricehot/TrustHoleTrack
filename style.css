@@ -3687,3 +3687,12 @@ body.modo-leitura .lm-ck,body.modo-leitura .lm-novo{pointer-events:none}
 #view-perfilagem[data-sub="manuais"] #envios-root{ display:none; }
 #view-perfilagem[data-sub="envios"] #manuais-root{ display:none; }
 #envman-abas{ margin-top:18px; }
+
+.ua-lista{ list-style:none; margin:6px 0 0; padding:0; }
+.ua-lista li{ display:flex; align-items:baseline; gap:8px; padding:7px 0; border-bottom:1px solid var(--borda,#e3e3e3); font-size:.9rem; }
+.ua-lista li:last-child{ border-bottom:0; }
+.ua-ic{ flex:0 0 auto; }
+.ua-tx{ flex:1 1 auto; min-width:0; overflow-wrap:anywhere; }
+.ua-qd{ flex:0 0 auto; opacity:.65; font-size:.8rem; white-space:nowrap; }
+.ua-mais{ margin-top:8px; }
+#home-ultimas h3 small{ font-weight:400; opacity:.65; margin-left:6px; }

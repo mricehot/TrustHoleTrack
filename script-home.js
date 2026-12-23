@@ -126,10 +126,51 @@ function renderHome(){
       <section class="home-card"><h3>Dia a dia</h3><div class="home-tab-rolagem"><table class="home-dias"><thead><tr><th></th><th class="n" title="Furos perfilados">Perf.</th><th class="n" title="Furos topografados">Topo</th><th class="n" title="Furos azimutados">Azim.</th><th class="n" title="Leques tratados">Trat.</th></tr></thead><tbody>${linhasDia}</tbody></table></div></section>
       <section class="home-card"><h3>O que fazer agora</h3>${acoes.length ? `<ul class="home-acoes">${acoes.map(a=>`<li class="${a.t}"><span class="ic">${a.icone}</span><span class="tx">${a.txt}</span>${a.ir ? `<button type="button" class="ghost" onclick="${a.ir}">${a.rot}</button>` : ''}</li>`).join('')}</ul>` : '<div class="trat-vazio">Nada pendente agora. 👏</div>'}
         ${previsao ? `<h4>Ritmo e previsão</h4><ul class="home-prev">${previsao}</ul>` : ''}</section></div>
+    ${htmlUltimasAlteracoes()}
     <section class="home-card"><h3>Fila entre as etapas <small>furos úteis (sem obstruídos)</small></h3>
       <div class="home-pipe" role="img" aria-label="Distribuição dos furos entre as etapas">${seg(p.azFeito, '#8a5cc2', 'azimutados')}${seg(p.esperaAz, '#1f63b0', 'esperando azimute')}${seg(p.esperaTopo, '#1f8a4c', 'esperando topografia')}${seg(p.semPerf, '#d6d9e2', 'sem perfilagem')}</div>
       <div class="home-pipe-leg"><span><i style="background:#8a5cc2"></i>Azimutados <b>${p.azFeito}</b></span><span><i style="background:#1f63b0"></i>Esperando azimute <b>${p.esperaAz}</b></span><span><i style="background:#1f8a4c"></i>Perfilados esperando topografia <b>${p.esperaTopo}</b></span><span><i style="background:#d6d9e2"></i>Ainda sem perfilagem <b>${p.semPerf}</b></span></div></section>
     <section class="home-card"><h3>Realces</h3>${tabelaRealces ? `<div class="home-tab-rolagem"><table class="home-realces"><thead><tr><th>Realce</th><th class="n">Perf.</th><th class="n">Topo</th><th class="n">Azim.</th><th class="n">Tratados</th><th class="n">Semana</th><th class="n">Arquivos</th></tr></thead><tbody>${tabelaRealces}</tbody></table></div>` : '<div class="trat-vazio">Nenhum realce com leques ainda.</div>'}</section>`;
+}
+
+// ---------- Últimas alterações: o que foi feito no sistema e por quem (vem dos dados já carregados; sem rede) ----------
+let homeAltTodas = false;
+function eventosUltimasAlteracoes(){
+  const ev = [], ms = v => { const t = v ? new Date(v).getTime() : NaN; return isNaN(t) ? 0 : t; };
+  const ok = (t, q) => t > 0 && q;
+  const lq = id => checklistLeques.find(c=> c.id === id);
+  const alvoLeque = id => { const c = lq(id); if(!c) return 'leque'; const a = aneis.find(x=> x.id === c.anelId); return (a ? a.nome + ' · ' : '') + codigoLequeCk(c); };
+  (checklistFuros || []).forEach(f=>{
+    const k = f.checklistLequeId;
+    if(f.perfilado && ok(ms(f.perfiladoEm), f.perfiladoPor)) ev.push({ t:ms(f.perfiladoEm), q:f.perfiladoPor, tipo:'perf', k, n:1 });
+    if(f.topografado && ok(ms(f.topografadoEm), f.topografadoPor)) ev.push({ t:ms(f.topografadoEm), q:f.topografadoPor, tipo:'topo', k, n:1 });
+    if(f.obstruido && ok(ms(f.obstruidoEm), f.obstruidoPor)) ev.push({ t:ms(f.obstruidoEm), q:f.obstruidoPor, tipo:'obst', k, n:1 });
+  });
+  (checklistLeques || []).forEach(c=>{ if(c.tratado && ok(ms(c.tratadoEm), c.tratadoPor)) ev.push({ t:ms(c.tratadoEm), q:c.tratadoPor, tipo:'trat', k:c.id, n:1 }); });
+  (aneis || []).forEach(a=>{ if(a.detonado && ok(ms(a.detonadoEm), a.detonadoPor)) ev.push({ t:ms(a.detonadoEm), q:a.detonadoPor, tipo:'det', txt:a.nome, n:1 }); });
+  (typeof tratativaEnvios !== 'undefined' ? tratativaEnvios : []).forEach(e=>{ if(ok(ms(e.ts), e.criadoPor)) ev.push({ t:ms(e.ts), q:e.criadoPor, tipo:'env', txt:e.anelRotulo || e.leques || '', n:1 }); });
+  (typeof tratamentosManuais !== 'undefined' ? tratamentosManuais : []).forEach(m=>{ if(ok(ms(m.ts), m.criadoPor)) ev.push({ t:ms(m.ts), q:m.criadoPor, tipo:'man', txt:m.realce || m.leque || '', n:1 }); });
+  ev.sort((a, b)=> b.t - a.t);
+  // junta marcações seguidas da mesma pessoa, no mesmo tipo e leque (janela de 30 min)
+  const out = [];
+  ev.forEach(e=>{
+    const u = out.find(o=> o.tipo === e.tipo && o.q === e.q && o.k === e.k && o.txt === e.txt && ['perf','topo','obst'].includes(e.tipo) && o.tMin - e.t < 30 * 60000);
+    if(u){ u.n += e.n; u.tMin = e.t; } else out.push(Object.assign({ tMin:e.t }, e));
+  });
+  return { itens:out, alvoLeque };
+}
+function htmlUltimasAlteracoes(){
+  const { itens, alvoLeque } = eventosUltimasAlteracoes(), e2 = escHtml;
+  const verbo = { perf:['🟩', n=> n === 1 ? 'perfilou 1 furo' : `perfilou ${n} furos`], topo:['🟦', n=> n === 1 ? 'topografou 1 furo' : `topografou ${n} furos`], obst:['⛔', n=> n === 1 ? 'marcou 1 furo obstruído' : `marcou ${n} furos obstruídos`], trat:['✅', ()=> 'tratou o leque'], det:['💥', ()=> 'marcou como detonado'], env:['📤', ()=> 'registrou um envio'], man:['✍️', ()=> 'registrou tratamento manual'] };
+  const hoje = dataISOLocal(new Date()), ontem = dataISOLocal(new Date(Date.now() - 864e5));
+  const quando = t=>{ const d = new Date(t), dia = dataISOLocal(d), hm = d.toLocaleTimeString('pt-BR', { hour:'2-digit', minute:'2-digit' }); return (dia === hoje ? 'hoje' : dia === ontem ? 'ontem' : d.toLocaleDateString('pt-BR', { day:'2-digit', month:'2-digit' })) + ' ' + hm; };
+  const vis = homeAltTodas ? itens.slice(0, 60) : itens.slice(0, 10);
+  const li = vis.map(i=>{
+    const v = verbo[i.tipo], alvo = i.k ? alvoLeque(i.k) : i.txt;
+    return `<li><span class="ua-ic" aria-hidden="true">${v[0]}</span><span class="ua-tx"><b>${e2(i.q)}</b> ${v[1](i.n)}${alvo ? ' · ' + e2(alvo) : ''}</span><span class="ua-qd">${quando(i.t)}</span></li>`;
+  }).join('');
+  const mais = itens.length > 10 ? `<button type="button" class="ghost ua-mais" onclick="homeAltTodas=!homeAltTodas;renderHome()">${homeAltTodas ? 'Mostrar só as últimas' : 'Ver mais (' + Math.min(itens.length, 60) + ')'}</button>` : '';
+  return `<section class="home-card" id="home-ultimas"><h3>Últimas alterações <small>quem fez o quê</small></h3>${li ? `<ul class="ua-lista">${li}</ul>${mais}` : '<div class="hint">Ainda não há marcações com autor registradas.</div>'}</section>`;
 }
 function homeTrocarModo(m){ if(homeModo === m) return; homeModo = m; homeOffset = 0; renderHome(); }
 function homeSemana(n){ homeOffset = n === 0 ? 0 : Math.min(0, homeOffset + n); renderHome(); }
