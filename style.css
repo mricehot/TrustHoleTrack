@@ -3700,3 +3700,10 @@ body.modo-leitura .lm-ck,body.modo-leitura .lm-novo{pointer-events:none}
 /* Plano sempre à vista no topo do Checklist, mesmo com o topo minimizado */
 .btn-plano-topo{ margin-left:auto; }
 .btn-plano-topo + .btn-min-ckp{ margin-left:8px; }
+
+.la-lista{ list-style:none; margin:6px 0 0; padding:0; display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:8px; }
+.la-lista li{ border:1px solid var(--line,#ddd); border-left:4px solid #7a7f8c; border-radius:10px; padding:8px 10px; cursor:pointer; }
+.la-lista li.la-perf{ border-left-color:#1f8a4c; } .la-lista li.la-topo{ border-left-color:#1f63b0; } .la-lista li.la-az{ border-left-color:#8a5cc2; }
+.la-cab{ display:flex; align-items:baseline; gap:8px; margin-bottom:4px; } .la-cab span{ opacity:.7; font-size:.85rem; flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .la-cab small{ opacity:.6; white-space:nowrap; }
+.la-ac{ display:flex; gap:6px; font-size:.9rem; padding:2px 0; overflow-wrap:anywhere; } .la-ac small{ opacity:.65; }
+#home-andamento h3 small{ font-weight:400; opacity:.65; margin-left:6px; }

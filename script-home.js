@@ -126,11 +126,45 @@ function renderHome(){
       <section class="home-card"><h3>Dia a dia</h3><div class="home-tab-rolagem"><table class="home-dias"><thead><tr><th></th><th class="n" title="Furos perfilados">Perf.</th><th class="n" title="Furos topografados">Topo</th><th class="n" title="Furos azimutados">Azim.</th><th class="n" title="Leques tratados">Trat.</th></tr></thead><tbody>${linhasDia}</tbody></table></div></section>
       <section class="home-card"><h3>O que fazer agora</h3>${acoes.length ? `<ul class="home-acoes">${acoes.map(a=>`<li class="${a.t}"><span class="ic">${a.icone}</span><span class="tx">${a.txt}</span>${a.ir ? `<button type="button" class="ghost" onclick="${a.ir}">${a.rot}</button>` : ''}</li>`).join('')}</ul>` : '<div class="trat-vazio">Nada pendente agora. 👏</div>'}
         ${previsao ? `<h4>Ritmo e previsão</h4><ul class="home-prev">${previsao}</ul>` : ''}</section></div>
+    ${htmlLequesEmAndamentoHome()}
     ${htmlUltimasAlteracoes()}
     <section class="home-card"><h3>Fila entre as etapas <small>furos úteis (sem obstruídos)</small></h3>
       <div class="home-pipe" role="img" aria-label="Distribuição dos furos entre as etapas">${seg(p.azFeito, '#8a5cc2', 'azimutados')}${seg(p.esperaAz, '#1f63b0', 'esperando azimute')}${seg(p.esperaTopo, '#1f8a4c', 'esperando topografia')}${seg(p.semPerf, '#d6d9e2', 'sem perfilagem')}</div>
       <div class="home-pipe-leg"><span><i style="background:#8a5cc2"></i>Azimutados <b>${p.azFeito}</b></span><span><i style="background:#1f63b0"></i>Esperando azimute <b>${p.esperaAz}</b></span><span><i style="background:#1f8a4c"></i>Perfilados esperando topografia <b>${p.esperaTopo}</b></span><span><i style="background:#d6d9e2"></i>Ainda sem perfilagem <b>${p.semPerf}</b></span></div></section>
     <section class="home-card"><h3>Realces</h3>${tabelaRealces ? `<div class="home-tab-rolagem"><table class="home-realces"><thead><tr><th>Realce</th><th class="n">Perf.</th><th class="n">Topo</th><th class="n">Azim.</th><th class="n">Tratados</th><th class="n">Semana</th><th class="n">Arquivos</th></tr></thead><tbody>${tabelaRealces}</tbody></table></div>` : '<div class="trat-vazio">Nenhum realce com leques ainda.</div>'}</section>`;
+}
+
+// ---------- Leques em andamento: próxima ação útil para a equipe (por leque, não só contagem) ----------
+let homeAndTodos = false;
+function lequesEmAndamentoHome(){
+  const escopo = aneisNoEscopoAtual().filter(a=> !a.detonado), ids = new Set(escopo.map(a=>a.id));
+  const furos = checklistFurosNoEscopoAtual(), out = [];
+  const num = f => String(f.numero == null ? '?' : f.numero);
+  const nomes = l => { const t = l.slice().sort((a, b)=> Number(a.numero) - Number(b.numero)).map(f=> 'F' + num(f)); return t.length > 6 ? t.slice(0, 6).join(', ') + ' +' + (t.length - 6) : t.join(', '); };
+  checklistLeques.filter(c=> ids.has(c.anelId) && !c.tratado).forEach(c=>{
+    const u = furos.filter(f=> f.checklistLequeId === c.id && !f.obstruido); if(!u.length) return;
+    const topoSemPerf = u.filter(f=> f.topografado && !f.perfilado), perfSemTopo = u.filter(f=> f.perfilado && !f.topografado);
+    const semAz = u.filter(f=> f.topografado && !furoTemAzimute(f));
+    const iniciou = u.some(f=> f.perfilado || f.topografado);
+    if(!iniciou) return;
+    const acoes = [];
+    if(topoSemPerf.length) acoes.push({ k:'perf', ic:'🟩', txt:`perfilar ${nomes(topoSemPerf)}`, sub:'já topografado' + (topoSemPerf.length > 1 ? 's' : '') });
+    if(perfSemTopo.length) acoes.push({ k:'topo', ic:'🟦', txt:`topografar ${nomes(perfSemTopo)}`, sub:'já perfilado' + (perfSemTopo.length > 1 ? 's' : '') });
+    if(semAz.length) acoes.push({ k:'az', ic:'🟪', txt:`azimutar ${nomes(semAz)}`, sub:'' });
+    if(!acoes.length) return;
+    const a = escopo.find(x=> x.id === c.anelId);
+    out.push({ c, a, acoes, prio: topoSemPerf.length ? 0 : perfSemTopo.length ? 1 : 2, feitos: u.filter(f=> f.perfilado && f.topografado).length, n: u.length });
+  });
+  out.sort((x, y)=> x.prio - y.prio || x.a.nome.localeCompare(y.a.nome) || Number(x.c.numero) - Number(y.c.numero));
+  return out;
+}
+function htmlLequesEmAndamentoHome(){
+  const itens = lequesEmAndamentoHome(), e2 = escHtml, vis = homeAndTodos ? itens : itens.slice(0, 8);
+  const li = vis.map(i=> `<li class="la-${i.acoes[0].k}" onclick="irParaRealceHome('${i.a.id}','checklist')" tabindex="0" onkeydown="if(event.key==='Enter'){ this.click(); }">
+      <div class="la-cab"><b>${e2(codigoLequeCk(i.c))}</b><span>${e2(i.a.nome)}</span><small>${i.feitos}/${i.n} perf. + topo</small></div>
+      ${i.acoes.map(x=> `<div class="la-ac"><span aria-hidden="true">${x.ic}</span><span>${e2(x.txt)}${x.sub ? ` <small>(${x.sub})</small>` : ''}</span></div>`).join('')}</li>`).join('');
+  const mais = itens.length > 8 ? `<button type="button" class="ghost ua-mais" onclick="homeAndTodos=!homeAndTodos;renderHome()">${homeAndTodos ? 'Mostrar só os primeiros' : 'Ver todos (' + itens.length + ')'}</button>` : '';
+  return `<section class="home-card" id="home-andamento"><h3>Leques em andamento <small>próxima ação útil</small></h3>${li ? `<ul class="la-lista">${li}</ul>${mais}` : '<div class="hint">Nenhum leque parado no meio do caminho. 👍</div>'}</section>`;
 }
 
 // ---------- Últimas alterações: o que foi feito no sistema e por quem (vem dos dados já carregados; sem rede) ----------
