@@ -3708,6 +3708,18 @@ body.modo-leitura .lm-ck,body.modo-leitura .lm-novo{pointer-events:none}
 .la-ac{ display:flex; gap:6px; font-size:.9rem; padding:2px 0; overflow-wrap:anywhere; } .la-ac small{ opacity:.65; }
 #home-andamento h3 small{ font-weight:400; opacity:.65; margin-left:6px; }
 
-.la-topo{ display:flex; align-items:center; gap:10px; } .la-topo h3{ flex:1; margin:0; }
+.la-head{ display:flex; align-items:center; gap:10px; } .la-head h3{ flex:1; margin:0; }
 .la-realce{ margin-top:12px; } .la-realce h4{ margin:0 0 6px; font-size:.95rem; } .la-realce h4 small{ font-weight:400; opacity:.65; margin-left:6px; }
 .la-realce .la-lista{ margin-top:0; }
+
+/* Leques em andamento: cartões enxutos */
+.la-lista{ grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); }
+.la-lista li{ display:block; background:var(--surface,#fff); }
+.la-lista li:hover{ box-shadow:0 2px 8px rgba(0,0,0,.12); }
+.la-cab{ display:flex; align-items:baseline; justify-content:space-between; gap:8px; margin-bottom:6px; }
+.la-cab b{ font-size:1.05rem; } .la-cab small{ opacity:.6; font-size:.78rem; }
+.la-ac{ display:flex; align-items:flex-start; gap:8px; padding:3px 0; font-size:.88rem; }
+.la-tag{ flex:0 0 auto; min-width:78px; text-align:center; padding:2px 8px; border-radius:6px; font-size:.72rem; font-weight:700; letter-spacing:.3px; text-transform:uppercase; color:#fff; }
+.la-ac-perf .la-tag{ background:#1f8a4c; } .la-ac-topo .la-tag{ background:#1f63b0; } .la-ac-az .la-tag{ background:#8a5cc2; }
+.la-corpo{ flex:1; min-width:0; overflow-wrap:anywhere; } .la-corpo small{ display:block; opacity:.6; font-size:.76rem; }
+.la-realce h4{ padding-bottom:4px; border-bottom:1px solid var(--line,#ddd); text-transform:none; letter-spacing:0; font-size:.98rem; }

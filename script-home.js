@@ -135,11 +135,19 @@ function renderHome(){
 }
 
 // ---------- Leques em andamento: próxima ação útil para a equipe (por leque, não só contagem) ----------
+// F01, F02, F03, F05 -> "F01–F03, F05" (faixas seguidas ficam curtas, mesmo com 24 furos)
+function faixasFuros(lista){
+  const ns = lista.map(f=> Number(f.numero)).filter(n=> !isNaN(n)).sort((a, b)=> a - b);
+  const p = n=> 'F' + String(n).padStart(2, '0'), runs = [];
+  ns.forEach(n=>{ const u = runs[runs.length - 1]; if(u && n === u[1] + 1) u[1] = n; else if(!u || n !== u[1]) runs.push([n, n]); });
+  const t = runs.map(r=> r[0] === r[1] ? p(r[0]) : r[1] - r[0] === 1 ? p(r[0]) + ', ' + p(r[1]) : p(r[0]) + '–' + p(r[1]));
+  return t.length > 5 ? t.slice(0, 5).join(', ') + ' +' + (t.length - 5) : t.join(', ');
+}
 function lequesEmAndamentoHome(){
   const escopo = aneisNoEscopoAtual().filter(a=> !a.detonado), ids = new Set(escopo.map(a=>a.id));
   const furos = checklistFurosNoEscopoAtual(), out = [];
   const num = f => String(f.numero == null ? '?' : f.numero);
-  const nomes = l => { const t = l.slice().sort((a, b)=> Number(a.numero) - Number(b.numero)).map(f=> 'F' + num(f)); return t.length > 6 ? t.slice(0, 6).join(', ') + ' +' + (t.length - 6) : t.join(', '); };
+  const nomes = l => faixasFuros(l);
   checklistLeques.filter(c=> ids.has(c.anelId) && !c.tratado).forEach(c=>{
     const u = furos.filter(f=> f.checklistLequeId === c.id && !f.obstruido); if(!u.length) return;
     const topoSemPerf = u.filter(f=> f.topografado && !f.perfilado), perfSemTopo = u.filter(f=> f.perfilado && !f.topografado);
@@ -147,9 +155,9 @@ function lequesEmAndamentoHome(){
     const iniciou = u.some(f=> f.perfilado || f.topografado);
     if(!iniciou) return;
     const acoes = [];
-    if(topoSemPerf.length) acoes.push({ k:'perf', ic:'🟩', txt:`perfilar ${nomes(topoSemPerf)}`, sub:'já topografado' + (topoSemPerf.length > 1 ? 's' : '') });
-    if(perfSemTopo.length) acoes.push({ k:'topo', ic:'🟦', txt:`topografar ${nomes(perfSemTopo)}`, sub:'já perfilado' + (perfSemTopo.length > 1 ? 's' : '') });
-    if(semAz.length) acoes.push({ k:'az', ic:'🟪', txt:`azimutar ${nomes(semAz)}`, sub:'' });
+    if(topoSemPerf.length) acoes.push({ k:'perf', verbo:'Perfilar', qtd:topoSemPerf.length, furos:nomes(topoSemPerf), txt:`perfilar ${nomes(topoSemPerf)}`, sub:'já topografado' + (topoSemPerf.length > 1 ? 's' : '') });
+    if(perfSemTopo.length) acoes.push({ k:'topo', verbo:'Topografar', qtd:perfSemTopo.length, furos:nomes(perfSemTopo), txt:`topografar ${nomes(perfSemTopo)}`, sub:'já perfilado' + (perfSemTopo.length > 1 ? 's' : '') });
+    if(semAz.length) acoes.push({ k:'az', verbo:'Azimutar', qtd:semAz.length, furos:nomes(semAz), txt:`azimutar ${nomes(semAz)}`, sub:'' });
     if(!acoes.length) return;
     const a = escopo.find(x=> x.id === c.anelId);
     out.push({ c, a, acoes, prio: topoSemPerf.length ? 0 : perfSemTopo.length ? 1 : 2, feitos: u.filter(f=> f.perfilado && f.topografado).length, n: u.length });
@@ -166,11 +174,11 @@ function lequesEmAndamentoPorRealce(){
 function htmlLequesEmAndamentoHome(){
   const grupos = lequesEmAndamentoPorRealce(), e2 = escHtml;
   const card = i=> `<li class="la-${i.acoes[0].k}" onclick="irParaRealceHome('${i.a.id}','checklist')" tabindex="0" onkeydown="if(event.key==='Enter'){ this.click(); }">
-      <div class="la-cab"><b>${e2(codigoLequeCk(i.c))}</b><small>${i.feitos}/${i.n} perf. + topo</small></div>
-      ${i.acoes.map(x=> `<div class="la-ac"><span aria-hidden="true">${x.ic}</span><span>${e2(x.txt)}${x.sub ? ` <small>(${x.sub})</small>` : ''}</span></div>`).join('')}</li>`;
+      <div class="la-cab"><b>${e2(codigoLequeCk(i.c))}</b><small>${i.n} ${i.n === 1 ? 'furo' : 'furos'} · ${i.feitos} completo${i.feitos === 1 ? '' : 's'}</small></div>
+      ${i.acoes.map(x=> `<div class="la-ac la-ac-${x.k}"><span class="la-tag">${x.verbo}</span><span class="la-corpo"><b>${x.qtd} ${x.qtd === 1 ? 'furo' : 'furos'}</b> · ${e2(x.furos)}${x.sub ? `<small>${x.sub}</small>` : ''}</span></div>`).join('')}</li>`;
   const blocos = grupos.map(g=> `<div class="la-realce"><h4>${e2(g.a.nome)} <small>${g.itens.length} ${g.itens.length === 1 ? 'leque' : 'leques'}</small></h4><ul class="la-lista">${g.itens.map(card).join('')}</ul></div>`).join('');
   const pdf = grupos.length ? `<button type="button" class="ghost la-pdf" onclick="exportarLequesEmAndamentoPDF()" title="PDF com as próximas ações, separado por realce">⬇ PDF</button>` : '';
-  return `<section class="home-card" id="home-andamento"><div class="la-topo"><h3>Leques em andamento <small>próxima ação útil, por realce</small></h3>${pdf}</div>${blocos || '<div class="hint">Nenhum leque parado no meio do caminho. 👍</div>'}</section>`;
+  return `<section class="home-card" id="home-andamento"><div class="la-head"><h3>Leques em andamento <small>próxima ação útil, por realce</small></h3>${pdf}</div>${blocos || '<div class="hint">Nenhum leque parado no meio do caminho. 👍</div>'}</section>`;
 }
 async function exportarLequesEmAndamentoPDF(){
   if(!window.jspdf){ showToast('Biblioteca de PDF ainda carregando, tente novamente em 1s.'); return; }
@@ -188,10 +196,10 @@ async function exportarLequesEmAndamentoPDF(){
     doc.setFontSize(9); doc.setFont(undefined, 'normal'); doc.setTextColor(90); doc.text(`${g.itens.length} ${g.itens.length === 1 ? 'leque' : 'leques'}`, 193, y, { align:'right' }); doc.setTextColor(0); y += 8;
     g.itens.forEach(i=>{
       const linhas = [];
-      i.acoes.forEach(x=> doc.splitTextToSize(`${x.txt}${x.sub ? ' (' + x.sub + ')' : ''}`, 128).forEach((t, k)=> linhas.push({ t, cor:COR[x.k], ini:k === 0 })));
+      i.acoes.forEach(x=> doc.splitTextToSize(`${x.verbo} ${x.qtd} ${x.qtd === 1 ? 'furo' : 'furos'}: ${x.furos}${x.sub ? ' (' + x.sub + ')' : ''}`, 128).forEach((t, k)=> linhas.push({ t, cor:COR[x.k], ini:k === 0 })));
       pagina(linhas.length * 4.8 + 3);
       doc.setFontSize(10); doc.setFont(undefined, 'bold'); doc.text(codigoLequeCk(i.c), 17, y);
-      doc.setFont(undefined, 'normal'); doc.setFontSize(8.5); doc.setTextColor(90); doc.text(`${i.feitos}/${i.n} perf.+topo`, 47, y); doc.setTextColor(0);
+      doc.setFont(undefined, 'normal'); doc.setFontSize(8.5); doc.setTextColor(90); doc.text(`${i.n} furos`, 47, y); doc.setTextColor(0);
       doc.setFontSize(9.5);
       linhas.forEach(l=>{ if(l.ini){ doc.setFillColor(...l.cor); doc.rect(70, y - 2.6, 2.6, 2.6, 'F'); } doc.text(l.t, 75, y); y += 4.8; });
       doc.setDrawColor(225); doc.line(15, y - 2.2, 195, y - 2.2); y += 1.4;
