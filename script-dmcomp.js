@@ -2,7 +2,7 @@
 // Página independente: lê dois arquivos Datamine (.dm), casa os furos pelo ID e mostra profundidade e desvio 2D final.
 // Não mexe em nenhuma tabela nem dado do sistema; tudo fica só na memória da tela.
 
-const DMC = { plan: null, real: null, campoId: {}, ordem: 'furo', tol: '' };
+var DMC = { plan: null, real: null, campoId: {}, ordem: 'furo', tol: '' };
 
 // ---- leitor de .dm (Datamine, palavras de 8 bytes; páginas de 512 palavras) ----
 // Cabeçalho (página 1): palavra 25 = nº de palavras por registro, 26 = nº de páginas, 27 = registros na última página;

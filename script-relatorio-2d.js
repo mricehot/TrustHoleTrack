@@ -336,13 +336,13 @@ async function dlRender(){
     ${r2dTabelaFuros(fs, 'data-dl-campo')}
     </div>
     <input type="file" id="dl-arq" accept="image/*" hidden><input type="file" id="dl-dm" accept=".dm" multiple hidden><input type="file" id="dl-csv" accept=".csv,.txt,text/csv,text/plain" hidden>
-    <div class="modal-actions"><button class="ghost" id="dl-fechar">Fechar</button><button class="ghost" id="dl-puxar-dm" title="escolha os dois arquivos .dm (planejado e real): preenche executado e desvio 2D final de cada furo do leque">⬆ Trazer do DM</button><button class="ghost" id="dl-puxar-csv" title="preenche o executado (metragem real e, se houver coluna desvio, o desvio) a partir de um CSV: furo;metragem[;desvio] ou leque;furo;metragem[;desvio]">⬆ Puxar executado (CSV)</button><button class="ghost dl-salvar" id="dl-salvar" title="guarda o que já foi preenchido, sem marcar o leque como tratado">Salvar parcial</button>${c.tratado ? '' : '<button class="steel" id="dl-tratar">Marcar como tratado</button>'}</div>
+    <div class="modal-actions"><button class="ghost" id="dl-fechar">Fechar</button><button class="ghost" id="dl-puxar-dm" title="usa os dois .dm já carregados na aba Comparar DM (se ainda não houver, pede os arquivos): preenche executado e desvio 2D final de cada furo do leque">⬆ Trazer do DM</button><button class="ghost" id="dl-puxar-csv" title="preenche o executado (metragem real e, se houver coluna desvio, o desvio) a partir de um CSV: furo;metragem[;desvio] ou leque;furo;metragem[;desvio]">⬆ Puxar executado (CSV)</button><button class="ghost dl-salvar" id="dl-salvar" title="guarda o que já foi preenchido, sem marcar o leque como tratado">Salvar parcial</button>${c.tratado ? '' : '<button class="steel" id="dl-tratar">Marcar como tratado</button>'}</div>
   </div></div>`;
 }
 document.addEventListener('click', async ev=>{
   const t = ev.target; if(!dlEstado || !t.closest) return;
   if(t.id === 'modal-overlay' || t.id === 'dl-fechar') return dlFechar();
-  if(t.id === 'dl-puxar-dm'){ const inp = el('dl-dm'); inp.value = ''; inp.click(); return; }
+  if(t.id === 'dl-puxar-dm'){ if(typeof DMC !== 'undefined' && DMC.plan && DMC.real){ await dlImportarDM(null, dlEstado.id); return dlRender(); } const inp = el('dl-dm'); inp.value = ''; inp.click(); return; }
   if(t.id === 'dl-puxar-csv'){ const inp = el('dl-csv'); inp.value = ''; inp.click(); return; }
   if(t.id === 'dl-salvar'){ const n = dlContarPreenchidos(); if(document.activeElement && document.activeElement.blur) document.activeElement.blur(); dlFechar(); showToast(n ? `Dados parciais salvos (${n} ${n === 1 ? 'campo preenchido' : 'campos preenchidos'}). O leque continua como está.` : 'Nada preenchido ainda.', { tipo: n ? 'ok' : 'aviso' }); return; }
   if(t.id === 'dl-tratar'){ const id = dlEstado.id; dlFechar(); return marcarLequeTratado(id); }
@@ -418,12 +418,12 @@ function dlImportarExecutadoCSV(texto, lequeId){
 async function dlImportarDM(files, lequeId){
   const c = checklistLeques.find(x=> x.id === lequeId); if(!c) return;
   if(typeof dmLer !== 'function'){ showToast('Leitor de DM não carregado, atualize a página.', { tipo:'erro' }); return; }
-  if(files.length !== 2){ showToast('Escolha os dois arquivos juntos: o planejado e o real (.dm).', { tipo:'aviso' }); return; }
-  let [fp, fr] = files; const ehPlan = f=> /plan|proj/i.test(f.name), ehReal = f=> /real|exec|lev/i.test(f.name);
-  if(ehReal(fp) && !ehReal(fr) || ehPlan(fr) && !ehPlan(fp)) [fp, fr] = [fr, fp];
+  if(files && files.length !== 2){ showToast('Escolha os dois arquivos juntos: o planejado e o real (.dm).', { tipo:'aviso' }); return; }
+  let fp, fr; if(files) [fp, fr] = files; const ehPlan = f=> /plan|proj/i.test(f.name), ehReal = f=> /real|exec|lev/i.test(f.name);
+  if(files && (ehReal(fp) && !ehReal(fr) || ehPlan(fr) && !ehPlan(fp))) [fp, fr] = [fr, fp];
   try{
-    const ap = dmLer(await fp.arrayBuffer()), ar = dmLer(await fr.arrayBuffer());
-    const mp = dmFuros(ap, dmCampoIdPadrao(ap.campos)), mr = dmFuros(ar, dmCampoIdPadrao(ar.campos));
+    const ap = files ? dmLer(await fp.arrayBuffer()) : DMC.plan, ar = files ? dmLer(await fr.arrayBuffer()) : DMC.real;
+    const mp = dmFuros(ap, files ? dmCampoIdPadrao(ap.campos) : DMC.campoId.plan), mr = dmFuros(ar, files ? dmCampoIdPadrao(ar.campos) : DMC.campoId.real);
     const numDe = id=>{ const m = String(id).toUpperCase().match(/F0*(\d+)\s*$/) || String(id).match(/(\d+)\s*$/); return m ? parseInt(m[1], 10) : null; };
     const lqDe = id=>{ const m = String(id).toUpperCase().match(/^([A-Z]+0*\d+)[-_. :/]*F/); return m ? m[1].replace(/0+(\d)/, '$1') : null; };
     const cod = String(codigoLequeCk(c)).toUpperCase().replace(/\s+/g, '').replace(/0+(\d)/, '$1');
