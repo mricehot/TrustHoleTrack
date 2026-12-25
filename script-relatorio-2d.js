@@ -335,13 +335,14 @@ async function dlRender(){
     ${r2dBlocoImagem(st.url, cod, cava, 'data-dl-anexar', 'data-dl-remover')}
     ${r2dTabelaFuros(fs, 'data-dl-campo')}
     </div>
-    <input type="file" id="dl-arq" accept="image/*" hidden><input type="file" id="dl-csv" accept=".csv,.txt,text/csv,text/plain" hidden>
-    <div class="modal-actions"><button class="ghost" id="dl-fechar">Fechar</button><button class="ghost" id="dl-puxar-csv" title="preenche o executado (metragem real e, se houver coluna desvio, o desvio) a partir de um CSV: furo;metragem[;desvio] ou leque;furo;metragem[;desvio]">⬆ Puxar executado (CSV)</button><button class="ghost dl-salvar" id="dl-salvar" title="guarda o que já foi preenchido, sem marcar o leque como tratado">Salvar parcial</button>${c.tratado ? '' : '<button class="steel" id="dl-tratar">Marcar como tratado</button>'}</div>
+    <input type="file" id="dl-arq" accept="image/*" hidden><input type="file" id="dl-dm" accept=".dm" multiple hidden><input type="file" id="dl-csv" accept=".csv,.txt,text/csv,text/plain" hidden>
+    <div class="modal-actions"><button class="ghost" id="dl-fechar">Fechar</button><button class="ghost" id="dl-puxar-dm" title="escolha os dois arquivos .dm (planejado e real): preenche executado e desvio 2D final de cada furo do leque">⬆ Trazer do DM</button><button class="ghost" id="dl-puxar-csv" title="preenche o executado (metragem real e, se houver coluna desvio, o desvio) a partir de um CSV: furo;metragem[;desvio] ou leque;furo;metragem[;desvio]">⬆ Puxar executado (CSV)</button><button class="ghost dl-salvar" id="dl-salvar" title="guarda o que já foi preenchido, sem marcar o leque como tratado">Salvar parcial</button>${c.tratado ? '' : '<button class="steel" id="dl-tratar">Marcar como tratado</button>'}</div>
   </div></div>`;
 }
 document.addEventListener('click', async ev=>{
   const t = ev.target; if(!dlEstado || !t.closest) return;
   if(t.id === 'modal-overlay' || t.id === 'dl-fechar') return dlFechar();
+  if(t.id === 'dl-puxar-dm'){ const inp = el('dl-dm'); inp.value = ''; inp.click(); return; }
   if(t.id === 'dl-puxar-csv'){ const inp = el('dl-csv'); inp.value = ''; inp.click(); return; }
   if(t.id === 'dl-salvar'){ const n = dlContarPreenchidos(); if(document.activeElement && document.activeElement.blur) document.activeElement.blur(); dlFechar(); showToast(n ? `Dados parciais salvos (${n} ${n === 1 ? 'campo preenchido' : 'campos preenchidos'}). O leque continua como está.` : 'Nada preenchido ainda.', { tipo: n ? 'ok' : 'aviso' }); return; }
   if(t.id === 'dl-tratar'){ const id = dlEstado.id; dlFechar(); return marcarLequeTratado(id); }
@@ -364,6 +365,7 @@ document.addEventListener('change', async ev=>{
     catch(e){ showToast(e.message || 'Não consegui anexar a imagem.', { tipo:'erro' }); }
     return dlRender();
   }
+  if(t.id === 'dl-dm' && t.files && t.files.length){ await dlImportarDM(Array.from(t.files), dlEstado.id); return dlRender(); }
   if(t.id === 'dl-csv' && t.files && t.files[0]){ const txt = await t.files[0].text(); dlImportarExecutadoCSV(txt); return dlRender(); }
   const campo = t.dataset && t.dataset.dlCampo; if(campo) r2dSalvarCampoFuro(t, campo);
 });
@@ -409,6 +411,35 @@ function dlImportarExecutadoCSV(texto, lequeId){
   const extra = (semFuro.length ? ` ${semFuro.length} sem furo correspondente (${semFuro.slice(0, 3).join(', ')}${semFuro.length > 3 ? '…' : ''}).` : '') + (invalidas.length ? ` ${invalidas.length} linha(s) ignorada(s).` : '');
   const msgOk = ()=> `Executado preenchido em ${aplic.length} ${aplic.length === 1 ? 'furo' : 'furos'}` + (aplicDesv.length ? ` e desvio em ${aplicDesv.length}.` : '. Falta só o desvio.') + extra;
   showToast(aplic.length ? msgOk() : 'Nenhum furo preenchido. Use colunas: furo;metragem (ou leque;furo;metragem), e opcionalmente desvio.' + extra, { tipo: aplic.length ? 'ok' : 'aviso' });
+}
+
+// Traz do Datamine (.dm planejado + .dm real) o executado (profundidade real) e o desvio 2D final (cm) de cada furo do leque.
+// Usa o leitor da aba "Comparar DM" (script-dmcomp.js). Furos casam pelo número (F10, F010, LQ13-F10…).
+async function dlImportarDM(files, lequeId){
+  const c = checklistLeques.find(x=> x.id === lequeId); if(!c) return;
+  if(typeof dmLer !== 'function'){ showToast('Leitor de DM não carregado, atualize a página.', { tipo:'erro' }); return; }
+  if(files.length !== 2){ showToast('Escolha os dois arquivos juntos: o planejado e o real (.dm).', { tipo:'aviso' }); return; }
+  let [fp, fr] = files; const ehPlan = f=> /plan|proj/i.test(f.name), ehReal = f=> /real|exec|lev/i.test(f.name);
+  if(ehReal(fp) && !ehReal(fr) || ehPlan(fr) && !ehPlan(fp)) [fp, fr] = [fr, fp];
+  try{
+    const ap = dmLer(await fp.arrayBuffer()), ar = dmLer(await fr.arrayBuffer());
+    const mp = dmFuros(ap, dmCampoIdPadrao(ap.campos)), mr = dmFuros(ar, dmCampoIdPadrao(ar.campos));
+    const numDe = id=>{ const m = String(id).toUpperCase().match(/F0*(\d+)\s*$/) || String(id).match(/(\d+)\s*$/); return m ? parseInt(m[1], 10) : null; };
+    const lqDe = id=>{ const m = String(id).toUpperCase().match(/^([A-Z]+0*\d+)[-_. :/]*F/); return m ? m[1].replace(/0+(\d)/, '$1') : null; };
+    const cod = String(codigoLequeCk(c)).toUpperCase().replace(/\s+/g, '').replace(/0+(\d)/, '$1');
+    const furos = checklistFurosDoLequeTodos(c.id), aplic = [], sem = [];
+    const mapaR = new Map(); mr.forEach(r=>{ const l = lqDe(r.id); if(l && l !== cod) return; mapaR.set(numDe(r.id), r); });
+    const mapaP = new Map(); mp.forEach(p=>{ const l = lqDe(p.id); if(l && l !== cod) return; mapaP.set(numDe(p.id), p); });
+    furos.forEach(f=>{
+      const n = parseInt(String(f.numero).replace(/\D+/g, ''), 10), p = mapaP.get(n), r = mapaR.get(n);
+      if(!p || !r || p.x1 == null || r.x1 == null){ if(p || r) sem.push(f.numero); return; }
+      const reg = { id:f.id }, cm = Math.round(Math.hypot(r.x1 - p.x1, r.y1 - p.y1) * 1000) / 10;
+      if(r.prof != null){ f.metragem = Math.round(r.prof * 100) / 100; reg.metragem = f.metragem; }
+      f.desvioCm = cm; reg.desvio_cm = cm; enfileirar('checklist_furos', 'update', reg); aplic.push(f.numero);
+    });
+    salvarChecklistFurosLocal();
+    showToast(aplic.length ? `Do DM: executado e desvio em ${aplic.length} ${aplic.length === 1 ? 'furo' : 'furos'}.` + (sem.length ? ` Sem par nos dois arquivos: ${sem.slice(0, 5).join(', ')}.` : '') : 'Nenhum furo deste leque foi encontrado nos arquivos (confira o número do furo, ex.: F10).', { tipo: aplic.length ? 'ok' : 'aviso' });
+  }catch(e){ showToast('Não consegui ler o DM: ' + e.message, { tipo:'erro' }); }
 }
 
 async function gerarRelatorio2DPDF(){
