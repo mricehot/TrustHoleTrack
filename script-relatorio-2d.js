@@ -208,6 +208,13 @@ async function abrirRelatorio2D(anelId){
   const a = aneis.find(x=>x.id === (anelId || anelAtivoId)); if(!a){ showToast('Nenhum realce ativo.'); return; }
   const lista = r2dLequesDoRealce(a.id).filter(e=>e.tratado);
   if(!lista.length){ showToast('Esse realce ainda não tem leques tratados.', { tipo:'aviso' }); return; }
+  // Realce com leques ainda não tratados: o relatório sai PARCIAL (só os tratados). Pergunta antes de abrir.
+  const todos = r2dLequesDoRealce(a.id), faltam = todos.length - lista.length;
+  if(faltam > 0){
+    const nomesFalta = todos.filter(e=> !e.tratado).map(e=> codigoLequeCk(e.c)).slice(0, 6).join(', ') + (faltam > 6 ? '…' : '');
+    const ok = await confirmDialog(`Este será um relatório PARCIAL: só ${lista.length} de ${todos.length} leques do realce ${a.nome} estão tratados. Ficam de fora ${faltam} (${nomesFalta}). É isso mesmo que você quer gerar?`, 'Sim, relatório parcial');
+    if(!ok) return;
+  }
   r2dEstado = { anelId: a.id, incluir: new Set((lista.filter(e=>!r2dJaExportado(e.c)).length ? lista.filter(e=>!r2dJaExportado(e.c)) : lista).map(e=>e.c.id)), aberto: null, urls: {}, coord: (()=>{ try{ return bcLerCfg(a.id).coordRel === true; }catch(e){ return false; } })(), projeto: (()=>{ try{ return localStorage.getItem('r2d_projeto') || ''; }catch(e){ return ''; } })() };
   await r2dRender(); r2dSincronizarNuvem(true);
 }
