@@ -371,7 +371,7 @@ function dlImportarExecutadoCSV(texto, lequeId){
   linhas.forEach(l=>{
     const q = sep(l), lower = q.map(t=> t.toLowerCase().replace(/[^a-z]/g, ''));
     if(!cab && !aplic.length && q.some(t=> /[A-Za-z]{3,}/.test(t)) && !q.some((t, k)=> k === q.length - 1 && num(t) != null && /\d/.test(t) && q.length < 2)){
-      const o = {}; lower.forEach((n, k)=>{ if(/^desv/.test(n)){ o.desv = k; o.desvM = /m$/.test(n) && !/cm$/.test(n) && !/mm$/.test(n); } else if(/^(leque|lq|sl|fan|ring|anel)/.test(n)) o.leque = k; else if(/^(furo|hole|numero|num|id|nome)/.test(n)) o.furo = k; else if(/(prof|metrag|real|exec|compr|length|depth|total)/.test(n) || n === 'm') o.met = k; });
+      const o = {}; lower.forEach((n, k)=>{ if(/^desv/.test(n)){ o.desv = k; o.desvM = /m$/.test(n) && !/cm$/.test(n) && !/mm$/.test(n); } else if(/^(leque|lq|sl|fan|ring|anel)/.test(n)) o.leque = k; else if(/^(furo|hole|bhid|numero|num|id|nome)/.test(n)) o.furo = k; else if(/(prof|metrag|real|exec|compr|length|depth|total)/.test(n) || n === 'm' || n === 'to' || n === 'tom' || /^(final|fim|eoh)/.test(n)) o.met = k; });
       if(o.met != null || o.furo != null){ cab = o; return; }
     }
     let lq = null, fr = null, met = null;
