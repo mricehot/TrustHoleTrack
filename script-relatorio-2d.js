@@ -325,7 +325,7 @@ async function dlRender(){
     ${r2dTabelaFuros(fs, 'data-dl-campo')}
     </div>
     <input type="file" id="dl-arq" accept="image/*" hidden><input type="file" id="dl-csv" accept=".csv,.txt,text/csv,text/plain" hidden>
-    <div class="modal-actions"><button class="ghost" id="dl-fechar">Fechar</button><button class="ghost" id="dl-puxar-csv" title="preenche o executado (metragem real) de cada furo a partir de um CSV: furo;metragem ou leque;furo;metragem">⬆ Puxar executado (CSV)</button><button class="ghost dl-salvar" id="dl-salvar" title="guarda o que já foi preenchido, sem marcar o leque como tratado">Salvar parcial</button>${c.tratado ? '' : '<button class="steel" id="dl-tratar">Marcar como tratado</button>'}</div>
+    <div class="modal-actions"><button class="ghost" id="dl-fechar">Fechar</button><button class="ghost" id="dl-puxar-csv" title="preenche o executado (metragem real e, se houver coluna desvio, o desvio) a partir de um CSV: furo;metragem[;desvio] ou leque;furo;metragem[;desvio]">⬆ Puxar executado (CSV)</button><button class="ghost dl-salvar" id="dl-salvar" title="guarda o que já foi preenchido, sem marcar o leque como tratado">Salvar parcial</button>${c.tratado ? '' : '<button class="steel" id="dl-tratar">Marcar como tratado</button>'}</div>
   </div></div>`;
 }
 document.addEventListener('click', async ev=>{
@@ -357,7 +357,7 @@ document.addEventListener('change', async ev=>{
   const campo = t.dataset && t.dataset.dlCampo; if(campo) r2dSalvarCampoFuro(t, campo);
 });
 
-// Lê um CSV com a metragem executada (real) de cada furo e grava em "Exec." — o desvio continua para preencher à mão.
+// Lê um CSV com a metragem executada (real) de cada furo e grava em "Exec." — se houver coluna DESVIO, ele vem junto; senão continua para preencher à mão.
 // Aceita: "furo;metragem" (vale para o leque aberto) · "leque;furo;metragem" · "LQ13-F01;metragem" · com ou sem cabeçalho; separador ; , tab ou espaço.
 function dlImportarExecutadoCSV(texto, lequeId){
   const alvoId = lequeId || (dlEstado && dlEstado.id); if(!alvoId) return;
@@ -367,11 +367,11 @@ function dlImportarExecutadoCSV(texto, lequeId){
   const num = t=>{ const v = parseFloat(String(t).trim().replace(/\./g, (m, i, str)=> (str.includes(',') ? '' : '.')).replace(',', '.')); return isNaN(v) ? null : v; };
   const linhas = String(texto || '').replace(/^\uFEFF/, '').split(/\r?\n/).map(l=> l.trim()).filter(Boolean);
   const sep = l=> (l.includes(';') ? l.split(';') : l.includes('\t') ? l.split('\t') : l.split(',').length >= 2 && !/^[^,]*\d,\d+$/.test(l) ? l.split(',') : l.split(/\s+/)).map(x=> x.trim().replace(/^"|"$/g, ''));
-  let cab = null; const aplic = [], semFuro = [], invalidas = [];
+  let cab = null; const aplic = [], semFuro = [], invalidas = [], aplicDesv = [];
   linhas.forEach(l=>{
     const q = sep(l), lower = q.map(t=> t.toLowerCase().replace(/[^a-z]/g, ''));
     if(!cab && !aplic.length && q.some(t=> /[A-Za-z]{3,}/.test(t)) && !q.some((t, k)=> k === q.length - 1 && num(t) != null && /\d/.test(t) && q.length < 2)){
-      const o = {}; lower.forEach((n, k)=>{ if(/^(leque|lq|sl|fan|ring|anel)/.test(n)) o.leque = k; else if(/^(furo|hole|numero|num|id|nome)/.test(n)) o.furo = k; else if(/(prof|metrag|real|exec|compr|length|depth|total)/.test(n) || n === 'm') o.met = k; });
+      const o = {}; lower.forEach((n, k)=>{ if(/^desv/.test(n)){ o.desv = k; o.desvM = /m$/.test(n) && !/cm$/.test(n) && !/mm$/.test(n); } else if(/^(leque|lq|sl|fan|ring|anel)/.test(n)) o.leque = k; else if(/^(furo|hole|numero|num|id|nome)/.test(n)) o.furo = k; else if(/(prof|metrag|real|exec|compr|length|depth|total)/.test(n) || n === 'm') o.met = k; });
       if(o.met != null || o.furo != null){ cab = o; return; }
     }
     let lq = null, fr = null, met = null;
@@ -387,11 +387,15 @@ function dlImportarExecutadoCSV(texto, lequeId){
     const f = checklistFurosDoLequeTodos(alvo.id).find(x=> parseInt(x.numero, 10) === parseInt(m[2], 10) && String(x.numero).replace(/\d+/g, '') === '') || checklistFurosDoLequeTodos(alvo.id).find(x=> String(x.numero).replace(/^\D+/, '').replace(/^0+/, '') === String(parseInt(m[2], 10)));
     if(!f){ semFuro.push(codigoLequeCk(alvo) + ' F' + m[2]); return; }
     if(met < 0 || met > 500){ invalidas.push(l.slice(0, 40)); return; }
-    f.metragem = Math.round(met * 100) / 100; enfileirar('checklist_furos', 'update', { id:f.id, metragem:f.metragem }); aplic.push(f.id);
+    const reg = { id:f.id, metragem:Math.round(met * 100) / 100 }; f.metragem = reg.metragem; aplic.push(f.id);
+    // Se o CSV trouxer a coluna DESVIO, já entra junto (em cm; "desvio_m"/"desvio (m)" é convertido de metros).
+    if(cab && cab.desv != null){ const dv = num(q[cab.desv]); if(dv != null){ const cm = Math.round(dv * (cab.desvM ? 100 : 1) * 100) / 100; f.desvioCm = cm; reg.desvio_cm = cm; aplicDesv.push(f.id); } }
+    enfileirar('checklist_furos', 'update', reg);
   });
   salvarChecklistFurosLocal();
   const extra = (semFuro.length ? ` ${semFuro.length} sem furo correspondente (${semFuro.slice(0, 3).join(', ')}${semFuro.length > 3 ? '…' : ''}).` : '') + (invalidas.length ? ` ${invalidas.length} linha(s) ignorada(s).` : '');
-  showToast(aplic.length ? `Executado preenchido em ${aplic.length} ${aplic.length === 1 ? 'furo' : 'furos'}. Falta só o desvio.${extra}` : 'Nenhum furo preenchido. Use colunas: furo;metragem (ou leque;furo;metragem).' + extra, { tipo: aplic.length ? 'ok' : 'aviso' });
+  const msgOk = ()=> `Executado preenchido em ${aplic.length} ${aplic.length === 1 ? 'furo' : 'furos'}` + (aplicDesv.length ? ` e desvio em ${aplicDesv.length}.` : '. Falta só o desvio.') + extra;
+  showToast(aplic.length ? msgOk() : 'Nenhum furo preenchido. Use colunas: furo;metragem (ou leque;furo;metragem), e opcionalmente desvio.' + extra, { tipo: aplic.length ? 'ok' : 'aviso' });
 }
 
 async function gerarRelatorio2DPDF(){
