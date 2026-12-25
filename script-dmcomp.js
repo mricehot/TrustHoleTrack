@@ -78,13 +78,14 @@ function dmFurosIntervalos(arq, campoId, tr){
     const id = String(r[campoId] == null ? '' : r[campoId]).trim(); if(!id) return;
     if(!mapa.has(id)) mapa.set(id, []); mapa.get(id).push(r);
   });
+  // X/Y/Z de cada registro é o PONTO MÉDIO do intervalo; início/fim = médio -/+ metade do trecho na direção azimute A0 / mergulho B0
+  const ponta = (r, s)=>{ const l = (r.TO - r.FROM) / 2 * s, az = (r.A0 || 0) * rad, dip = (r.B0 || 0) * rad, h = l * Math.cos(dip);
+    return [r[cx] + h * Math.sin(az), r[cy] + h * Math.cos(az), (r[cz] == null ? 0 : r[cz]) - l * Math.sin(dip)]; };
   const out = new Map();
   mapa.forEach((rs, id)=>{
     rs.sort((a, b)=> a.FROM - b.FROM);
-    const a = rs[0], u = rs[rs.length - 1], len = u.TO - u.FROM, az = (u.A0 || 0) * rad, dip = (u.B0 || 0) * rad;
-    const h = len * Math.cos(dip);
-    out.set(dmChave(id), { id, pts:rs.length, x0:a.X == null ? a[cx] : a[cx], y0:a[cy], z0:a[cz] == null ? 0 : a[cz],
-      x1:u[cx] + h * Math.sin(az), y1:u[cy] + h * Math.cos(az), z1:(u[cz] == null ? 0 : u[cz]) - len * Math.sin(dip), prof:u.TO, az:u.A0, dip:u.B0 });
+    const a = ponta(rs[0], -1), u = rs[rs.length - 1], b = ponta(u, 1);
+    out.set(dmChave(id), { id, pts:rs.length, x0:a[0], y0:a[1], z0:a[2], x1:b[0], y1:b[1], z1:b[2], prof:u.TO });
   });
   return out;
 }
