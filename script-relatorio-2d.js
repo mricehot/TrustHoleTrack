@@ -206,16 +206,20 @@ function r2dSalvarRevs(anelId, revs){
 }
 async function abrirRelatorio2D(anelId){
   const a = aneis.find(x=>x.id === (anelId || anelAtivoId)); if(!a){ showToast('Nenhum realce ativo.'); return; }
-  const lista = r2dLequesDoRealce(a.id).filter(e=>e.tratado);
-  if(!lista.length){ showToast('Esse realce ainda não tem leques tratados.', { tipo:'aviso' }); return; }
-  // Realce com leques ainda não tratados: o relatório sai PARCIAL (só os tratados). Pergunta antes de abrir.
-  const todos = r2dLequesDoRealce(a.id), faltam = todos.length - lista.length;
+  const todos = r2dLequesDoRealce(a.id), lista = todos.filter(e=>e.tratado), faltam = todos.length - lista.length;
+  if(!todos.length){ showToast('Esse realce ainda não tem leques.', { tipo:'aviso' }); return; }
+  // Realce com leques ainda não tratados: o relatório sai PARCIAL. Pergunta antes de abrir; os não tratados ficam disponíveis para marcar.
+  let parcial = false;
   if(faltam > 0){
     const nomesFalta = todos.filter(e=> !e.tratado).map(e=> codigoLequeCk(e.c)).slice(0, 6).join(', ') + (faltam > 6 ? '…' : '');
-    const ok = await confirmDialog(`Este será um relatório PARCIAL: só ${lista.length} de ${todos.length} leques do realce ${a.nome} estão tratados. Ficam de fora ${faltam} (${nomesFalta}). É isso mesmo que você quer gerar?`, 'Sim, relatório parcial');
+    const ok = await confirmDialog(lista.length
+      ? `Este será um relatório PARCIAL: só ${lista.length} de ${todos.length} leques do realce ${a.nome} estão tratados. Os outros ${faltam} (${nomesFalta}) ainda não foram tratados, mas poderão ser marcados no relatório. É isso mesmo?`
+      : `Nenhum leque do realce ${a.nome} foi tratado ainda. Deseja gerar um relatório PARCIAL com os ${faltam} leques ainda não tratados (${nomesFalta})? É isso mesmo?`, 'Sim, relatório parcial');
     if(!ok) return;
+    parcial = true;
   }
-  r2dEstado = { anelId: a.id, incluir: new Set((lista.filter(e=>!r2dJaExportado(e.c)).length ? lista.filter(e=>!r2dJaExportado(e.c)) : lista).map(e=>e.c.id)), aberto: null, urls: {}, coord: (()=>{ try{ return bcLerCfg(a.id).coordRel === true; }catch(e){ return false; } })(), projeto: (()=>{ try{ return localStorage.getItem('r2d_projeto') || ''; }catch(e){ return ''; } })() };
+  const base = lista.length ? lista : todos, inicial = base.filter(e=>!r2dJaExportado(e.c)).length ? base.filter(e=>!r2dJaExportado(e.c)) : base;
+  r2dEstado = { anelId: a.id, parcial, incluir: new Set(inicial.map(e=>e.c.id)), aberto: null, urls: {}, coord: (()=>{ try{ return bcLerCfg(a.id).coordRel === true; }catch(e){ return false; } })(), projeto: (()=>{ try{ return localStorage.getItem('r2d_projeto') || ''; }catch(e){ return ''; } })() };
   await r2dRender(); r2dSincronizarNuvem(true);
 }
 
@@ -225,7 +229,7 @@ async function r2dUrl(chave){
 }
 
 async function r2dRender(){
-  const st = r2dEstado; if(!st) return; const a = aneis.find(x=>x.id === st.anelId); const lista = r2dLequesDoRealce(a.id).filter(e=>e.tratado).sort((x, y)=> r2dJaExportado(x.c) - r2dJaExportado(y.c)); // só os tratados entram; os novos primeiro
+  const st = r2dEstado; if(!st) return; const a = aneis.find(x=>x.id === st.anelId); const lista = r2dLequesDoRealce(a.id).filter(e=> e.tratado || st.parcial).sort((x, y)=> (!!y.tratado - !!x.tratado) || (r2dJaExportado(x.c) - r2dJaExportado(y.c))); // só os tratados entram; os novos primeiro
   const geral = await r2dUrl('geral:' + a.id), geralReg = await r2dImg('get', 'geral:' + a.id), geralUsada = geralReg && geralReg.usadaEm ? fmtDataBR(geralReg.usadaEm) : '';
   const nNovos = lista.filter(e=>!r2dJaExportado(e.c)).length;
   const linhas = [];
@@ -234,7 +238,7 @@ async function r2dRender(){
     linhas.push(`<div class="r2d-leque ${aberto ? 'aberto' : ''}">
       <div class="r2d-l1">
         <label class="r2d-inc"><input type="checkbox" data-r2d-inc="${id}" ${st.incluir.has(id) ? 'checked' : ''}><b class="r2d-cod">${escHtml(cod)}</b></label>
-        <span class="r2d-sit ok">tratado${e.c.tratadoEm ? ' ' + fmtDataBR(e.c.tratadoEm) : ''}</span>${r2dJaExportado(e.c) ? `<span class="r2d-exp" title="já saiu em um relatório 2D">📄 exportado ${fmtDataBR(r2dExportados()[e.c.id].em)}</span>` : '<span class="r2d-novo">novo</span>'}
+        ${e.tratado ? `<span class="r2d-sit ok">tratado${e.c.tratadoEm ? ' ' + fmtDataBR(e.c.tratadoEm) : ''}</span>` : '<span class="r2d-sit" style="background:#fdecea;color:#b23511;">não tratado (parcial)</span>'}${r2dJaExportado(e.c) ? `<span class="r2d-exp" title="já saiu em um relatório 2D">📄 exportado ${fmtDataBR(r2dExportados()[e.c.id].em)}</span>` : '<span class="r2d-novo">novo</span>'}
         <span class="r2d-img-st">${url ? '🖼 imagem ✓' : 'sem imagem'}</span>
         <button type="button" class="ghost" data-r2d-abrir="${id}" aria-expanded="${aberto}">${aberto ? 'Fechar ▲' : 'Imagem e tabela ▼'}</button>
       </div>
@@ -271,8 +275,8 @@ async function r2dRender(){
 document.addEventListener('click', async ev=>{
   const t = ev.target; if(!r2dEstado || !t.closest || !t.closest('.r2d-box') && t.id !== 'modal-overlay') return;
   if(t.id === 'modal-overlay' || t.id === 'r2d-fechar'){ Object.values(r2dEstado.urls).forEach(u=> u && URL.revokeObjectURL(u)); r2dEstado = null; el('modal-root').innerHTML = ''; return; }
-  if(t.id === 'r2d-novos'){ r2dEstado.incluir = new Set(r2dLequesDoRealce(r2dEstado.anelId).filter(e=>e.tratado && !r2dJaExportado(e.c)).map(e=>e.c.id)); return r2dRender(); }
-  if(t.id === 'r2d-todos' || t.id === 'r2d-nenhum'){ r2dEstado.incluir = t.id === 'r2d-todos' ? new Set(r2dLequesDoRealce(r2dEstado.anelId).filter(e=>e.tratado).map(e=>e.c.id)) : new Set(); return r2dRender(); }
+  if(t.id === 'r2d-novos'){ r2dEstado.incluir = new Set(r2dLequesDoRealce(r2dEstado.anelId).filter(e=>(e.tratado || r2dEstado.parcial) && !r2dJaExportado(e.c)).map(e=>e.c.id)); return r2dRender(); }
+  if(t.id === 'r2d-todos' || t.id === 'r2d-nenhum'){ r2dEstado.incluir = t.id === 'r2d-todos' ? new Set(r2dLequesDoRealce(r2dEstado.anelId).filter(e=>e.tratado || r2dEstado.parcial).map(e=>e.c.id)) : new Set(); return r2dRender(); }
   if(t.id === 'r2d-pdf'){ return gerarRelatorio2DPDF(); }
   if(t.id === 'r2d-rev-add'){ const revs = r2dLerRevs(r2dEstado.anelId); revs.push({ rev:'REV' + String(revs.length).padStart(2, '0'), data:'', desc:'' }); r2dSalvarRevs(r2dEstado.anelId, revs); return r2dRender(); }
   const rd = t.closest('[data-r2d-revdel]'); if(rd){ const revs = r2dLerRevs(r2dEstado.anelId); revs.splice(+rd.dataset.r2dRevdel, 1); r2dSalvarRevs(r2dEstado.anelId, revs); return r2dRender(); }
@@ -299,7 +303,7 @@ document.addEventListener('change', async ev=>{
   }
   const inc = t.closest && t.closest('[data-r2d-inc]');
   if(inc){ const id = inc.dataset.r2dInc; if(inc.checked) r2dEstado.incluir.add(id); else r2dEstado.incluir.delete(id);
-    const n = r2dLequesDoRealce(r2dEstado.anelId).filter(e=>e.tratado).length, c = el('r2d-cont'); if(c) c.textContent = `(${r2dEstado.incluir.size} de ${n} no relatório)`; return; }
+    const n = r2dLequesDoRealce(r2dEstado.anelId).filter(e=>e.tratado || r2dEstado.parcial).length, c = el('r2d-cont'); if(c) c.textContent = `(${r2dEstado.incluir.size} de ${n} no relatório)`; return; }
   const campo = t.dataset && t.dataset.r2dCampo; if(!campo) return;
   r2dSalvarCampoFuro(t, campo);
 });
@@ -410,7 +414,7 @@ function dlImportarExecutadoCSV(texto, lequeId){
 async function gerarRelatorio2DPDF(){
   const st = r2dEstado; if(!st) return;
   if(!window.jspdf){ showToast('Biblioteca de PDF ainda carregando, tente novamente em 1s.'); return; }
-  const a = aneis.find(x=>x.id === st.anelId), lista = r2dLequesDoRealce(a.id).filter(e=>e.tratado && st.incluir.has(e.c.id));
+  const a = aneis.find(x=>x.id === st.anelId), lista = r2dLequesDoRealce(a.id).filter(e=>(e.tratado || st.parcial) && st.incluir.has(e.c.id));
   const geral = await r2dImg('get', 'geral:' + a.id);
   if(!geral && !lista.length){ showToast('Marque ao menos um leque (ou anexe a imagem geral).', { tipo:'aviso' }); return; }
   showToast('Gerando o PDF…');
@@ -436,7 +440,7 @@ async function gerarRelatorio2DPDF(){
   const legenda = (y, geral)=>{ doc.setFont(undefined,'bold'); doc.setFontSize(10); doc.text('LEGENDA', 15, y); doc.text(geral ? 'AZUL: PLANEJADO' : 'LINHA AZUL: PLANEJADO', 15, y + 5); doc.text(geral ? 'VERMELHO: EXECUTADO' : 'TRACEJADO VERMELHA: EXECUTADO', 15, y + 10); };
   // Página 1 — cabeçalho completo (logo, título, gerado em e projeto) + imagem geral
   try{ doc.addImage('data:image/png;base64,'+R2D_LOGO_B64, 'PNG', 195 - R2D_LOGO_W, 9, R2D_LOGO_W, R2D_LOGO_H); }catch(e){}
-  doc.setFont(undefined,'bold'); doc.setFontSize(14); doc.text('RELATÓRIO 2D DE TRATAMENTO', 15, 16);
+  doc.setFont(undefined,'bold'); doc.setFontSize(14); doc.text(st.parcial && lista.some(e=>!e.tratado) ? 'RELATÓRIO 2D DE TRATAMENTO (PARCIAL)' : 'RELATÓRIO 2D DE TRATAMENTO', 15, 16);
   doc.setFont(undefined,'normal'); doc.setFontSize(9); doc.setTextColor(120); doc.text('Gerado em ' + new Date().toLocaleDateString('pt-BR'), 15, 22); doc.setTextColor(0);
   doc.setDrawColor(180); doc.setLineWidth(0.2); doc.line(15, 30, 195, 30);
   const PROJ = (st.projeto || '').trim();
@@ -524,7 +528,7 @@ async function gerarRelatorio2DPDF(){
     }
   }
   // A tabela de collar já vai embutida em cada página de leque (vem do checklist / Conferência de Bocas): não há mais imagem de tabela anexada.
-  await baixarOuCompartilharPDF(doc, `relatorio-2d_${String(NOME).replace(/[^\w-]+/g,'_')}_${new Date().toISOString().slice(0,10)}.pdf`, true);
+  await baixarOuCompartilharPDF(doc, `relatorio-2d${st.parcial ? '-parcial' : ''}_${String(NOME).replace(/[^\w-]+/g,'_')}_${new Date().toISOString().slice(0,10)}.pdf`, true);
   r2dSalvarExportados(lista);
   if(geral){ geral.usadaEm = new Date().toISOString(); await r2dImg('put', 'geral:' + a.id, geral); delete st.urls['geral:' + a.id]; }
   showToast('Relatório 2D gerado.', { tipo:'ok' });
