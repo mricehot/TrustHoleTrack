@@ -11,12 +11,12 @@ function dmLer(buf){
   const dv = new DataView(buf), W = i=> dv.getFloat64(i * 8, true);
   const T = i=> { let s = ''; for(let k = 0; k < 4; k++){ const c = dv.getUint8(i * 8 + k); s += c ? String.fromCharCode(c) : ' '; } return s; };
   if(buf.byteLength < 4096) throw new Error('arquivo pequeno demais para ser um .dm');
-  const nf = Math.round(W(25)), pags = Math.round(W(26)), ultima = Math.round(W(27));
-  if(!(nf >= 1 && nf <= 69) || !(pags >= 2) || !(ultima >= 0)) throw new Error('não parece um arquivo Datamine .dm (cabeçalho inesperado)');
+  const nent = Math.round(W(25)), pags = Math.round(W(26)), ultima = Math.round(W(27));
+  if(!(nent >= 1 && nent <= 69) || !(pags >= 2) || !(ultima >= 0)) throw new Error('não parece um arquivo Datamine .dm (cabeçalho inesperado)');
   const entradas = [];
-  for(let k = 0; k < nf; k++){ const p = 28 + k * 7; entradas.push({ nome:(T(p) + T(p + 1)).trim(), tipo:T(p + 2).trim().charAt(0), pos:Math.round(W(p + 3)) }); }
-  const campos = [];
-  entradas.forEach(e=>{ const u = campos[campos.length - 1]; if(u && e.tipo === 'A' && u.tipo === 'A' && u.nome === e.nome) u.pos.push(e.pos); else campos.push({ nome:e.nome, tipo:e.tipo, pos:[e.pos] }); });
+  for(let k = 0; k < nent; k++){ const p = 28 + k * 7; entradas.push({ nome:(T(p) + T(p + 1)).trim(), tipo:T(p + 2).trim().charAt(0), pos:Math.round(W(p + 3)) }); }
+  const nf = Math.max(...entradas.map(e=> e.pos)); const campos = [];
+  entradas.filter(e=> e.pos > 0).forEach(e=>{ const u = campos[campos.length - 1]; if(u && e.tipo === 'A' && u.tipo === 'A' && u.nome === e.nome) u.pos.push(e.pos); else campos.push({ nome:e.nome, tipo:e.tipo, pos:[e.pos] }); });
   const vazio = (pg, r, per)=>{ const base = pg * 512 + r * nf; for(let i = 0; i < nf; i++){ if(dv.getFloat64((base + i) * 8, true) !== 0) return false; } return true; };
   // capacidade da página: 504 palavras úteis (padrão dos arquivos vistos); confere pelo fim dos dados e tenta 512 se não bater
   let per = Math.floor(504 / nf); const ult = pags - 1;
@@ -48,6 +48,8 @@ function dmCampoIdPadrao(campos){
 }
 function dmFuros(arq, campoId){
   const tr = dmTriplas(arq.campos); if(!tr) throw new Error('não achei colunas de coordenada (XP/YP/ZP ou XCOLLAR/YCOLLAR/ZCOLLAR)');
+  const nomes = new Set(arq.campos.map(c=> c.nome));
+  if(['FROM', 'TO', 'A0', 'B0'].every(k=> nomes.has(k))) return dmFurosIntervalos(arq, campoId, tr);
   const [cx, cy, cz] = tr, temPtn = arq.campos.some(c=> c.nome === 'PTN'), temProf = arq.campos.some(c=> c.nome === 'PROF');
   const mapa = new Map();
   arq.regs.forEach((r, i)=>{
@@ -63,6 +65,26 @@ function dmFuros(arq, campoId){
     let comp = 0; for(let i = 1; i < pts.length; i++) comp += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y, pts[i].z - pts[i - 1].z);
     const prof = pts.length > 1 ? comp : (a.prof != null ? a.prof : null);
     out.set(dmChave(id), { id, pts:pts.length, x0:a.x, y0:a.y, z0:a.z, x1:pts.length > 1 ? b.x : null, y1:pts.length > 1 ? b.y : null, z1:pts.length > 1 ? b.z : null, prof });
+  });
+  return out;
+}
+
+// Layout de intervalos (saída de desurvey: BHID, FROM, TO, X/Y/Z, A0=azimute, B0=mergulho). Um registro por intervalo
+// (real) ou um só por furo (planejado). Collar = X/Y/Z do primeiro intervalo; final = início do último + trecho na direção A0/B0.
+function dmFurosIntervalos(arq, campoId, tr){
+  const [cx, cy, cz] = tr, mapa = new Map(), rad = Math.PI / 180;
+  arq.regs.forEach(r=>{
+    if(r[cx] == null || r[cy] == null || r.FROM == null || r.TO == null) return;
+    const id = String(r[campoId] == null ? '' : r[campoId]).trim(); if(!id) return;
+    if(!mapa.has(id)) mapa.set(id, []); mapa.get(id).push(r);
+  });
+  const out = new Map();
+  mapa.forEach((rs, id)=>{
+    rs.sort((a, b)=> a.FROM - b.FROM);
+    const a = rs[0], u = rs[rs.length - 1], len = u.TO - u.FROM, az = (u.A0 || 0) * rad, dip = (u.B0 || 0) * rad;
+    const h = len * Math.cos(dip);
+    out.set(dmChave(id), { id, pts:rs.length, x0:a.X == null ? a[cx] : a[cx], y0:a[cy], z0:a[cz] == null ? 0 : a[cz],
+      x1:u[cx] + h * Math.sin(az), y1:u[cy] + h * Math.cos(az), z1:(u[cz] == null ? 0 : u[cz]) - len * Math.sin(dip), prof:u.TO, az:u.A0, dip:u.B0 });
   });
   return out;
 }
