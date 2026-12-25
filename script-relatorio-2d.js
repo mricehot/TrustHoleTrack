@@ -382,7 +382,9 @@ function dlImportarExecutadoCSV(texto, lequeId){
     const m = idt.match(/^F?0*(\d+)$/) ? [idt, undefined, idt.match(/^F?0*(\d+)$/)[1]] : idt.match(/^([A-Z]+\d+)[-_.:/]?F0*(\d+)$/) || idt.match(/^([A-Z]+\d+)[-_.:/]0*(\d+)$/);
     if(!m){ invalidas.push(l.slice(0, 40)); return; }
     if(m[1]) lq = m[1];
-    const alvo = lq ? porCod.get(norm(lq)) : aberto;
+    // Leque só com o número ("9", "09") casa com LQ09/SL09/FL09 do realce, desde que seja único.
+    let alvo = lq ? porCod.get(norm(lq)) : aberto;
+    if(!alvo && lq && /^\d+$/.test(String(lq).trim())){ const k = parseInt(lq, 10), cand = lequesRealce.filter(x=> parseInt(String(codigoLequeCk(x)).replace(/\D+/g, ''), 10) === k); if(cand.length === 1) alvo = cand[0]; }
     if(!alvo){ semFuro.push((lq || '?') + ' F' + m[2]); return; }
     const f = checklistFurosDoLequeTodos(alvo.id).find(x=> parseInt(x.numero, 10) === parseInt(m[2], 10) && String(x.numero).replace(/\d+/g, '') === '') || checklistFurosDoLequeTodos(alvo.id).find(x=> String(x.numero).replace(/^\D+/, '').replace(/^0+/, '') === String(parseInt(m[2], 10)));
     if(!f){ semFuro.push(codigoLequeCk(alvo) + ' F' + m[2]); return; }
