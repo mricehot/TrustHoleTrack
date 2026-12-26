@@ -33,7 +33,7 @@ function calcPE(k){
 }
 function htmlPE(k){
   const { P, rows } = calcPE(k), mx = Math.max(1, ...rows.map(r => r.mperf));
-  const abas = `<div class="home-modo" role="group" aria-label="Período">` + [['hoje', 'Hoje'], ['semana', 'Semana'], ['mes', 'Mês']]
+  const abas = `<div class="home-modo" role="group" aria-label="Período">` + [['hoje', 'Hoje'], ['semana', 'Semana'], ['passada', 'Semana passada'], ['mes', 'Mês']]
     .map(([v, t]) => `<button type="button" class="${k === v ? 'steel' : 'ghost'}" aria-pressed="${k === v}" data-pe="${v}">${t}</button>`).join('') + `</div>`;
   const tot = rows.reduce((t, r) => ({ p:t.p + r.perf, t:t.t + r.topo, a:t.a + r.az, m:t.m + r.metros, mp:t.mp + r.mperf }), { p:0, t:0, a:0, m:0, mp:0 });
   const linhas = rows.map(r => {

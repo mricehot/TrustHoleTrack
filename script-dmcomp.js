@@ -155,13 +155,15 @@ function dmMontar(){
 
 async function dmCarregar(k, file){
   try{
-    const arq = dmLer(await file.arrayBuffer()); arq.nome = file.name;
+    const buf = await file.arrayBuffer();
+    const arq = dmLer(buf); arq.nome = file.name;
+    dmGuardar(k, buf, file.name);
     DMC[k] = arq; DMC.campoId[k] = dmCampoIdPadrao(arq.campos);
     // se o outro arquivo já foi escolhido e o ID padrão não bate, tenta usar o mesmo nome de campo nos dois
     const o = k === 'plan' ? 'real' : 'plan';
     if(DMC[o] && DMC[o].campos.some(c=> c.nome === DMC.campoId[k])) DMC.campoId[o] = DMC.campoId[k];
   }catch(e){ DMC[k] = null; showToast('Não consegui ler ' + file.name + ': ' + e.message, { erro:true }); }
-  dmMontar();
+  dmSalvarCfg(); dmMontar();
 }
 
 function dmCsv(){
@@ -203,12 +205,28 @@ async function dmPdf(){
 document.addEventListener('change', e=>{
   const t = e.target; if(!t || !t.closest || !t.closest('#view-dmcomp')) return;
   if(t.dataset.dmcArq){ const f = t.files && t.files[0]; if(f) dmCarregar(t.dataset.dmcArq, f); return; }
-  if(t.dataset.dmcId){ DMC.campoId[t.dataset.dmcId] = t.value; dmMontar(); return; }
-  if(t.id === 'dmc-ordem'){ DMC.ordem = t.value; dmMontar(); }
-  if(t.id === 'dmc-tol'){ DMC.tol = t.value; dmMontar(); }
+  if(t.dataset.dmcId){ DMC.campoId[t.dataset.dmcId] = t.value; dmSalvarCfg(); dmMontar(); return; }
+  if(t.id === 'dmc-ordem'){ DMC.ordem = t.value; dmSalvarCfg(); dmMontar(); }
+  if(t.id === 'dmc-tol'){ DMC.tol = t.value; dmSalvarCfg(); dmMontar(); }
 });
 document.addEventListener('click', e=>{
   const t = e.target.closest ? e.target.closest('#dmc-csv, #dmc-pdf') : null; if(!t) return;
   if(t.id === 'dmc-csv') dmCsv(); else dmPdf();
 });
 { const omv = mostrarView; mostrarView = function(v){ const r = omv.apply(this, arguments); if(v === 'dmcomp') dmMontar(); return r; }; }
+
+// ---- guarda os .dm neste aparelho (IndexedDB) para não precisar carregar de novo depois de recarregar a página ----
+function dmBD(){ return new Promise((ok, no)=>{ try{ const r = indexedDB.open('bh-dm', 1); r.onupgradeneeded = ()=> r.result.createObjectStore('arq'); r.onsuccess = ()=> ok(r.result); r.onerror = ()=> no(r.error); }catch(e){ no(e); } }); }
+async function dmGuardar(k, buf, nome){ try{ const db = await dmBD(); db.transaction('arq', 'readwrite').objectStore('arq').put({ buf, nome }, k); }catch(e){} }
+function dmSalvarCfg(){ try{ localStorage.setItem('bh-dmc-cfg', JSON.stringify({ campoId:DMC.campoId, ordem:DMC.ordem, tol:DMC.tol })); }catch(e){} }
+async function dmRestaurar(){
+  try{
+    const db = await dmBD(), st = db.transaction('arq').objectStore('arq');
+    const ler = k=> new Promise(ok=>{ const r = st.get(k); r.onsuccess = ()=> ok(r.result); r.onerror = ()=> ok(null); });
+    for(const k of ['plan', 'real']){ if(DMC[k]) continue; const x = await ler(k); if(!x) continue; try{ const a = dmLer(x.buf); a.nome = x.nome; DMC[k] = a; DMC.campoId[k] = dmCampoIdPadrao(a.campos); }catch(e){} }
+    const c = JSON.parse(localStorage.getItem('bh-dmc-cfg') || 'null');
+    if(c){ ['plan', 'real'].forEach(k=>{ if(DMC[k] && c.campoId && DMC[k].campos.some(f=> f.nome === c.campoId[k])) DMC.campoId[k] = c.campoId[k]; }); if(c.ordem) DMC.ordem = c.ordem; if(c.tol != null) DMC.tol = c.tol; }
+    if(document.getElementById('view-dmcomp') && DMC.plan) dmMontar();
+  }catch(e){}
+}
+dmRestaurar();

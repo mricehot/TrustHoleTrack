@@ -93,14 +93,14 @@ function calcFrentes(sc, P){
     out.push({ id:a.id, tratN, tratP, lq:lqs.length, nome:a.nome, nivel:a.nivel, projeto:a.projeto, detonado:!!a.detonado, total:fs.length, perf:fs.filter(f=> f.perfilado).length, topo:fs.filter(f=> f.topografado).length, obst:fs.filter(f=> f.obstruido).length,
       metrosP: Math.round(fs.filter(f=> f.perfilado && dentro(diaDe(f.perfiladoEm), P.a, P.b)).reduce((t, f)=> t + metrosPerfilFuro(f), 0) * 10) / 10,
       ult: (()=>{ let m = ''; fs.forEach(f=>[f.perfiladoEm, f.topografadoEm, f.azimuteEm].forEach(x=>{ const c = x ? diaDe(x) : ''; if(c > m) m = c; })); lqs.forEach(c=>{ const d = c.tratado && c.tratadoEm ? diaDe(c.tratadoEm) : ''; if(d > m) m = d; }); return m; })(),
-      pct:g.pct, perfP, topoP, ganho:Math.round(((perfP + topoP) / (2 * fs.length)) * 1000) / 10 });
+      pct:g.pct, pctTrat: lqs.length ? Math.round(tratN / lqs.length * 100) : 0, perfP, topoP, ganho:Math.round(((perfP + topoP) / (2 * fs.length)) * 1000) / 10 });
   });
   return out;
 }
 const DIAS_PARADA = 3;
 function frentesParadas(){
   const hoje = dataISOLocal(new Date());
-  return ap.d.frentes.filter(f=> !f.detonado && f.pct < 100 && f.ult).map(f=> ({ ...f, dias: Math.floor((new Date(hoje) - new Date(f.ult)) / 86400000) })).filter(f=> f.dias >= DIAS_PARADA).sort((a, b)=> b.dias - a.dias);
+  return ap.d.frentes.filter(f=> !f.detonado && f.pctTrat < 100 && f.ult).map(f=> ({ ...f, dias: Math.floor((new Date(hoje) - new Date(f.ult)) / 86400000) })).filter(f=> f.dias >= DIAS_PARADA).sort((a, b)=> b.dias - a.dias);
 }
 function realcesComObs(){
   const mot = lerMotivos();
@@ -109,15 +109,15 @@ function realcesComObs(){
 function sParadas(n, t){
   const par = frentesParadas(), obs = realcesComObs(), dois = par.length && obs.length, mot = lerMotivos();
   const lst = par.slice(0, dois ? 3 : 7);
-  const barra = f=> `<div class="ap-fr-p"><div class="ap-prog"><div style="width:${Math.min(100, f.pct)}%;background:${f.pct >= 100 ? COR.bom : COR.topo}"></div></div><b>${f.pct}%</b></div>`;
+  const barra = f=> `<div class="ap-fr-p" title="${f.tratN} de ${f.lq} leques tratados"><div class="ap-prog"><div style="width:${Math.min(100, f.pctTrat)}%;background:${f.pctTrat >= 100 ? COR.bom : COR.topo}"></div></div><b>${f.pctTrat}%</b></div>`;
   const nome = f=> `<div class="ap-fr-n"><b>${esc(f.nome)}</b><small>${esc([f.nivel, f.projeto].filter(Boolean).join(' · '))}</small></div>`;
   const linP = lst.map(f=> { const m = String(mot[f.id] || '').trim(); return `<div class="ap-fr ap-pr">${nome(f)}${barra(f)}<div class="ap-fr-m"><b>${dma(f.ult)}</b><small>última movimentação</small></div><div class="ap-fr-g"><b style="color:${f.dias >= 7 ? COR.ruim : '#a8710a'}">${f.dias} dias</b><small>sem movimento</small></div><div class="ap-fr-mo ${m ? '' : 'vz'}">${m ? esc(m) : 'motivo não informado'}</div></div>`; }).join('');
-  const cabP = `<div class="ap-fr ap-pr ap-fr-h"><div>Frente (realce)</div><div>Progresso</div><div>Última movimentação</div><div>Parada há</div><div>Motivo da parada</div></div>`;
+  const cabP = `<div class="ap-fr ap-pr ap-fr-h"><div>Frente (realce)</div><div>Leques tratados</div><div>Última movimentação</div><div>Parada há</div><div>Motivo da parada</div></div>`;
   const linO = obs.slice(0, dois ? 3 : 7).map(f=> `<div class="ap-fr ap-ob">${nome(f)}${barra(f)}<div class="ap-fr-mo">${esc(f.obs)}</div></div>`).join('');
-  const cabO = `<div class="ap-fr ap-ob ap-fr-h"><div>Frente (realce)</div><div>Progresso</div><div>Observação</div></div>`;
+  const cabO = `<div class="ap-fr ap-ob ap-fr-h"><div>Frente (realce)</div><div>Leques tratados</div><div>Observação</div></div>`;
   const secP = par.length ? `<div class="ap-sec-t">Frentes paradas</div>${cabP}${linP}` : '';
   const secO = obs.length ? `<div class="ap-sec-t">Realces com observação</div>${cabO}${linO}` : '';
-  const nota = par.length ? `<div class="ap-nota"><b>Aviso:</b> frentes sem perfilagem, topografia ou tratamento há ${DIAS_PARADA} dias ou mais, contados até hoje (não inclui concluídos ou detonados). Motivos e observações são preenchidos em ✎ Dificuldades e passos.</div>` : '';
+  const nota = par.length ? `<div class="ap-nota"><b>Aviso:</b> frentes (progresso = leques tratados) sem perfilagem, topografia ou tratamento há ${DIAS_PARADA} dias ou mais, contados até hoje (não inclui concluídos ou detonados). Motivos e observações são preenchidos em ✎ Dificuldades e passos.</div>` : '';
   return moldura(par.length ? 'Frentes paradas' : 'Realces com observação', secP + (dois ? '<div class="ap-div"></div>' : '') + secO + nota, n, t);
 }
 function calcTudo(){
