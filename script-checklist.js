@@ -229,12 +229,10 @@ function htmlCardChecklist(c, agrupado){
     : (furos.length
       ? `<label class="ck-check" onclick="event.stopPropagation()"><input type="checkbox" ${c.perfilado || c.liberado ? 'checked' : ''} onchange="alternarLiberarLeque('${c.id}')" aria-label="${codigo}: liberar para tratar" title="${c.tratado ? 'leque já tratado' : c.perfilado ? 'leque completo: já aparece em Prontos para tratar' : c.liberado ? 'liberado: aparece em Prontos para tratar (desmarque para tirar)' : 'marque para liberar este leque em Prontos para tratar, mesmo sem marcar todos os furos'}"></label>`
       : `<label class="ck-check" onclick="event.stopPropagation()"><input type="checkbox" ${c.perfilado ? 'checked' : ''} onchange="toggleChecklistLeque('${c.id}')" aria-label="marcar ${codigo} como perfilado" title="marcar leque como perfilado"></label>`);
-  const azs = furos.filter(furoTemAzimute).length;
   const progresso = furos.length ? `
       <div class="ck-progresso">
         <div class="ck-prog-linha"><span class="rot ic ic-perf" title="perfilado" aria-label="perfilado">Per.</span><span class="ck-prog-bar"><i style="width:${pct(feitos)}%"></i></span><span class="num">${feitos===furos.length ? '✓' : ''}${feitos}/${furos.length}</span></div>
         <div class="ck-prog-linha topo"><span class="rot ic ic-topo" title="topografado" aria-label="topografado">Top.</span><span class="ck-prog-bar"><i style="width:${pct(topo)}%"></i></span><span class="num">${topo===furos.length ? '✓' : ''}${topo}/${furos.length}</span></div>
-        <div class="ck-prog-linha az"><span class="rot ic ic-az" title="azimute" aria-label="azimute">Az.</span><span class="ck-prog-bar"><i style="width:${pct(azs)}%"></i></span><span class="num">${azs===furos.length ? '✓' : ''}${azs}/${furos.length}</span></div>
       </div>`
     : `<div class="ck-progresso"><span class="ck-sem-furos">sem furos ainda</span></div>`;
   const local = (c.localizacao||'').trim();
@@ -248,21 +246,20 @@ function htmlCardChecklist(c, agrupado){
   if(expandido){
     const tabela = furos.length === 0 ? '<div class="hint">Nenhum furo nesse leque do checklist ainda.</div>' : `
           <table class="checklist-furos-tabela">
-            <thead><tr><th>Furo</th><th title="perfilado"><span class="ic ic-perf" aria-hidden="true">Per.</span><span class="sr-only">Perfilado</span></th><th title="topografado"><span class="ic ic-topo" aria-hidden="true">Top.</span><span class="sr-only">Topografado</span></th><th title="azimute lançado"><span class="ic ic-az" aria-hidden="true">Az.</span><span class="sr-only">Azimute</span></th><th title="obstruído (rocha ou tela)"><span class="ic ic-obs" aria-hidden="true">Obs.</span><span class="sr-only">Obstruído</span></th><th></th></tr></thead>
+            <thead><tr><th>Furo</th><th title="perfilado"><span class="ic ic-perf" aria-hidden="true">Per.</span><span class="sr-only">Perfilado</span></th><th title="topografado"><span class="ic ic-topo" aria-hidden="true">Top.</span><span class="sr-only">Topografado</span></th><th title="obstruído (rocha ou tela)"><span class="ic ic-obs" aria-hidden="true">Obs.</span><span class="sr-only">Obstruído</span></th><th></th></tr></thead>
             <tbody>
               ${furos.map(f=>`
                 <tr class="${f.perfilado ? 'feito' : ''} ${f.obstruido ? 'obstruido' : ''}">
                   <td><button type="button" class="ck-furo-num ${((c.equipePerfId && f.equipePerfId && f.equipePerfId !== c.equipePerfId)||(c.equipeTopoId && f.equipeTopoId && f.equipeTopoId !== c.equipeTopoId)) ? 'excecao' : ''}" onclick="alternarEquipeFuro('${f.id}')" aria-expanded="${furosComEquipeAberta.has(f.id)}" title="equipe deste furo (toque para alterar)">F${f.numero}${((c.equipePerfId && f.equipePerfId && f.equipePerfId !== c.equipePerfId)||(c.equipeTopoId && f.equipeTopoId && f.equipeTopoId !== c.equipeTopoId)) ? '<i aria-label="equipe diferente do leque">●</i>' : ''}</button>${htmlEtiquetaEquipeFuro(f)}${f.obstruido && f.obstruidoMotivo ? `<small class="ck-motivo">${escHtml(f.obstruidoMotivo)}</small>` : ''}</td>
                   <td class="${f.obstruido ? 'bloq' : ''}"><input type="checkbox" ${f.perfilado ? 'checked' : ''} ${f.obstruido ? 'disabled' : ''} onchange="toggleChecklistFuro('${f.id}')" title="perfilado" aria-label="F${f.numero} perfilado"></td>
                   <td class="${f.obstruido ? 'bloq' : ''}"><input type="checkbox" ${f.topografado ? 'checked' : ''} ${f.obstruido ? 'disabled' : ''} onchange="toggleChecklistFuroTopografado('${f.id}')" title="topografado" aria-label="F${f.numero} topografado"></td>
-                  <td class="${f.obstruido ? 'bloq' : ''}"><input type="checkbox" class="chk-az" ${furoTemAzimute(f) ? 'checked' : ''} ${f.obstruido ? 'disabled' : ''} onchange="toggleChecklistFuroAzimute('${f.id}')" title="azimute lançado" aria-label="F${f.numero} azimute"></td>
                   <td><input type="checkbox" class="chk-obstruido ${furoDetonado(f) ? 'det' : ''}" ${f.obstruido ? 'checked' : ''} onchange="definirObstrucaoChecklistFuro('${f.id}', this.checked ? '${OBSTRUIDO_VALOR}' : '')" title="${furoDetonado(f) ? 'furo detonado' : f.obstruido ? 'obstruído por ' + escHtml((f.obstruidoMotivo || 'causa não informada').toLowerCase()) : 'furo obstruído (rocha, tela ou detonado)'}" aria-label="F${f.numero} obstruído"></td>
                   <td class="ck-acoes-furo">${(f.fotoUrl || fotosPendentes.has(f.id)) ? `<button type="button" class="icon icon-foto ${(f.fotoUrl || fotosPendentes.has(f.id)) ? 'tem' : ''}" onclick="${(f.fotoUrl || fotosPendentes.has(f.id)) ? 'verFotoFuro' : 'tirarFotoFuro'}('${f.id}')" title="${fotosPendentes.has(f.id) ? 'foto guardada no aparelho, aguardando sinal' : f.fotoUrl ? 'ver foto do furo' : 'tirar foto do furo'}" aria-label="foto de F${f.numero}">${fotosPendentes.has(f.id) ? '⏳' : '📷'}</button>` : ''}<button type="button" class="icon icon-nota ${f.observacao ? 'tem' : ''}" onclick="editarObservacaoFuro('${f.id}')" title="${f.observacao ? 'editar anotação' : 'anotar neste furo'}" aria-label="anotação de F${f.numero}">✎</button><button type="button" class="icon icon-remover so-gestor" onclick="removerChecklistFuro('${f.id}')" title="remover furo" aria-label="remover F${f.numero}">✕</button></td>
                 </tr>
-                ${(()=>{ const m = htmlMetragemFuroChecklist(f); return m ? `<tr class="ck-furo-met"><td colspan="6">${m}</td></tr>` : ''; })()}
-                ${(f.id === motivoPendenteId && f.obstruido) ? `<tr class="ck-furo-motivo"><td colspan="6"><span>Causa da obstrução de F${escHtml(String(f.numero))}:</span><div class="ck-motivos">${MOTIVOS_OBSTRUCAO.map(m=>`<button type="button" class="ck-chip" onclick="definirMotivoObstrucao('${f.id}','${m}')">${m}</button>`).join('')}<button type="button" class="ghost" onclick="definirMotivoObstrucao('${f.id}','')">Pular</button></div></td></tr>` : ''}
-                ${f.observacao ? `<tr class="ck-furo-nota"><td colspan="6"><span>📝 ${escHtml(f.observacao)}</span></td></tr>` : ''}
-                ${furosComEquipeAberta.has(f.id) ? `<tr class="ck-furo-eq"><td colspan="6">
+                ${(()=>{ const m = htmlMetragemFuroChecklist(f); return m ? `<tr class="ck-furo-met"><td colspan="5">${m}</td></tr>` : ''; })()}
+                ${(f.id === motivoPendenteId && f.obstruido) ? `<tr class="ck-furo-motivo"><td colspan="5"><span>Causa da obstrução de F${escHtml(String(f.numero))}:</span><div class="ck-motivos">${MOTIVOS_OBSTRUCAO.map(m=>`<button type="button" class="ck-chip" onclick="definirMotivoObstrucao('${f.id}','${m}')">${m}</button>`).join('')}<button type="button" class="ghost" onclick="definirMotivoObstrucao('${f.id}','')">Pular</button></div></td></tr>` : ''}
+                ${f.observacao ? `<tr class="ck-furo-nota"><td colspan="5"><span>📝 ${escHtml(f.observacao)}</span></td></tr>` : ''}
+                ${furosComEquipeAberta.has(f.id) ? `<tr class="ck-furo-eq"><td colspan="5">
                   <label class="so-gestor">Perfilagem<select onchange="definirEquipeFuro('${f.id}','perf',this.value)" aria-label="F${f.numero} equipe da perfilagem">${htmlOpcoesEquipe(f.equipePerfId,'Igual ao leque')}</select></label>
                   <label class="so-gestor">Topografia<select onchange="definirEquipeFuro('${f.id}','topo',this.value)" aria-label="F${f.numero} equipe da topografia">${htmlOpcoesEquipe(f.equipeTopoId,'Igual ao leque')}</select></label>
                 </td></tr>` : ''}
@@ -278,7 +275,7 @@ function htmlCardChecklist(c, agrupado){
           ${(()=>{
             const ymd = iso => { if(!iso) return ''; const d = new Date(iso); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); };
             const campo = (f, k, rot, ok, em)=> ok && em ? `<label class="ck-dt">${rot}<input type="date" max="${ckHojeYMD()}" value="${ymd(em)}" onchange="alterarDataMarca('${f.id}','${k}',this.value,event)"></label>` : '';
-            const lin = furos.map(f=>({ f, h: campo(f,'perf','Perf.',f.perfilado,f.perfiladoEm) + campo(f,'topo','Topo.',f.topografado,f.topografadoEm) + campo(f,'az','Az.',furoTemAzimute(f),f.azimuteEm) })).filter(x=>x.h);
+            const lin = furos.map(f=>({ f, h: campo(f,'perf','Perf.',f.perfilado,f.perfiladoEm) + campo(f,'topo','Topo.',f.topografado,f.topografadoEm) })).filter(x=>x.h);
             return lin.length ? `<details class="ck-quem"><summary>📅 Datas dos lançamentos (${lin.length})</summary>${lin.map(x=>`<div class="ck-dt-lin"><b>F${escHtml(x.f.numero)}</b>${x.h}</div>`).join('')}</details>` : '';
           })()}`;
     corpo = `
@@ -1910,8 +1907,6 @@ function montarResumoLequeWhatsApp(c){
   if(!naoIniciado && pend.length) t += `\n*🟡 PENDENTES PERFILAGEM*\n${pend.join(', ')}\n`;
   if(!naoIniciado && pendT.length) t += `\n*🟡 PENDENTES TOPOGRAFIA*\n${pendT.join(', ')}\n`;
   if(obs.length) t += `\n⛔ *OBSTRUIDOS*\n${obs.join(', ')}\n`;
-  const comAz = fl.filter(f=> f.azimute != null && f.azimute !== '' && !isNaN(Number(f.azimute)));
-  if(comAz.length) t += `\n🧭 *AZIMUTES*\n${comAz.map(f=>'F' + f.numero + ' ' + fmtAzimute(f.azimute) + '°').join(', ')}\n`;
   const notas = blocoNotasFurosWhatsApp([c]); if(notas) t += `\n${notas}\n`;
   const fotosL = blocoFotosFurosWhatsApp([c]); if(fotosL) t += `\n${fotosL}\n`;
   if(c.observacao) t += `\n📝 *OBSERVACAO*\n${semAcento(c.observacao)}\n`;
@@ -2008,7 +2003,7 @@ function abrirMarcarFaixa(lequeId){
   const root = el('modal-root');
   root.innerHTML = `<div class="modal-overlay" id="modal-overlay"><div class="modal-box">
     <p style="font-weight:700;">Marcar faixa · ${escHtml(PREFIXO[c.tipo]+c.numero)}</p>
-    <div class="field"><label>O que marcar<select id="faixa-tipo"><option value="perfilado">Perfilado</option><option value="topografado">Topografado</option><option value="azimute">Azimute</option></select></label></div>
+    <div class="field"><label>O que marcar<select id="faixa-tipo"><option value="perfilado">Perfilado</option><option value="topografado">Topografado</option></select></label></div>
     <div class="field"><label>Do furo<select id="faixa-de">${opts(0)}</select></label></div>
     <div class="field" style="margin-bottom:16px;"><label>Até o furo<select id="faixa-ate">${opts(fl.length-1)}</select></label></div>
     <p class="hint" id="faixa-previa"></p>
@@ -2064,10 +2059,7 @@ function htmlMetragemFuroChecklist(f){
   const realTxt = (f.perfilado || f.obstruido || cava)
     ? `<button type="button" class="ck-real ${falta ? 'a-menos' : ''} ${real ? '' : 'vazio'}" onclick="pedirMetragemFuro('${f.id}')" aria-label="F${escHtml(String(f.numero))} metragem real: toque para informar">${real ? 'real ' + fmtMetCk(real) + ' m' : '+ real'}</button>`
     : '';
-  const azTxt = (az != null || f.perfilado || f.topografado || f.obstruido)
-    ? `<button type="button" class="ck-real ck-az ${az != null ? '' : 'vazio'}" onclick="pedirAzimuteFuro('${f.id}')" aria-label="F${escHtml(String(f.numero))} azimute: toque para informar">${az != null ? 'az. ' + fmtAzimute(az) + '°' : '+ azimute'}</button>`
-    : '';
-  return `<div class="ck-met-linha">${espTxt}${realTxt}${azTxt}</div>`;
+  return `<div class="ck-met-linha">${espTxt}${realTxt}</div>`;
 }
 const furoTemAzimute = f => !!f.azimuteOk || (f.azimute != null && f.azimute !== '' && !isNaN(Number(f.azimute)));
 function toggleChecklistFuroAzimute(id){

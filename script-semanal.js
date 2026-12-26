@@ -169,17 +169,17 @@ function montarResumoSemanalWhatsApp(offset){
   const sepEq = '_______________________________';
   o += '\n\n*PRODUTIVIDADE POR EQUIPE*\n' + sepEq + '\n' + r.equipes.map(e => {
     let t = `*${semAcentoRS(e.nome).toUpperCase()}*${e.integrantes ? ' (' + semAcentoRS(e.integrantes) + ')' : ''}\n`;
-    if(!e.diasTrab) return t + 'Perfilagem: 0 m\nSem lancamento na semana' + (e.furosPerf || e.furosTopo || e.furosAz ? `\nFuros no checklist: ${e.furosPerf} perfilados | ${e.furosTopo} topografados | ${e.furosAz} azimutes` : '') + '\n' + sepEq;
+    if(!e.diasTrab) return t + 'Perfilagem: 0 m\nSem lancamento na semana' + (e.furosPerf || e.furosTopo ? `\nFuros no checklist: ${e.furosPerf} perfilados | ${e.furosTopo} topografados` : '') + '\n' + sepEq;
     t += `Perfilagem: ${numRS(e.metros)} m${e.pct !== null ? ' (' + e.pct + '% da meta de ' + numRS(e.meta) + ' m)' : ''}`;
     t += `\nTopografia: ${plural(Math.round(e.pontos), 'ponto', 'pontos')}`;
-    t += `\nFuros no checklist: ${e.furosPerf} perfilados | ${e.furosTopo} topografados | ${e.furosAz} azimutes`;
+    t += `\nFuros no checklist: ${e.furosPerf} perfilados | ${e.furosTopo} topografados`;
     t += `\nDias: ${e.diasTrab} | media ${numRS(e.media)} m/dia`;
     if(e.melhor){ const dm = new Date(e.melhor.iso + 'T12:00:00'); t += `\nMelhor dia: ${semAcentoRS(DIAS_CURTOS[dm.getDay()])} ${ddmmRS(dm)} (${numRS(e.melhor.metros)} m)`; }
     t += `\n${setaRS(e.varM).replace(' vs semana passada', ' metros vs semana passada')}`;
     t += `\nDia a dia: ` + e.porDia.map(d => `${semAcentoRS(d.nome)} ${d.metros ? numRS(d.metros) + ' m' : (d.folga ? 'folga' : '-')}`).join(' | ');
     return t + '\n' + sepEq;
   }).join('\n');
-  if(r.semEq && (r.semEq.perf || r.semEq.topo || r.semEq.az)) o += `\n*SEM EQUIPE MARCADA*\nFuros no checklist: ${r.semEq.perf} perfilados | ${r.semEq.topo} topografados | ${r.semEq.az} azimutes\n` + sepEq;
+  if(r.semEq && (r.semEq.perf || r.semEq.topo)) o += `\n*SEM EQUIPE MARCADA*\nFuros no checklist: ${r.semEq.perf} perfilados | ${r.semEq.topo} topografados\n` + sepEq;
   o += `\n*TOTAL*: ${numRS(r.tot.m)} m | ${plural(Math.round(r.tot.p), 'ponto', 'pontos')}`;
   if(r.realces.length){
     o += '\n\n*REALCES E LEQUES*\n' + r.realces.map(x => {
@@ -287,8 +287,8 @@ function cartaoResumoSemanalHTML(r, parte){
         <span>média <b style="color:${cor.txt}">${numRS(e.media)}</b> m/dia</span>
         <span>melhor dia <b style="color:${cor.txt}">${melhor}</b></span>
         <span>metros: ${seta(e.varM)} · pontos: ${seta(e.varP)} <span style="color:${cor.mut}">(vs semana passada)</span></span>
-        <span>checklist: <b style="color:${cor.ver}">${e.furosPerf}</b> perfilados · <b style="color:${cor.aco}">${e.furosTopo}</b> topografados · <b style="color:${cor.txt}">${e.furosAz}</b> azimutes</span></div>
-      <div style="display:flex;gap:4px;margin-top:10px;">${e.porDia.map(d => `<div style="flex:1;min-width:0;text-align:center;background:${d.metros || d.pontos ? cor.fundo : '#fafafc'};border:1px solid ${cor.lin};border-radius:6px;padding:4px 0;"><div style="font-size:10px;color:${cor.mut};font-weight:700;">${d.nome}</div><div style="font:700 11.5px 'JetBrains Mono',monospace;color:${d.metros ? cor.txt : cor.mut};">${d.metros ? numRS(d.metros) : (d.folga ? '·' : '–')}</div><div style="font-size:10px;color:${cor.aco};font-weight:700;height:12px;">${d.pontos ? d.pontos + ' pt' : ''}</div></div>`).join('')}</div>` : `<div style="margin-top:8px;font-size:12.5px;color:${cor.mut};">sem lançamento na semana${e.furosPerf || e.furosTopo || e.furosAz ? `<div style="margin-top:4px;">checklist: <b style="color:${cor.ver}">${e.furosPerf}</b> perfilados · <b style="color:${cor.aco}">${e.furosTopo}</b> topografados · <b style="color:${cor.txt}">${e.furosAz}</b> azimutes</div>` : ''}</div>`}</div>`;
+        <span>checklist: <b style="color:${cor.ver}">${e.furosPerf}</b> perfilados · <b style="color:${cor.aco}">${e.furosTopo}</b> topografados</span></div>
+      <div style="display:flex;gap:4px;margin-top:10px;">${e.porDia.map(d => `<div style="flex:1;min-width:0;text-align:center;background:${d.metros || d.pontos ? cor.fundo : '#fafafc'};border:1px solid ${cor.lin};border-radius:6px;padding:4px 0;"><div style="font-size:10px;color:${cor.mut};font-weight:700;">${d.nome}</div><div style="font:700 11.5px 'JetBrains Mono',monospace;color:${d.metros ? cor.txt : cor.mut};">${d.metros ? numRS(d.metros) : (d.folga ? '·' : '–')}</div><div style="font-size:10px;color:${cor.aco};font-weight:700;height:12px;">${d.pontos ? d.pontos + ' pt' : ''}</div></div>`).join('')}</div>` : `<div style="margin-top:8px;font-size:12.5px;color:${cor.mut};">sem lançamento na semana${e.furosPerf || e.furosTopo ? `<div style="margin-top:4px;">checklist: <b style="color:${cor.ver}">${e.furosPerf}</b> perfilados · <b style="color:${cor.aco}">${e.furosTopo}</b> topografados</div>` : ''}</div>`}</div>`;
   }).join('');
   const mes = r.mes, mesTem = mes && (mes.acum || mes.meta);
   // Parte do mês no resumo da semana: situação, projeção e tendência das semanas. O detalhe completo (equipes, dia a dia) fica no Relatório mensal.
@@ -349,7 +349,7 @@ function cartaoResumoSemanalHTML(r, parte){
     </div>
     <div style="margin-top:22px;padding-top:14px;border-top:2px solid ${cor.lin};">
       <div style="font-weight:700;font-size:15px;margin-bottom:8px;">Produtividade por equipe <span style="font-weight:500;color:${cor.mut};font-size:11.5px;">· cada equipe separada, ordenada por metros</span></div>
-      <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:start;">${cards || `<div style="color:${cor.mut};font-size:13px;">Nenhuma equipe cadastrada neste projeto.</div>`}</div>${r.semEq && (r.semEq.perf || r.semEq.topo || r.semEq.az) ? `<div style="margin-top:10px;font-size:12.5px;color:${cor.mut};">Sem equipe marcada: <b style="color:${cor.txt}">${r.semEq.perf}</b> perfilados · <b style="color:${cor.txt}">${r.semEq.topo}</b> topografados · <b style="color:${cor.txt}">${r.semEq.az}</b> azimutes</div>` : ''}</div>
+      <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:start;">${cards || `<div style="color:${cor.mut};font-size:13px;">Nenhuma equipe cadastrada neste projeto.</div>`}</div>${r.semEq && (r.semEq.perf || r.semEq.topo) ? `<div style="margin-top:10px;font-size:12.5px;color:${cor.mut};">Sem equipe marcada: <b style="color:${cor.txt}">${r.semEq.perf}</b> perfilados · <b style="color:${cor.txt}">${r.semEq.topo}</b> topografados</div>` : ''}</div>
     ${realcesHTML}
     <div style="margin-top:14px;font-size:11px;color:${cor.mut};display:flex;justify-content:space-between;"><span>BlastHole Manager${quem ? ' · ' + e2(quem) : ''}</span><span>gerado em ${ddmmRS(agora)} ${String(agora.getHours()).padStart(2, '0')}:${String(agora.getMinutes()).padStart(2, '0')}</span></div></div>`;
   if(!parte) return html;

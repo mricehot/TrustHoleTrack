@@ -35,7 +35,7 @@ function renderLembretesTela(){
   const f = ed || { titulo:'', texto:'', prioridade:'normal', prazo:'', alvoTipo:'', alvoId:'', alvoRotulo:'', realceId: (typeof anelAtivoId !== 'undefined' && anelAtivoId) || '' };
   const listaRealces = (typeof aneis !== 'undefined' ? aneis : []).filter(a=> !a.detonado || a.id === f.realceId);
   const form = lemForm ? `<div class="lem-form">
-    <input type="text" id="lem-titulo" maxlength="200" placeholder="Título (ex.: Conferir azimute do SL07)" value="${escapeHtml(f.titulo)}">
+    <input type="text" id="lem-titulo" maxlength="200" placeholder="Título (ex.: Conferir mergulho do SL07)" value="${escapeHtml(f.titulo)}">
     <textarea id="lem-texto" rows="9" maxlength="2000" placeholder="Detalhes, números, o que decidir, quem falar, passos…">${escapeHtml(f.titulo && f.texto === f.titulo ? '' : f.texto)}</textarea>
     <div class="lem-linha">
       <label>Realce<select id="lem-realce"><option value="">— sem realce —</option>${listaRealces.map(a=>`<option value="${escapeHtml(a.id)}" ${f.realceId === a.id ? 'selected' : ''}>${escapeHtml(a.nome)}</option>`).join('')}</select></label>

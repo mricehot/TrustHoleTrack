@@ -40,11 +40,11 @@ function htmlPE(k){
     const w = (r.mperf / mx * 100).toFixed(1) + '%';
     return `<div class="pe-lin ${r.sem ? 'pe-sem' : ''}"><div class="pe-top"><b>${escHtml(r.nome)}</b><span class="pe-tot">${num(r.mperf)}<small> m perfilados</small></span></div>
       <div class="pe-barra" title="metros perfilados"><i style="width:${w};background:${CP}"></i></div>
-      <div class="pe-nums"><span><i style="background:${CP}"></i>${r.perf} ${r.perf === 1 ? 'furo perfilado' : 'furos perfilados'}</span><span><i style="background:${CT}"></i>${r.topo} topografados</span><span><i style="background:${CA}"></i>${r.az} azimutes</span>${r.metros ? `<span>${num(r.metros)} m lançados</span>` : ''}</div></div>`;
+      <div class="pe-nums"><span><i style="background:${CP}"></i>${r.perf} ${r.perf === 1 ? 'furo perfilado' : 'furos perfilados'}</span><span><i style="background:${CT}"></i>${r.topo} topografados</span>${r.metros ? `<span>${num(r.metros)} m lançados</span>` : ''}</div></div>`;
   }).join('') || '<div class="hint">Nenhuma equipe cadastrada ou nenhuma marcação no período.</div>';
   return `<div class="pe-cab"><div class="pe-tit">Produção das equipes</div><div class="pe-sub">${escHtml(P.rot)} · ${escHtml(typeof nomeEscopoEquipes === 'function' ? nomeEscopoEquipes() : '')}</div></div>
     <div class="anel-chips pe-abas">${abas}</div>
-    <div class="pe-resumo"><span class="pe-dest"><b style="color:${CP}">${num(tot.mp)} m</b> perfilados</span><span><b>${tot.p}</b> ${tot.p === 1 ? 'furo perfilado' : 'furos perfilados'}</span><span><b style="color:${CT}">${tot.t}</b> topografados</span><span><b style="color:${CA}">${tot.a}</b> azimutes</span></div>${linhas}
+    <div class="pe-resumo"><span class="pe-dest"><b style="color:${CP}">${num(tot.mp)} m</b> perfilados</span><span><b>${tot.p}</b> ${tot.p === 1 ? 'furo perfilado' : 'furos perfilados'}</span><span><b style="color:${CT}">${tot.t}</b> topografados</span></div>${linhas}
     <div class="hint pe-nota">Equipe vem da pergunta feita no checklist ao marcar. Marcações antigas ficam em "Sem equipe marcada".</div>`;
 }
 
@@ -84,10 +84,10 @@ function montarBoletimDia(){
   let o = `📋 *BOLETIM DIARIO* - ${dd2} (${dias[d.getDay()]})${rdSoEu ? ' - so minhas marcacoes' : ''}\n`;
   if(!tot.p && !tot.t && !tot.a && !reais.length) return o + '\nSem producao registrada no checklist hoje.';
   o += `\n*PERFILAGEM DO DIA*\n*${num(tot.m)} m* em ${tot.p} ${tot.p === 1 ? 'furo' : 'furos'}`;
-  o += `\nTopografia: ${tot.t} ${tot.t === 1 ? 'furo' : 'furos'} | Azimute: ${tot.a} ${tot.a === 1 ? 'furo' : 'furos'}`;
+  o += `\nTopografia: ${tot.t} ${tot.t === 1 ? 'furo' : 'furos'}`;
   const eqs = rdSoEu ? [] : rows.filter(r => r.total || r.mperf);
-  if(eqs.length){ o += `\n\n*POR EQUIPE*`; eqs.forEach(r => { o += `\n${sa(r.nome)}: *${num(r.mperf)} m* (${r.perf} perf. | ${r.topo} topo | ${r.az} azim.)`; }); }
-  if(reais.length){ o += `\n\n*POR REALCE*`; reais.forEach(([id, r]) => { const p = []; if(r.p) p.push(`${num(r.m)} m perfilados (${r.p} ${r.p === 1 ? 'furo' : 'furos'})`); if(r.t) p.push(`${r.t} topo`); if(r.a) p.push(`${r.a} azim.`); if(r.tr) p.push(`${r.tr} ${r.tr === 1 ? 'leque tratado' : 'leques tratados'}`); o += `\n${sa(nomeAnel(id))}: ${p.join(' | ')}`; }); }
+  if(eqs.length){ o += `\n\n*POR EQUIPE*`; eqs.forEach(r => { o += `\n${sa(r.nome)}: *${num(r.mperf)} m* (${r.perf} perf. | ${r.topo} topo)`; }); }
+  if(reais.length){ o += `\n\n*POR REALCE*`; reais.forEach(([id, r]) => { const p = []; if(r.p) p.push(`${num(r.m)} m perfilados (${r.p} ${r.p === 1 ? 'furo' : 'furos'})`); if(r.t) p.push(`${r.t} topo`);; if(r.tr) p.push(`${r.tr} ${r.tr === 1 ? 'leque tratado' : 'leques tratados'}`); o += `\n${sa(nomeAnel(id))}: ${p.join(' | ')}`; }); }
   const sr = perfiladosSemReal();
   if(sr.length) o += `\n\n*OBS:* ${sa(textoSemReal(sr))} Metragem real ainda nao lancada.`;
   return o;
@@ -117,10 +117,10 @@ function abrirResumoDia(soEu){
   const vazio = !reais.length && !eqs.length;
   root.innerHTML = `<div class="modal-overlay" id="modal-overlay"><div class="modal-box modal-box-larga pe-box"><div class="pe-cab"><div class="pe-tit">Resumo do dia</div><div class="pe-sub">O que foi feito hoje · ${dd2}${rdSoEu ? ' · só as suas marcações' : ''}</div></div>
     <div class="home-modo" role="group" aria-label="Quem"><button type="button" class="${rdSoEu ? 'ghost' : 'steel'}" id="rd-todos">Todos</button><button type="button" class="${rdSoEu ? 'steel' : 'ghost'}" id="rd-eu">Só eu</button></div>
-    ${vazio ? `<div class="hint">${rdSoEu ? 'Você ainda não marcou nada hoje.' : 'Nada registrado no checklist hoje.'}</div>` : `<div class="rd-kpis">${kp(num(tot.m) + ' m', 'perfilados', CP)}${kp(tot.p, tot.p === 1 ? 'furo perfilado' : 'furos perfilados', CP)}${kp(tot.t, 'topografados', CT)}${rdSoEu ? '' : kp(tot.a, 'azimutes', CA)}${kp(tot.tr, tot.tr === 1 ? 'leque tratado' : 'leques tratados', '#555')}</div>
-    <div class="rd-sec">Por realce</div>${reais.map(r => `<div class="rd-lin"><b>${escHtml(r.nome)}</b><span>${r.p ? `<em style="color:${CP}">${num(r.m)} m</em> (${r.p} ${r.p === 1 ? 'furo' : 'furos'})${semRealPorAnel[r.id] ? ` <span class="rd-est" title="inclui metros da profundidade planejada">* ${semRealPorAnel[r.id]} sem real</span>` : ''}` : ''}${r.t ? ` · ${r.t} topo` : ''}${r.a ? ` · ${r.a} azim.` : ''}${r.tr ? ` · ${r.tr} ${r.tr === 1 ? 'leque tratado' : 'leques tratados'}` : ''}</span></div>`).join('')}
+    ${vazio ? `<div class="hint">${rdSoEu ? 'Você ainda não marcou nada hoje.' : 'Nada registrado no checklist hoje.'}</div>` : `<div class="rd-kpis">${kp(num(tot.m) + ' m', 'perfilados', CP)}${kp(tot.p, tot.p === 1 ? 'furo perfilado' : 'furos perfilados', CP)}${kp(tot.t, 'topografados', CT)}${kp(tot.tr, tot.tr === 1 ? 'leque tratado' : 'leques tratados', '#555')}</div>
+    <div class="rd-sec">Por realce</div>${reais.map(r => `<div class="rd-lin"><b>${escHtml(r.nome)}</b><span>${r.p ? `<em style="color:${CP}">${num(r.m)} m</em> (${r.p} ${r.p === 1 ? 'furo' : 'furos'})${semRealPorAnel[r.id] ? ` <span class="rd-est" title="inclui metros da profundidade planejada">* ${semRealPorAnel[r.id]} sem real</span>` : ''}` : ''}${r.t ? ` · ${r.t} topo` : ''}${r.tr ? ` · ${r.tr} ${r.tr === 1 ? 'leque tratado' : 'leques tratados'}` : ''}</span></div>`).join('')}
     ${(() => { const sr = perfiladosSemReal(); return sr.length ? `<div class="rd-obs">⚠ <b>Observação:</b> ${escHtml(textoSemReal(sr))} A metragem real ainda não foi lançada, então o total de metros é estimado.</div>` : ''; })()}
-    ${eqs.length ? '<div class="rd-sec">Por equipe</div>' : ''}${eqs.map(r => `<div class="rd-lin"><b>${escHtml(r.nome)}</b><span><em style="color:${CP}">${num(r.mperf)} m</em> · ${r.perf} perf. · ${r.topo} topo · ${r.az} azim.</span></div>`).join('')}`}
+    ${eqs.length ? '<div class="rd-sec">Por equipe</div>' : ''}${eqs.map(r => `<div class="rd-lin"><b>${escHtml(r.nome)}</b><span><em style="color:${CP}">${num(r.mperf)} m</em> · ${r.perf} perf. · ${r.topo} topo</span></div>`).join('')}`}
     <div class="pe-bol"><div class="pe-bol-t">📋 Boletim <small>para o grupo de alinhamento</small></div><pre id="rd-pre"></pre><div class="pe-bol-a"><button class="steel" id="rd-wa">Enviar no WhatsApp</button><button class="ghost" id="rd-copiar">Copiar texto</button></div></div>
     <div class="modal-actions"><button class="ghost" id="rd-eq">Produção das equipes</button><button class="ghost" id="rd-fechar">Fechar</button></div></div></div>`;
   document.getElementById('rd-pre').textContent = txt;
@@ -191,7 +191,7 @@ function estatRealceHTML(a, info){
   return `<div class="er-painel">
     <div class="er-kpis"><span><b>${est.ok}/${lqs.length}</b> leques completos</span><span><b>${trat}/${lqs.length}</b> tratados</span><span><b>${num(metros)} m</b> perfilados</span>${obstr ? `<span class="er-obs"><b>${obstr}</b> obstruídos</span>` : ''}</div>
     <div class="er-grade">
-      <div class="er-card"><div class="er-t">Progresso dos furos</div>${barraH('Perf.', perf.length, N, CP)}${barraH('Topo.', topo.length, N, CT)}${barraH('Azim.', az.length, N, CA)}</div>
+      <div class="er-card"><div class="er-t">Progresso dos furos</div>${barraH('Perf.', perf.length, N, CP)}${barraH('Topo.', topo.length, N, CT)}</div>
       <div class="er-card"><div class="er-t">Leques por situação</div><div class="er-emp">${seg('ok', '#2f7d32', 'completos')}${seg('and', '#c9962b', 'em andamento')}${seg('obs', '#c23b2f', 'com obstrução')}${seg('ini', '#9aa0ab', 'não iniciados')}</div>
         <div class="er-leg"><span><i style="background:#2f7d32"></i>${est.ok} completos</span><span><i style="background:#c9962b"></i>${est.and} andamento</span>${est.obs ? `<span><i style="background:#c23b2f"></i>${est.obs} obstr.</span>` : ''}<span><i style="background:#9aa0ab"></i>${est.ini} não iniciados</span></div></div>
       <div class="er-card"><div class="er-t">Marcações por dia <small>(14 dias)</small></div>${tot14 ? `<svg viewBox="0 0 ${W} ${H}" class="er-svg" preserveAspectRatio="none">${bars}</svg><div class="er-leg"><span><i style="background:${CP}"></i>perfilados</span><span><i style="background:${CT}"></i>topografados</span></div>` : '<div class="hint">Sem marcações nos últimos 14 dias.</div>'}</div>

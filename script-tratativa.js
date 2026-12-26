@@ -1,4 +1,4 @@
-// ---------- Tratamento dos dados: perfilagem -> topografia -> azimute -> tratado, por leque e por realce ----------
+// ---------- Tratamento dos dados: perfilagem -> topografia -> tratado, por leque e por realce ----------
 // Tudo sai do checklist: o furo obstruído/detonado não conta (100% = tudo que dava para fazer).
 function estadoTratativaLeque(c){
   const fs = checklistFurosDoLeque(c.id), uteis = fs.filter(f=>!f.obstruido);
@@ -78,10 +78,10 @@ function abrirRealceNoChecklist(anelId, lequeId){
 function htmlTratadoLeque(c){
   const e = estadoTratativaLeque(c);
   if(e.tratado) return `<div class="trat-faixa ok"><span>✓ Tratado${c.tratadoPor ? ' por ' + escHtml(c.tratadoPor) : ''}</span><button type="button" class="ghost" onclick="event.stopPropagation(); marcarLequeTratado('${c.id}', false)">Desfazer</button></div>`;
-  if(e.pronto) return `<div class="trat-faixa pronto"><span>● Pronto para tratar${e.liberado && !e.completo ? ' · liberado manualmente' : e.az ? '' : ' · falta azimute em ' + e.semAz}</span><button type="button" class="steel" onclick="event.stopPropagation(); marcarLequeTratado('${c.id}')">Marcar tratado</button></div>`;
+  if(e.pronto) return `<div class="trat-faixa pronto"><span>● Pronto para tratar${e.liberado && !e.completo ? ' · liberado manualmente' : ''}</span><button type="button" class="steel" onclick="event.stopPropagation(); marcarLequeTratado('${c.id}')">Marcar tratado</button></div>`;
   return '';
 }
-const TRAT_ETAPAS = [['perf','1','Perfilagem','#1f8a4c'], ['topo','2','Topografia','#1f63b0'], ['az','3','Azimute','#8a5cc2'], ['tratado','4','Tratado','#0f7d78']];
+const TRAT_ETAPAS = [['perf','1','Perfilagem','#1f8a4c'], ['topo','2','Topografia','#1f63b0'], ['tratado','3','Tratado','#0f7d78']];
 // ---- Tabela densa (computador): uma linha por leque, ordenável, com filtro por situação ----
 const tratTab = { filtro:'todos', ordem:'leque', dir:1 };
 const TRAT_SIT = { pendente:'Pendente', andamento:'Em andamento', pronto:'Pronto p/ tratar', tratado:'Tratado' };
@@ -128,7 +128,7 @@ function tabelaTratativa(a, es){
   const cont = { todos: resto.length }; ['andamento','pendente','tratado'].forEach(k=> cont[k] = resto.filter(e=>situacaoLeque(e) === k).length);
   const ordemSit = { andamento:1, pendente:2, tratado:3 };
   const val = {
-    leque: e=> null, uteis: e=> e.uteis, perf: e=> e.feitos.perf, topo: e=> e.feitos.topo, az: e=> e.uteis - e.semAz,
+    leque: e=> null, uteis: e=> e.uteis, perf: e=> e.feitos.perf, topo: e=> e.feitos.topo,
     sit: e=> ordemSit[situacaoLeque(e)], data: e=> e.c.tratadoEm || '', boca: e=> { const r = bocaResumoLeque(e.c, a.id); return r ? r.maxP : -1; }
   }[tratTab.ordem];
   let linhas = resto.filter(e=> tratTab.filtro === 'todos' || situacaoLeque(e) === tratTab.filtro);
@@ -138,17 +138,17 @@ function tabelaTratativa(a, es){
   const filtros = [['todos','Todos'], ['andamento','Em andamento'], ['pendente','Pendentes'], ['tratado','Tratados']]
     .map(([k, r])=> `<button type="button" class="trat-filtro ${tratTab.filtro === k ? 'on' : ''}" onclick="filtrarTratativa('${k}')">${r} <b>${cont[k]}</b></button>`).join('');
   const dt = (c)=> c.tratado && c.tratadoEm ? new Date(c.tratadoEm).toLocaleDateString('pt-BR', { day:'2-digit', month:'2-digit' }) + (c.tratadoPor ? ' · ' + escHtml(c.tratadoPor) : '') : '—';
-  const linha = e=>{ const sit = situacaoLeque(e), cod = escHtml(codigoLequeCk(e.c)), az = e.uteis - e.semAz;
+  const linha = e=>{ const sit = situacaoLeque(e), cod = escHtml(codigoLequeCk(e.c));
     const dados = (e.tratado || e.pronto) ? `<button type="button" class="ghost trat-dados" onclick="abrirDadosLeque('${e.c.id}')" title="imagem, executado, desvio e observação de cada furo">📝 Dados</button> ` : '';
     const acao = dados + (e.tratado ? `<button type="button" class="ghost" onclick="marcarLequeTratado('${e.c.id}', false)">↩ Desfazer</button>`
       : e.pronto ? `${e.liberado && !e.completo ? `<button type="button" class="ghost" onclick="liberarLequeTratamento('${e.c.id}', false)" title="tira da lista de prontos">↩ Tirar</button> ` : ''}<button type="button" class="steel" onclick="marcarLequeTratado('${e.c.id}')">Tratado</button>`
       : `<button type="button" class="ghost" onclick="liberarLequeTratamento('${e.c.id}')" title="libera para tratar mesmo sem completar as etapas">Liberar p/ tratar</button>`);
     const n = (v)=> `<td class="num ${v >= e.uteis && e.uteis ? 'cheio' : ''}">${v}<small>/${e.uteis}</small></td>`;
     return `<tr class="sit-${sit}"><td><button type="button" class="trat-cod-t" onclick="abrirRealceNoChecklist('${a.id}','${e.c.id}')" title="abrir no checklist">${cod}</button></td>
-      <td class="num">${e.uteis}</td>${n(e.feitos.perf)}${n(e.feitos.topo)}${n(az)}
-      <td><span class="trat-sit ${sit}">${sit === 'pronto' ? (e.liberado && !e.completo ? 'Liberado (incompleto)' : e.az ? 'Azimute completo' : 'Falta azimute em ' + e.semAz) : TRAT_SIT[sit]}</span></td><td class="boca">${htmlBocaLeque(e.c, a.id)}</td><td class="data">${dt(e.c)}</td><td class="acao">${acao}</td></tr>`; };
-  const cab = (ordenavel)=> ordenavel ? `${th('leque','Leque')}${th('uteis','Furos','num')}${th('perf','Perfilados','num')}${th('topo','Topografados','num')}${th('az','Azimutes','num')}${th('sit','Situação')}${th('boca','Boca (planta)')}${th('data','Tratado em')}<th></th>`
-    : `<th><span>Leque</span></th><th class="num"><span>Furos</span></th><th class="num"><span>Perfilados</span></th><th class="num"><span>Topografados</span></th><th class="num"><span>Azimutes</span></th><th><span>Situação</span></th><th><span>Boca (planta)</span></th><th></th><th></th>`;
+      <td class="num">${e.uteis}</td>${n(e.feitos.perf)}${n(e.feitos.topo)}
+      <td><span class="trat-sit ${sit}">${sit === 'pronto' ? (e.liberado && !e.completo ? 'Liberado (incompleto)' : 'Completo') : TRAT_SIT[sit]}</span></td><td class="boca">${htmlBocaLeque(e.c, a.id)}</td><td class="data">${dt(e.c)}</td><td class="acao">${acao}</td></tr>`; };
+  const cab = (ordenavel)=> ordenavel ? `${th('leque','Leque')}${th('uteis','Furos','num')}${th('perf','Perfilados','num')}${th('topo','Topografados','num')}${th('sit','Situação')}${th('boca','Boca (planta)')}${th('data','Tratado em')}<th></th>`
+    : `<th><span>Leque</span></th><th class="num"><span>Furos</span></th><th class="num"><span>Perfilados</span></th><th class="num"><span>Topografados</span></th><th><span>Situação</span></th><th><span>Boca (planta)</span></th><th></th><th></th>`;
   const secProntos = prontos.length ? `<section class="trat-prontos-d" aria-label="Leques prontos para tratar"><div class="trat-prontos-d-topo"><h4>● Prontos para tratar <b>${prontos.length}</b></h4>
       <button type="button" class="steel" onclick="marcarProntosTratados('${a.id}')">Marcar ${prontos.length === 1 ? 'este leque como tratado' : 'os ' + prontos.length + ' como tratados'}</button></div>
       <div class="trat-tabela-rolagem"><table><thead><tr>${cab(false)}</tr></thead><tbody>${prontos.map(linha).join('')}</tbody></table></div></section>` : '';
@@ -173,7 +173,7 @@ function renderTratativa(){
   const dados = lista.map(a=>{ const es = checklistLeques.filter(c=>c.anelId === a.id).map(estadoTratativaLeque).sort(ord); return { a, es }; });
   const prontosTot = dados.reduce((s,d)=> s + d.es.filter(e=>e.pronto).length, 0);
   const cartoes = dados.map(({a, es})=>{
-    const n = es.length, cont = { perf: es.filter(e=>e.perf).length, topo: es.filter(e=>e.topo).length, az: es.filter(e=>e.az).length, tratado: es.filter(e=>e.tratado).length };
+    const n = es.length, cont = { perf: es.filter(e=>e.perf).length, topo: es.filter(e=>e.topo).length, tratado: es.filter(e=>e.tratado).length };
     const linhas = TRAT_ETAPAS.map(([k, num, rot, cor])=>{ const v = cont[k], pct = n ? Math.round(v / n * 100) : 0;
       return `<div class="trat-linha"><span class="trat-rot"><i style="background:${cor}">${num}</i>${rot}</span><div class="trat-bar"><i style="width:${pct}%;background:${cor}"></i></div><b>${v}/${n}</b></div>`; }).join('');
     const prontos = es.filter(e=>e.pronto);
@@ -183,7 +183,7 @@ function renderTratativa(){
     const listaTratados = tratados.length ? `<section class="trat-tratados" aria-label="Leques tratados"><h4>✓ Leques tratados (${tratados.length})</h4>${tratados.map(e=>`<div class="trat-linha-tr"><b>${escHtml(codigoLequeCk(e.c))}</b><span>${dtTrat(e.c)}${e.c.tratadoPor ? ' · ' + escHtml(e.c.tratadoPor) : ''}</span>${htmlBocaLeque(e.c, a.id, true)}<button type="button" class="ghost trat-dados-m" onclick="abrirDadosLeque('${e.c.id}')" aria-label="Dados do leque" title="dados do leque">📝</button><button type="button" class="ghost trat-desfaz" onclick="desfazerTratadoConfirmar('${e.c.id}')" aria-label="Desfazer tratado" title="tira o leque de tratado e volta para a lista de pendentes">↩</button></div>`).join('')}</section>` : '';
     const chips = es.map(e=>{ const cod = codigoLequeCk(e.c); const cl = e.tratado ? 'tratado' : e.pronto ? 'pronto' : (e.perf || e.topo || e.feitos.perf || e.feitos.topo) ? 'parcial' : '';
       return `<button type="button" class="trat-chip ${cl}" onclick="abrirRealceNoChecklist('${a.id}','${e.c.id}')" title="${e.tratado ? 'tratado' : e.pronto ? 'pronto para tratar' : 'ver no checklist'}">${escHtml(cod)}${e.tratado ? ' ✓' : ''}</button>`; }).join('');
-    const listaProntos = prontos.length ? `<div class="trat-prontos"><div class="trat-prontos-t"><b>Prontos para tratar (${prontos.length})</b><button type="button" class="ghost" onclick="marcarProntosTratados('${a.id}')">Marcar todos</button></div>${prontos.map(e=>`<div class="trat-pronto"><button type="button" class="trat-cod" onclick="abrirRealceNoChecklist('${a.id}','${e.c.id}')">${escHtml(codigoLequeCk(e.c))}</button><span>${e.uteis} furos<small class="${e.az ? 'az-ok' : 'az-falta'}">${e.liberado && !e.completo ? 'liberado · perf ' + e.feitos.perf + '/' + e.uteis + ' · topo ' + e.feitos.topo + '/' + e.uteis + ' · ' : ''}azimute ${e.uteis - e.semAz}/${e.uteis}</small></span><button type="button" class="ghost trat-dados-m" onclick="abrirDadosLeque('${e.c.id}')" aria-label="Dados do leque" title="dados do leque">📝</button><button type="button" class="steel" onclick="marcarLequeTratado('${e.c.id}')">Tratado</button></div>`).join('')}</div>` : '';
+    const listaProntos = prontos.length ? `<div class="trat-prontos"><div class="trat-prontos-t"><b>Prontos para tratar (${prontos.length})</b><button type="button" class="ghost" onclick="marcarProntosTratados('${a.id}')">Marcar todos</button></div>${prontos.map(e=>`<div class="trat-pronto"><button type="button" class="trat-cod" onclick="abrirRealceNoChecklist('${a.id}','${e.c.id}')">${escHtml(codigoLequeCk(e.c))}</button><span>${e.uteis} furos<small class="az-ok">${e.liberado && !e.completo ? 'liberado · perf ' + e.feitos.perf + '/' + e.uteis + ' · topo ' + e.feitos.topo + '/' + e.uteis : 'completo'}</small></span><button type="button" class="ghost trat-dados-m" onclick="abrirDadosLeque('${e.c.id}')" aria-label="Dados do leque" title="dados do leque">📝</button><button type="button" class="steel" onclick="marcarLequeTratado('${e.c.id}')">Tratado</button></div>`).join('')}</div>` : '';
     return `<section class="trat-card"><header><div><b>${escHtml(a.nome)}</b><small>${escHtml(a.nivel || '')}${a.nivel && a.orientacao ? ' · ' : ''}${a.orientacao === 'ascendente' ? '↑ Ascendente' : a.orientacao === 'descendente' ? '↓ Descendente' : ''}</small></div><button type="button" class="ghost" onclick="abrirRealceNoChecklist('${a.id}')">Checklist ›</button></header>
       <div class="trat-corpo"><div class="trat-lado"><div class="trat-acoes-card"><button type="button" class="steel" onclick="abrirRelatorio2D('${a.id}')" title="PDF: imagem geral dos leques e, por leque, imagem + tabela de furos">📐 Relatório 2D</button><button type="button" class="ghost" onclick="abrirAndamentoRealce('${a.id}')" title="resumo do andamento deste realce para passar à equipe (PDF, texto ou WhatsApp)">📊 Andamento</button></div>
       <label class="trat-arq ${a.arquivosOk ? 'ok' : ''}"><input type="checkbox" ${a.arquivosOk ? 'checked' : ''} onchange="alternarArquivosRealce('${a.id}', this.checked)"><span><b>${a.arquivosOk ? '✓ Arquivos do realce recebidos' : 'Arquivos do realce ainda não recebidos'}</b>${a.arquivosOk && a.arquivosOkEm ? `<small>${new Date(a.arquivosOkEm).toLocaleDateString('pt-BR', { day:'2-digit', month:'2-digit' })}${a.arquivosOkPor ? ' · ' + escHtml(a.arquivosOkPor) : ''}</small>` : '<small>marque quando tiver os arquivos</small>'}</span></label>

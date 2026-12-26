@@ -191,7 +191,7 @@ async function bcNuvemPuxar(){
 (function(){ if(typeof atualizarDoServidor !== 'function') return; const orig = atualizarDoServidor;
   atualizarDoServidor = async function(){ const r = await orig.apply(this, arguments); try{ await bcNuvemPuxar(); }catch(e){} return r; }; })();
 function bcLinhaHtml(l){
-  const f = l.proj, info = [isFinite(f.az) ? 'Az ' + bcFmtOpc(f.az) + '°' : '', isFinite(f.mergulho) ? 'Merg ' + bcFmtOpc(f.mergulho) + '°' : '', isFinite(f.comp) ? bcFmtOpc(f.comp) + ' m' : ''].filter(Boolean).join(' · ');
+  const f = l.proj, info = [isFinite(f.mergulho) ? 'Merg ' + bcFmtOpc(f.mergulho) + '°' : '', isFinite(f.comp) ? bcFmtOpc(f.comp) + ' m' : ''].filter(Boolean).join(' · ');
   const d = (v)=> `<td class="bc-n ${v < 0 ? 'neg' : (v > 0 ? 'pos' : '')}">${bcFmt(v, true)}</td>`;
   return `<tr class="${l.ok ? '' : 'bc-fora-l'}">
     <td class="bc-furo" data-l="Furo"><b>F${l.num}</b>${info ? `<small>${bcEsc(info)}</small>` : ''}</td>
@@ -774,9 +774,9 @@ async function bcCopiarRelatorio(){
 // ---- exportação ----
 function bcTabela(){
   const r = bcCalcularRel();
-  const cab = ['Realce', 'Leque', 'Furo', 'X projeto', 'Y projeto', 'Z projeto', 'X levantado', 'Y levantado', 'Z levantado', 'ΔX', 'ΔY', '2D', 'Status', 'Azimute', 'Mergulho', 'Comprimento'];
+  const cab = ['Realce', 'Leque', 'Furo', 'X projeto', 'Y projeto', 'Z projeto', 'X levantado', 'Y levantado', 'Z levantado', 'ΔX', 'ΔY', '2D', 'Status', 'Mergulho', 'Comprimento'];
   const linhas = [];
-  r.grupos.forEach(g=> g.linhas.forEach(l=> linhas.push([bcNomeRealce(), l.leque, 'F' + l.num, ...[l.proj.x, l.proj.y, l.proj.z, l.lev.x, l.lev.y, l.lev.z, l.dx, l.dy, l.planta].map(bcFmtExp), l.ok ? 'OK' : 'FORA', bcFmtOpc(l.proj.az), bcFmtOpc(l.proj.mergulho), bcFmtOpc(l.proj.comp)])));
+  r.grupos.forEach(g=> g.linhas.forEach(l=> linhas.push([bcNomeRealce(), l.leque, 'F' + l.num, ...[l.proj.x, l.proj.y, l.proj.z, l.lev.x, l.lev.y, l.lev.z, l.dx, l.dy, l.planta].map(bcFmtExp), l.ok ? 'OK' : 'FORA', bcFmtOpc(l.proj.mergulho), bcFmtOpc(l.proj.comp)])));
   return { cab, linhas };
 }
 function bcExportarCSV(){

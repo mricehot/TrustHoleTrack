@@ -162,7 +162,7 @@ function htmlLinhaAnel(a, info){
   const furosA = info.furosA || [];
   const nF = furosA.length, nPerf = furosA.filter(f=>f.perfilado).length, nTopo = furosA.filter(f=>f.topografado).length;
   const nAz = furosA.filter(f=> typeof furoTemAzimute === 'function' && furoTemAzimute(f)).length;
-  const nums = nF ? `<span class="ar-n" title="furos perfilados">Perf <b>${nPerf}/${nF}</b></span><span class="ar-n" title="furos topografados">Topo <b>${nTopo}/${nF}</b></span><span class="ar-n" title="furos azimutados">Az <b>${nAz}/${nF}</b></span>` : '<span class="ar-n">sem furos no checklist</span>';
+  const nums = nF ? `<span class="ar-n" title="furos perfilados">Perf <b>${nPerf}/${nF}</b></span><span class="ar-n" title="furos topografados">Topo <b>${nTopo}/${nF}</b></span>` : '<span class="ar-n">sem furos no checklist</span>';
   const verMetros = localStorage.getItem('perfilagem-realce-metros') === '1';
   const metrosPerf = verMetros && nF ? furosA.filter(f=>f.perfilado).reduce((t,f)=> t + (typeof metrosPerfilFuro === 'function' ? metrosPerfilFuro(f) : (Number(f.metragem)||0)), 0) : 0;
   const metrosTxt = verMetros && nF ? `<span class="ar-n ar-met" title="metros perfilados neste realce (profundidade real; sem real, a planejada)">Perfilado <b>${metrosPerf.toLocaleString('pt-BR', { maximumFractionDigits:1 })} m</b></span>` : '';

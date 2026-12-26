@@ -35,7 +35,6 @@ function dadosHomeInicio(offset, modo){
   furos.forEach(f=>{
     if(f.perfilado && f.perfiladoEm) marca(chaveDia(f.perfiladoEm), 'perf');
     if(f.topografado && f.topografadoEm) marca(chaveDia(f.topografadoEm), 'topo');
-    if(furoTemAzimute(f) && f.azimuteEm) marca(chaveDia(f.azimuteEm), 'az');
   });
   const rel = dadosRelatorioTratativa([...idsA]).realces;
   const ymAtual = iniISO.slice(0,7); let metrosMes = 0, tratMes = 0; const tratadosSemana = [];
@@ -58,8 +57,8 @@ function dadosHomeInicio(offset, modo){
   const ritmo = { perf: ult7('perf') / 6, topo: ult7('topo') / 6, az: ult7('az') / 6 };
   const porRealce = realcesEsc.filter(a=> !a.detonado).map(a=>{
     const es = est.filter(e=>e.c.anelId === a.id), fs = furos.filter(f=> es.some(e=>e.c.id === f.checklistLequeId)), u = fs.filter(f=>!f.obstruido);
-    const ult = fs.reduce((m, f)=>{ [f.perfiladoEm, f.topografadoEm, f.azimuteEm].forEach(x=>{ if(x){ const c = chaveDia(x); if(c > m) m = c; } }); return m; }, '');
-    const semana = fs.reduce((s, f)=> s + [[f.perfilado, f.perfiladoEm], [f.topografado, f.topografadoEm], [furoTemAzimute(f), f.azimuteEm]].filter(([ok, dt])=> ok && dt && chaveDia(dt) >= iniISO && chaveDia(dt) <= fimISO).length, 0);
+    const ult = fs.reduce((m, f)=>{ [f.perfiladoEm, f.topografadoEm].forEach(x=>{ if(x){ const c = chaveDia(x); if(c > m) m = c; } }); return m; }, '');
+    const semana = fs.reduce((s, f)=> s + [[f.perfilado, f.perfiladoEm], [f.topografado, f.topografadoEm]].filter(([ok, dt])=> ok && dt && chaveDia(dt) >= iniISO && chaveDia(dt) <= fimISO).length, 0);
     const n = es.length, trat = es.filter(e=>e.tratado).length;
     return { a, n, trat, prontos: es.filter(e=>e.pronto).length, esperaTopo: u.filter(f=>f.perfilado && !f.topografado).length, esperaAz: u.filter(f=>f.topografado && !furoTemAzimute(f)).length, nU: u.length, perf: u.filter(f=>f.perfilado).length, topo: u.filter(f=>f.topografado).length, az: u.filter(f=>furoTemAzimute(f)).length,
       ult, semana, completo: n > 0 && trat === n,
@@ -91,25 +90,24 @@ function renderHome(){
   const kpi = (rot, v, a, cor, unid)=> `<div class="home-kpi" style="--c:${cor}"><span>${rot}</span><b>${unid === 'm' ? fmtHM(v) + '<small> m</small>' : v}</b>${setaHome(varHome(v, a))}</div>`;
   const maxDia = k => Math.max(1, ...d.dias.map(x=>x[k]));
   const celula = (x, k)=> `<td class="n" style="--p:${Math.round(x[k] / maxDia(k) * 100)}%">${x[k] || '·'}</td>`;
-  const linhasDia = d.dias.map(x=> `<tr><th>${x.nome}<small>${x.dd}</small></th>${x.folga && !x.perf && !x.topo && !x.az && !x.trat ? '<td colspan="4" class="folga-t">folga</td>' : celula(x,'perf') + celula(x,'topo') + celula(x,'az') + celula(x,'trat')}</tr>`).join('');
+  const linhasDia = d.dias.map(x=> `<tr><th>${x.nome}<small>${x.dd}</small></th>${x.folga && !x.perf && !x.topo && !x.trat ? '<td colspan="3" class="folga-t">folga</td>' : celula(x,'perf') + celula(x,'topo') + celula(x,'trat')}</tr>`).join('');
   // O que fazer agora
   const acoes = [];
   const maior = (k, filtro)=> d.porRealce.filter(r=> !r.completo && (filtro ? filtro(r) : r[k] > 0)).sort((x, y)=> (y[k] || 0) - (x[k] || 0))[0];
   const irPara = (r, view, lequeId)=> r ? `irParaRealceHome('${r.a.id}','${view}')` : `mostrarView('${view}')`;
   const em = r=> r && d.porRealce.filter(x=> !x.completo).length > 1 ? ` · mais em <b>${e2(r.a.nome)}</b>` : '';
   const rPronto = maior('prontos'), rTopo = maior('esperaTopo'), rAz = maior('esperaAz'), rArq = d.porRealce.find(r=> !r.completo && !r.a.arquivosOk);
-  if(d.prontos) acoes.push({ t:'ok', icone:'✓', txt:`<b>${d.prontos}</b> ${d.prontos === 1 ? 'leque pronto' : 'leques prontos'} para tratar${d.prontosSemAz ? ` · <b>${d.prontosSemAz}</b> ainda sem azimute completo` : ''}${em(rPronto)}`, ir:irPara(rPronto, 'perfilagem'), rot:'Tratar' });
+  if(d.prontos) acoes.push({ t:'ok', icone:'✓', txt:`<b>${d.prontos}</b> ${d.prontos === 1 ? 'leque pronto' : 'leques prontos'} para tratar${em(rPronto)}`, ir:irPara(rPronto, 'perfilagem'), rot:'Tratar' });
   if(p.esperaTopo) acoes.push({ t:'av', icone:'⏳', txt:`<b>${p.esperaTopo}</b> furos perfilados esperando topografia${em(rTopo)}`, ir:irPara(rTopo, 'checklist'), rot:'Checklist' });
-  if(p.esperaAz) acoes.push({ t:'av', icone:'⏳', txt:`<b>${p.esperaAz}</b> furos topografados esperando azimute${em(rAz)}`, ir:irPara(rAz, 'checklist'), rot:'Checklist' });
   if(d.semArquivos.length) acoes.push({ t:'av', icone:'📁', txt:`Arquivos ainda não recebidos: <b>${d.semArquivos.map(e2).join(', ')}</b>`, ir:irPara(rArq, 'perfilagem'), rot:'Ver' });
   d.porRealce.filter(r=> !r.completo && r.parado !== null && r.parado >= 3).forEach(r=> acoes.push({ t:'ruim', icone:'⚠', txt:`<b>${e2(r.a.nome)}</b> sem movimento há ${r.parado} dias`, ir:irPara(r, 'checklist'), rot:'Abrir' }));
   if(p.obst) acoes.push({ t:'info', icone:'⛔', txt:`<b>${p.obst}</b> ${p.obst === 1 ? 'furo obstruído' : 'furos obstruídos'} (não contam nas etapas)`, ir:'', rot:'' });
   const prev = (k, rot, rest)=>{ const r = d.ritmo[k]; return rest > 0 && r > 0 ? `<li>${rot}: ritmo de <b>${fmtHM(r)}</b> furos/dia nos últimos 7 dias → faltam <b>${rest}</b> furos, cerca de <b>${Math.ceil(rest / r)}</b> ${Math.ceil(rest / r) === 1 ? 'dia' : 'dias'} de trabalho.</li>` : rest > 0 ? `<li>${rot}: <b>${rest}</b> furos faltando, sem marcações nos últimos 7 dias.</li>` : ''; };
-  const previsao = [prev('perf', 'Perfilagem', p.semPerf), prev('topo', 'Topografia', p.total - p.topoFeito), prev('az', 'Azimute', p.total - p.azFeito)].join('');
+  const previsao = [prev('perf', 'Perfilagem', p.semPerf), prev('topo', 'Topografia', p.total - p.topoFeito)].join('');
   const pct = (v, n)=> n ? Math.round(v / n * 100) : 0;
   const seg = (v, cor, rot)=> p.total ? `<i style="width:${v / p.total * 100}%;background:${cor}" title="${rot}: ${v}"></i>` : '';
   const tabelaRealces = d.porRealce.map(r=>`<tr onclick="irParaRealceHome('${r.a.id}','perfilagem')" tabindex="0" onkeydown="if(event.key==='Enter'){ this.click(); }">
-      <th>${e2(r.a.nome)}<small>${e2(r.a.nivel || '')}</small></th><td class="n">${pct(r.perf, r.nU)}%</td><td class="n">${pct(r.topo, r.nU)}%</td><td class="n">${pct(r.az, r.nU)}%</td>
+      <th>${e2(r.a.nome)}<small>${e2(r.a.nivel || '')}</small></th><td class="n">${pct(r.perf, r.nU)}%</td><td class="n">${pct(r.topo, r.nU)}%</td>
       <td class="n"><b>${r.trat}</b>/${r.n}${r.prontos ? `<small class="home-pronto"> +${r.prontos} prontos</small>` : ''}</td><td class="n">${r.semana || '·'}</td><td class="n">${r.completo ? '—' : r.a.arquivosOk ? '✓' : '<span class="home-sem-arq">não</span>'}</td></tr>`).join('');
   view.innerHTML = `<div class="home-topo">
       <div><h2>Início</h2><span class="home-sub">${mensal ? 'Mês de ' + MESES_HOME[d.ini.getMonth()] + ' de ' + d.ini.getFullYear() + ' · ' + ddmmHome(d.ini) + ' a ' + ddmmHome(d.fim) + (atual ? ' · mês atual' : '') : 'Semana de ' + ddmmHome(d.ini) + ' a ' + ddmmHome(d.fim) + (atual ? ' · semana atual' : '')}${configApp.projetoAtivo ? ' · ' + e2(configApp.projetoAtivo) : ''}</span></div>
@@ -120,18 +118,18 @@ function renderHome(){
         <button type="button" class="steel" onclick="exportarFechamentoSemanalPDF(${homeOffset})" title="${mensal ? 'PDF do fechamento deste mês' : 'PDF do fechamento desta semana'}">⬇ ${mensal ? 'Fechamento mensal (PDF)' : 'Fechamento semanal (PDF)'}</button>
         <button type="button" class="steel" id="btn-resumo-dia" onclick="abrirResumoDia(false)" title="o que foi feito hoje, com boletim para o grupo">📋 Resumo do dia</button>
         ${mensal ? '' : `<button type="button" class="ghost" onclick="abrirResumoSemanal(${homeOffset})" title="resumo da semana em imagem ou mensagem de WhatsApp">Imagem / WhatsApp</button>`}</div></div>
-    <div class="home-kpis">${kpi('Furos perfilados', d.cur.perf, d.ant.perf, '#1f8a4c')}${kpi('Furos topografados', d.cur.topo, d.ant.topo, '#1f63b0')}${kpi('Furos azimutados', d.cur.az, d.ant.az, '#8a5cc2')}${kpi('Leques tratados', d.cur.trat, d.ant.trat, '#0f7d78')}${kpi('Metros tratados', d.cur.metros, d.ant.metros, '#e8441a', 'm')}
+    <div class="home-kpis">${kpi('Furos perfilados', d.cur.perf, d.ant.perf, '#1f8a4c')}${kpi('Furos topografados', d.cur.topo, d.ant.topo, '#1f63b0')}${kpi('Leques tratados', d.cur.trat, d.ant.trat, '#0f7d78')}${kpi('Metros tratados', d.cur.metros, d.ant.metros, '#e8441a', 'm')}
       <div class="home-kpi" style="--c:#7a7f8c"><span>Metros tratados no mês</span><b>${fmtHM(d.metrosMes)}<small> m</small></b><small class="home-var neutro">${d.tratMes} ${d.tratMes === 1 ? 'leque' : 'leques'} no mês</small></div></div>
     <div class="home-grade">
-      <section class="home-card"><h3>Dia a dia</h3><div class="home-tab-rolagem"><table class="home-dias"><thead><tr><th></th><th class="n" title="Furos perfilados">Perf.</th><th class="n" title="Furos topografados">Topo</th><th class="n" title="Furos azimutados">Azim.</th><th class="n" title="Leques tratados">Trat.</th></tr></thead><tbody>${linhasDia}</tbody></table></div></section>
+      <section class="home-card"><h3>Dia a dia</h3><div class="home-tab-rolagem"><table class="home-dias"><thead><tr><th></th><th class="n" title="Furos perfilados">Perf.</th><th class="n" title="Furos topografados">Topo</th><th class="n" title="Leques tratados">Trat.</th></tr></thead><tbody>${linhasDia}</tbody></table></div></section>
       <section class="home-card"><h3>O que fazer agora</h3>${acoes.length ? `<ul class="home-acoes">${acoes.map(a=>`<li class="${a.t}"><span class="ic">${a.icone}</span><span class="tx">${a.txt}</span>${a.ir ? `<button type="button" class="ghost" onclick="${a.ir}">${a.rot}</button>` : ''}</li>`).join('')}</ul>` : '<div class="trat-vazio">Nada pendente agora. 👏</div>'}
         ${previsao ? `<h4>Ritmo e previsão</h4><ul class="home-prev">${previsao}</ul>` : ''}</section></div>
     ${htmlLequesEmAndamentoHome()}
     ${htmlUltimasAlteracoes()}
     <section class="home-card"><h3>Fila entre as etapas <small>furos úteis (sem obstruídos)</small></h3>
-      <div class="home-pipe" role="img" aria-label="Distribuição dos furos entre as etapas">${seg(p.azFeito, '#8a5cc2', 'azimutados')}${seg(p.esperaAz, '#1f63b0', 'esperando azimute')}${seg(p.esperaTopo, '#1f8a4c', 'esperando topografia')}${seg(p.semPerf, '#d6d9e2', 'sem perfilagem')}</div>
-      <div class="home-pipe-leg"><span><i style="background:#8a5cc2"></i>Azimutados <b>${p.azFeito}</b></span><span><i style="background:#1f63b0"></i>Esperando azimute <b>${p.esperaAz}</b></span><span><i style="background:#1f8a4c"></i>Perfilados esperando topografia <b>${p.esperaTopo}</b></span><span><i style="background:#d6d9e2"></i>Ainda sem perfilagem <b>${p.semPerf}</b></span></div></section>
-    <section class="home-card"><h3>Realces</h3>${tabelaRealces ? `<div class="home-tab-rolagem"><table class="home-realces"><thead><tr><th>Realce</th><th class="n">Perf.</th><th class="n">Topo</th><th class="n">Azim.</th><th class="n">Tratados</th><th class="n">Semana</th><th class="n">Arquivos</th></tr></thead><tbody>${tabelaRealces}</tbody></table></div>` : '<div class="trat-vazio">Nenhum realce com leques ainda.</div>'}</section>`;
+      <div class="home-pipe" role="img" aria-label="Distribuição dos furos entre as etapas">${seg(p.topoFeito, '#1f63b0', 'topografados')}${seg(p.esperaTopo, '#1f8a4c', 'esperando topografia')}${seg(p.semPerf, '#d6d9e2', 'sem perfilagem')}</div>
+      <div class="home-pipe-leg"><span><i style="background:#1f63b0"></i>Topografados <b>${p.topoFeito}</b></span><span><i style="background:#1f8a4c"></i>Perfilados esperando topografia <b>${p.esperaTopo}</b></span><span><i style="background:#d6d9e2"></i>Ainda sem perfilagem <b>${p.semPerf}</b></span></div></section>
+    <section class="home-card"><h3>Realces</h3>${tabelaRealces ? `<div class="home-tab-rolagem"><table class="home-realces"><thead><tr><th>Realce</th><th class="n">Perf.</th><th class="n">Topo</th><th class="n">Tratados</th><th class="n">Semana</th><th class="n">Arquivos</th></tr></thead><tbody>${tabelaRealces}</tbody></table></div>` : '<div class="trat-vazio">Nenhum realce com leques ainda.</div>'}</section>`;
 }
 
 // ---------- Leques em andamento: próxima ação útil para a equipe (por leque, não só contagem) ----------
@@ -151,13 +149,11 @@ function lequesEmAndamentoHome(){
   checklistLeques.filter(c=> ids.has(c.anelId) && !c.tratado).forEach(c=>{
     const u = furos.filter(f=> f.checklistLequeId === c.id && !f.obstruido); if(!u.length) return;
     const topoSemPerf = u.filter(f=> f.topografado && !f.perfilado), perfSemTopo = u.filter(f=> f.perfilado && !f.topografado);
-    const semAz = u.filter(f=> f.topografado && !furoTemAzimute(f));
     const iniciou = u.some(f=> f.perfilado || f.topografado);
     if(!iniciou) return;
     const acoes = [];
     if(topoSemPerf.length) acoes.push({ k:'perf', verbo:'Falta perfilar', qtd:topoSemPerf.length, furos:nomes(topoSemPerf), txt:`perfilar ${nomes(topoSemPerf)}`, sub:(topoSemPerf.length > 1 ? 'topografados, sem perfilagem' : 'topografado, sem perfilagem') });
     if(perfSemTopo.length) acoes.push({ k:'topo', verbo:'Falta topografar', qtd:perfSemTopo.length, furos:nomes(perfSemTopo), txt:`topografar ${nomes(perfSemTopo)}`, sub:(perfSemTopo.length > 1 ? 'perfilados, sem topografia' : 'perfilado, sem topografia') });
-    if(semAz.length) acoes.push({ k:'az', verbo:'Falta azimute', qtd:semAz.length, furos:nomes(semAz), txt:`azimutar ${nomes(semAz)}`, sub:(semAz.length > 1 ? 'topografados, sem azimute' : 'topografado, sem azimute') });
     if(!acoes.length) return;
     const a = escopo.find(x=> x.id === c.anelId);
     out.push({ c, a, acoes, prio: topoSemPerf.length ? 0 : perfSemTopo.length ? 1 : 2, feitos: u.filter(f=> f.perfilado && f.topografado).length, n: u.length });
@@ -177,7 +173,7 @@ function htmlLequesEmAndamentoHome(){
       <div class="la-cab"><b>${e2(codigoLequeCk(i.c))}</b><small>${i.n} ${i.n === 1 ? 'furo' : 'furos'} · ${i.feitos} completo${i.feitos === 1 ? '' : 's'}</small></div>
       ${i.acoes.map(x=> `<div class="la-ac la-ac-${x.k}"><span class="la-tag">${x.verbo}</span><span class="la-corpo"><b>${x.qtd} ${x.qtd === 1 ? 'furo' : 'furos'}</b> · ${e2(x.furos)}${x.sub ? `<small>${x.sub}</small>` : ''}</span></div>`).join('')}</li>`;
   const resumoG = g=>{ const c = { perf:0, topo:0, az:0 }; g.itens.forEach(i=> i.acoes.forEach(x=>{ c[x.k]++; }));
-    return [c.perf ? `<span class="la-chip la-chip-perf">${c.perf} falta${c.perf > 1 ? 'm' : ''} perfilar</span>` : '', c.topo ? `<span class="la-chip la-chip-topo">${c.topo} falta${c.topo > 1 ? 'm' : ''} topografar</span>` : '', c.az ? `<span class="la-chip la-chip-az">${c.az} falta${c.az > 1 ? 'm' : ''} azimute</span>` : ''].join(''); };
+    return [c.perf ? `<span class="la-chip la-chip-perf">${c.perf} falta${c.perf > 1 ? 'm' : ''} perfilar</span>` : '', c.topo ? `<span class="la-chip la-chip-topo">${c.topo} falta${c.topo > 1 ? 'm' : ''} topografar</span>` : ''].join(''); };
   const blocos = grupos.map(g=> `<details class="la-realce" open><summary><span class="la-rnome">${e2(g.a.nome)}</span><span class="la-rqtd">${g.itens.length} ${g.itens.length === 1 ? 'leque' : 'leques'}</span><span class="la-chips">${resumoG(g)}</span></summary><ul class="la-lista">${g.itens.map(card).join('')}</ul></details>`).join('');
   const pdf = grupos.length ? `<button type="button" class="steel la-wpp" onclick="enviarLequesEmAndamentoWhatsApp()" title="envia este andamento como texto no WhatsApp (não usa memória do aparelho)">💬 WhatsApp</button><button type="button" class="ghost la-pdf" onclick="exportarLequesEmAndamentoPDF()" title="PDF com as próximas ações, separado por realce">⬇ PDF</button>` : '';
   return `<section class="home-card" id="home-andamento"><div class="la-head"><h3>Leques em andamento <small>próxima ação útil, por realce</small></h3>${pdf}</div>${blocos || '<div class="hint">Nenhum leque parado no meio do caminho. 👍</div>'}</section>`;
@@ -285,7 +281,7 @@ async function exportarFechamentoSemanalPDF(offset){
   doc.setFontSize(13); doc.setFont(undefined,'bold'); doc.text(mensal ? `${MESES_HOME[d.ini.getMonth()].replace(/^./, c=>c.toUpperCase())} de ${d.ini.getFullYear()} (${ddmmHome(d.ini)} a ${ddmmHome(d.fim)})` : `Semana de ${ddmmHome(d.ini)} a ${ddmmHome(d.fim)}/${d.fim.getFullYear()}`, 15, y); y += 9;
   // 1) números
   const sv = (a, b)=>{ const v = varHome(a, b); return v === null ? 'sem base' : v === 0 ? (mensal ? '= mês passado' : '= sem. passada') : (v > 0 ? '+' : '') + v + '%'; };
-  const cards = [['Perfilados', d.cur.perf, d.ant.perf, [31,138,76]], ['Topografados', d.cur.topo, d.ant.topo, [31,99,176]], ['Azimutados', d.cur.az, d.ant.az, [138,92,194]], ['Leques tratados', d.cur.trat, d.ant.trat, [15,125,120]], ['Metros tratados', d.cur.metros, d.ant.metros, [232,68,26]]];
+  const cards = [['Perfilados', d.cur.perf, d.ant.perf, [31,138,76]], ['Topografados', d.cur.topo, d.ant.topo, [31,99,176]], ['Leques tratados', d.cur.trat, d.ant.trat, [15,125,120]], ['Metros tratados', d.cur.metros, d.ant.metros, [232,68,26]]];
   const w = 34, gap = 2.5;
   cards.forEach(([rot, v, a, cor], i)=>{ const x = 15 + i * (w + gap);
     doc.setDrawColor(215); doc.setFillColor(250,250,252); doc.roundedRect(x, y, w, 21, 2, 2, 'FD'); doc.setFillColor(...cor); doc.rect(x, y, w, 1.6, 'F');
@@ -297,24 +293,24 @@ async function exportarFechamentoSemanalPDF(offset){
   // 2) dia a dia (só no fechamento semanal; no mensal é uma lista longa e quase toda zerada)
   if(!mensal){
   titulo('Dia a dia');
-  const col = [15, 62, 100, 138, 176];
+  const col = [15, 72, 120, 168];
   doc.setFillColor(235,235,242); doc.rect(15, y - 4.5, 180, 6.5, 'F'); doc.setFontSize(9.5); doc.setFont(undefined,'bold');
-  doc.text('Dia', 17, y); ['Perf.','Topo','Azim.','Trat.'].forEach((t, i)=> doc.text(t, col[i + 1] + 18, y, { align:'right' })); y += 6;
+  doc.text('Dia', 17, y); ['Perf.','Topo','Trat.'].forEach((t, i)=> doc.text(t, col[i + 1] + 18, y, { align:'right' })); y += 6;
   d.dias.forEach((x, i)=>{ garantir(7); if(i % 2){ doc.setFillColor(248,248,251); doc.rect(15, y - 4, 180, 5.4, 'F'); }
     doc.setFont(undefined, 'normal'); doc.setTextColor(0); doc.text(`${x.nome} ${x.dd}`, 17, y);
-    if(x.folga && !x.perf && !x.topo && !x.az && !x.trat){ doc.setTextColor(130); doc.text('folga', col[1] + 18, y, { align:'right' }); }
-    else [x.perf, x.topo, x.az, x.trat].forEach((v, k)=> doc.text(String(v), col[k + 1] + 18, y, { align:'right' }));
+    if(x.folga && !x.perf && !x.topo && !x.trat){ doc.setTextColor(130); doc.text('folga', col[1] + 18, y, { align:'right' }); }
+    else [x.perf, x.topo, x.trat].forEach((v, k)=> doc.text(String(v), col[k + 1] + 18, y, { align:'right' }));
     doc.setTextColor(0); y += 5.4; });
   doc.setFont(undefined,'bold'); doc.setDrawColor(150); doc.line(15, y - 3.6, 195, y - 3.6); doc.text('Total', 17, y);
-  [d.cur.perf, d.cur.topo, d.cur.az, d.cur.trat].forEach((v, k)=> doc.text(String(v), col[k + 1] + 18, y, { align:'right' })); y += 10;
+  [d.cur.perf, d.cur.topo, d.cur.trat].forEach((v, k)=> doc.text(String(v), col[k + 1] + 18, y, { align:'right' })); y += 10;
   }
   // 3) realces
   titulo('Realces');
   doc.setFillColor(235,235,242); doc.rect(15, y - 4.5, 180, 6.5, 'F'); doc.setFontSize(9); doc.setFont(undefined,'bold');
-  doc.text('Realce', 17, y); doc.text('Perf.', 96, y, { align:'right' }); doc.text('Topo', 114, y, { align:'right' }); doc.text('Azim.', 132, y, { align:'right' }); doc.text('Tratados', 160, y, { align:'right' }); doc.text(mensal ? 'Mês' : 'Semana', 177, y, { align:'right' }); doc.text('Arq.', 192, y, { align:'right' }); y += 6;
+  doc.text('Realce', 17, y); doc.text('Perf.', 96, y, { align:'right' }); doc.text('Topo', 114, y, { align:'right' }); doc.text('Tratados', 160, y, { align:'right' }); doc.text(mensal ? 'Mês' : 'Semana', 177, y, { align:'right' }); doc.text('Arq.', 192, y, { align:'right' }); y += 6;
   const pc = (v, n)=> n ? Math.round(v / n * 100) : 0;
   d.porRealce.forEach(r=>{ garantir(8); doc.setFont(undefined,'bold'); doc.setFontSize(9.5); doc.setTextColor(0); doc.text(String(r.a.nome), 17, y);
-    doc.setFont(undefined,'normal'); doc.text(pc(r.perf, r.nU) + '%', 96, y, { align:'right' }); doc.text(pc(r.topo, r.nU) + '%', 114, y, { align:'right' }); doc.text(pc(r.az, r.nU) + '%', 132, y, { align:'right' });
+    doc.setFont(undefined,'normal'); doc.text(pc(r.perf, r.nU) + '%', 96, y, { align:'right' }); doc.text(pc(r.topo, r.nU) + '%', 114, y, { align:'right' });
     doc.text(`${r.trat}/${r.n}${r.prontos ? ' (+' + r.prontos + ' prontos)' : ''}`, 160, y, { align:'right' }); doc.text(String(r.semana), 177, y, { align:'right' });
     doc.setTextColor(...(r.completo || r.a.arquivosOk ? [31,138,76] : [178,53,17])); doc.text(r.completo ? '—' : r.a.arquivosOk ? 'sim' : 'não', 192, y, { align:'right' }); doc.setTextColor(0);
     doc.setFillColor(232,232,238); doc.rect(17, y + 1.2, 78, 1.6, 'F'); doc.setFillColor(15,125,120); doc.rect(17, y + 1.2, 78 * (r.n ? r.trat / r.n : 0), 1.6, 'F'); y += 7.2; });
@@ -330,9 +326,8 @@ async function exportarFechamentoSemanalPDF(offset){
   // 5) pendências
   titulo(mensal ? 'Pendências para o próximo mês' : 'Pendências para a próxima semana');
   const itens = [];
-  if(d.prontos) itens.push(`${d.prontos} ${d.prontos === 1 ? 'leque pronto' : 'leques prontos'} para tratar${d.prontosSemAz ? ` (${d.prontosSemAz} ainda sem azimute completo)` : ''}`);
+  if(d.prontos) itens.push(`${d.prontos} ${d.prontos === 1 ? 'leque pronto' : 'leques prontos'} para tratar`);
   if(p.esperaTopo) itens.push(`${p.esperaTopo} furos perfilados esperando topografia`);
-  if(p.esperaAz) itens.push(`${p.esperaAz} furos topografados esperando azimute`);
   if(p.semPerf) itens.push(`${p.semPerf} furos ainda sem perfilagem`);
   if(d.semArquivos.length) itens.push('Arquivos do realce não recebidos: ' + d.semArquivos.join(', '));
   d.porRealce.filter(r=> !r.completo && r.parado !== null && r.parado >= 3).forEach(r=> itens.push(`${r.a.nome} sem movimento há ${r.parado} dias`));

@@ -7,8 +7,7 @@ function dadosAndamentoRealce(anelId){
   const metrosTratados = L.filter(l=>l.status === 'Tratado').reduce((s,l)=> s + metrosDoLeque(l), 0);
   return { a, L, n, tot: r.tot, metrosTratados,
     status: { tratado: cont('Tratado'), pronto: cont('Pronto p/ tratar'), andamento: cont('Em andamento'), novo: cont('Não iniciado') + cont('Sem furos') },
-    etapas: [['Perfilagem', completos('perf'), '#1f8a4c'], ['Topografia', completos('topo'), '#1f63b0'], ['Azimute', completos('az'), '#8a5cc2'], ['Tratado', cont('Tratado'), '#0f7d78']],
-    faltaAz: L.filter(l=> l.uteis > 0 && l.az < l.uteis && l.perf >= l.uteis && l.topo >= l.uteis).map(l=>l.codigo) };
+    etapas: [['Perfilagem', completos('perf'), '#1f8a4c'], ['Topografia', completos('topo'), '#1f63b0'], ['Tratado', cont('Tratado'), '#0f7d78']] };
 }
 const pctAnd = (v, n) => n ? Math.round(v / n * 100) : 0;
 
@@ -18,9 +17,9 @@ function textoAndamentoRealce(anelId){
   const l = [`*Andamento do realce ${d.a.nome}*${d.a.projeto ? ' (' + d.a.projeto + ')' : ''}`, hoje, ''];
   l.push(`Leques: ${d.n} · Tratados ${d.status.tratado} (${pctAnd(d.status.tratado, d.n)}%)`);
   d.etapas.forEach(([rot, v])=> l.push(`• ${rot}: ${v}/${d.n} leques (${pctAnd(v, d.n)}%)`));
-  l.push('', `Furos úteis: perfilados ${d.tot.perf}/${d.tot.uteis} · topografados ${d.tot.topo}/${d.tot.uteis} · azimutados ${d.tot.az}/${d.tot.uteis}`);
+  l.push('', `Furos úteis: perfilados ${d.tot.perf}/${d.tot.uteis} · topografados ${d.tot.topo}/${d.tot.uteis}`);
   l.push(`Metros tratados: ${fmtM(d.metrosTratados)} m`);
-  if(d.status.pronto) l.push(`Prontos para tratar: ${d.status.pronto}${d.faltaAz.length ? ' · falta azimute em ' + d.faltaAz.join(', ') : ''}`);
+  if(d.status.pronto) l.push(`Prontos para tratar: ${d.status.pronto}`);
   l.push(`Arquivos do realce: ${d.a.arquivosOk ? 'recebidos' : 'ainda não recebidos'}`);
   return l.join('\n');
 }
@@ -48,21 +47,20 @@ async function exportarAndamentoRealcePDF(anelId){
     doc.setFont(undefined,'normal'); doc.text(`${v}/${d.n}  (${pctAnd(v, d.n)}%)`, 160, y); y += 7;
   });
   y += 1; doc.setFontSize(9.5); doc.setTextColor(70);
-  doc.text(`Furos úteis: perfilados ${d.tot.perf}/${d.tot.uteis}  ·  topografados ${d.tot.topo}/${d.tot.uteis}  ·  azimutados ${d.tot.az}/${d.tot.uteis}${d.tot.obst ? '  ·  obstruídos ' + d.tot.obst : ''}`, 15, y); y += 5;
+  doc.text(`Furos úteis: perfilados ${d.tot.perf}/${d.tot.uteis}  ·  topografados ${d.tot.topo}/${d.tot.uteis}${d.tot.obst ? '  ·  obstruídos ' + d.tot.obst : ''}`, 15, y); y += 5;
   doc.text(`Prontos para tratar: ${d.status.pronto}  ·  Em andamento: ${d.status.andamento}  ·  Não iniciados: ${d.status.novo}`, 15, y); y += 5;
-  if(d.faltaAz.length){ const ls = doc.splitTextToSize('Falta só o azimute em: ' + d.faltaAz.join(', '), 180); doc.text(ls, 15, y); y += ls.length * 4.6; }
   doc.setTextColor(0); y += 5;
   // Tabela por leque
   const COR = { 'Tratado':[15,125,120], 'Pronto p/ tratar':[178,53,17], 'Em andamento':[154,106,12], 'Não iniciado':[120,120,130], 'Sem furos':[120,120,130] };
   const cab = ()=>{ doc.setFillColor(235,235,242); doc.rect(15, y - 4.5, 180, 6.5, 'F'); doc.setFontSize(9.5); doc.setFont(undefined,'bold'); doc.setTextColor(0);
-    doc.text('Leque', 17, y); doc.text('Furos', 52, y, { align:'right' }); doc.text('Perf.', 76, y, { align:'right' }); doc.text('Topo', 98, y, { align:'right' }); doc.text('Azim.', 120, y, { align:'right' });
+    doc.text('Leque', 17, y); doc.text('Furos', 52, y, { align:'right' }); doc.text('Perf.', 76, y, { align:'right' }); doc.text('Topo', 98, y, { align:'right' });
     doc.text('Situação', 128, y); doc.text('Tratado em', 164, y); y += 6.5; };
   cab(); doc.setFont(undefined,'normal');
   d.L.forEach((l, i)=>{
     if(y > 282){ doc.addPage(); y = 20; cab(); }
     if(i % 2) { doc.setFillColor(248,248,251); doc.rect(15, y - 4, 180, 5.4, 'F'); }
     doc.setFontSize(9.5); doc.setFont(undefined,'bold'); doc.setTextColor(0); doc.text(l.codigo, 17, y);
-    doc.setFont(undefined,'normal'); doc.text(String(l.uteis), 52, y, { align:'right' }); doc.text(String(l.perf), 76, y, { align:'right' }); doc.text(String(l.topo), 98, y, { align:'right' }); doc.text(String(l.az), 120, y, { align:'right' });
+    doc.setFont(undefined,'normal'); doc.text(String(l.uteis), 52, y, { align:'right' }); doc.text(String(l.perf), 76, y, { align:'right' }); doc.text(String(l.topo), 98, y, { align:'right' });
     doc.setTextColor(...(COR[l.status] || [0,0,0])); doc.setFont(undefined,'bold'); doc.text(l.status, 128, y);
     doc.setFont(undefined,'normal'); doc.setTextColor(60); doc.text(l.tratadoEm ? fmtDataBR(l.tratadoEm) : '—', 164, y); doc.setTextColor(0); y += 5.4;
   });

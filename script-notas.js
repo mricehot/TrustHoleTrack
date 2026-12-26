@@ -29,7 +29,7 @@ function renderNotas(){
   const ed = notaForm && notaForm.id ? tratativaNotas.find(x=>x.id === notaForm.id) : null;
   const cat = notaForm ? (notaForm.categoria || (ed ? ed.categoria : 'como_fazer')) : 'como_fazer';
   const form = notaForm ? `<form class="nota-form" onsubmit="event.preventDefault();salvarNota()">
-      <div class="field"><label for="nota-titulo">Título</label><input id="nota-titulo" type="text" maxlength="120" placeholder="ex.: Como tratar o azimute no Leica" value="${ed ? e2(ed.titulo) : ''}" autocomplete="off" required></div>
+      <div class="field"><label for="nota-titulo">Título</label><input id="nota-titulo" type="text" maxlength="120" placeholder="ex.: Como tratar os dados no Leica" value="${ed ? e2(ed.titulo) : ''}" autocomplete="off" required></div>
       <div class="field"><label>Tipo</label><div class="nota-tipos" role="group">${Object.entries(CATEG_NOTA).map(([k,v])=>`<button type="button" class="nota-chip ${cat === k ? 'on' : ''}" aria-pressed="${cat === k}" onclick="notaEscolherTipo('${k}')">${v}</button>`).join('')}</div></div>
       <div class="field"><label for="nota-texto">Anotação</label><textarea id="nota-texto" rows="7" maxlength="4000" placeholder="Passo a passo, dúvida e a resposta, o que lembrar...">${ed ? e2(ed.texto) : ''}</textarea></div>
       <div class="nota-btns"><button type="submit" class="steel">${ed ? 'Salvar alterações' : 'Salvar anotação'}</button><button type="button" class="ghost" onclick="notaForm=null;renderNotas()">Cancelar</button></div></form>`

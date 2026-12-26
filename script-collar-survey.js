@@ -1,6 +1,6 @@
 // ---------- Collar + Survey + Profundidade: tela de tratamento, importação e exportação padronizada ----------
-// Collar: Leste, Norte, Cota, Azimute, Mergulho e profundidades (esperada/real) de cada furo.
-// Survey: vários pontos por furo (profundidade, azimute, mergulho), tabela furo_survey.
+// Collar: Leste, Norte, Cota, Mergulho e profundidades (esperada/real) de cada furo.
+// Survey: vários pontos por furo (profundidade, mergulho), tabela furo_survey.
 const SURVEY_LOCAL_KEY = 'furo-survey-v1';
 let furoSurvey = [];
 try{ furoSurvey = JSON.parse(localStorage.getItem(SURVEY_LOCAL_KEY) || '[]') || []; }catch(e){ furoSurvey = []; }
@@ -38,9 +38,9 @@ function csSetCollar(id, campo, texto){
 }
 function csAddPonto(furoId){
   const m = id => csNum((document.getElementById(id) || {}).value);
-  const prof = m('cs-p-' + furoId), az = m('cs-a-' + furoId), mg = m('cs-m-' + furoId);
+  const prof = m('cs-p-' + furoId), az = null, mg = m('cs-m-' + furoId);
   if(prof == null || prof < 0){ showToast('Informe a profundidade do ponto.', { tipo:'aviso' }); return; }
-  if(az == null && mg == null){ showToast('Informe azimute e/ou mergulho.', { tipo:'aviso' }); return; }
+  if(az == null && mg == null){ showToast('Informe o mergulho.', { tipo:'aviso' }); return; }
   const reg = { id: (crypto.randomUUID ? crypto.randomUUID() : 'p' + Date.now() + Math.random().toString(36).slice(2)), furoId, prof, az, mergulho: mg };
   furoSurvey.push(reg); csSalvarSurvey();
   enfileirar('furo_survey', 'insert', { id: reg.id, checklist_furo_id: furoId, profundidade: prof, azimute: az, mergulho: mg });
@@ -70,23 +70,23 @@ function renderCollarSurvey(){
     const fl = g.furos.filter(f=> !q || csChave(csIdFuro(g, f)).includes(q));
     if(!fl.length) return '';
     return `<div class="cs-grupo"><h3>${escHtml(g.codigo || 'Furos')}<small>${g.leque.localizacao ? escHtml(g.leque.localizacao) : ''}</small></h3>
-      <table class="cs-tab"><thead><tr><th>Furo</th><th>Leste (E)</th><th>Norte (N)</th><th>Cota (Z)</th><th>Azimute °</th><th>Mergulho °</th><th>Prof. esperada</th><th>Prof. real</th><th>Survey</th></tr></thead><tbody>
+      <table class="cs-tab"><thead><tr><th>Furo</th><th>Leste (E)</th><th>Norte (N)</th><th>Cota (Z)</th><th>Mergulho °</th><th>Prof. esperada</th><th>Prof. real</th><th>Survey</th></tr></thead><tbody>
       ${fl.map(f=>{
         const pts = furoSurvey.filter(p=>p.furoId === f.id).sort((a,b)=>a.prof - b.prof);
         const aberto = csAbertos.has(f.id);
         const linha = `<tr class="${f.obstruido ? 'obs' : ''}"><td class="cs-id">${escHtml(csIdFuro(g, f))}<small>${csSituacao(f)}</small></td>
           <td data-l="Leste (E)">${inp(f, 'leste', f.leste, 3, 'E')}</td><td data-l="Norte (N)">${inp(f, 'norte', f.norte, 3, 'N')}</td><td data-l="Cota (Z)">${inp(f, 'cota', f.cota, 3, 'Z')}</td>
-          <td data-l="Azimute °">${inp(f, 'azimute', f.azimute, 1, '—')}</td><td data-l="Mergulho °">${inp(f, 'mergulho', f.mergulho, 1, '—')}</td>
+          <td data-l="Mergulho °">${inp(f, 'mergulho', f.mergulho, 1, '—')}</td>
           <td data-l="Prof. esperada">${inp(f, 'profEsp', f.metragemEsperada, 2, '—')}</td><td data-l="Prof. real">${inp(f, 'prof', f.metragem, 2, '—')}</td>
           <td class="cs-surv"><button type="button" class="cs-btn" onclick="csAlternar('${f.id}')">${aberto ? '▾' : '▸'} ${pts.length} ponto${pts.length === 1 ? '' : 's'}</button></td></tr>`;
         if(!aberto) return linha;
-        return linha + `<tr class="cs-sub"><td colspan="9"><div class="cs-pts">
-          ${pts.map(p=>`<span class="cs-pt"><b>${csFmt(p.prof, 2)} m</b> · az ${p.az != null ? csFmt(p.az, 1) + '°' : '—'} · mergulho ${p.mergulho != null ? csFmt(p.mergulho, 1) + '°' : '—'}<button type="button" aria-label="Remover ponto" onclick="csApagarPonto('${p.id}')">×</button></span>`).join('') || '<span class="cs-vazio">Nenhum ponto de survey ainda.</span>'}
-          <span class="cs-novo"><input id="cs-p-${f.id}" class="cs-in" inputmode="decimal" placeholder="prof. m"><input id="cs-a-${f.id}" class="cs-in" inputmode="decimal" placeholder="azimute °"><input id="cs-m-${f.id}" class="cs-in" inputmode="decimal" placeholder="mergulho °"><button type="button" class="cs-btn on" onclick="csAddPonto('${f.id}')">+ Ponto</button></span></div></td></tr>`;
+        return linha + `<tr class="cs-sub"><td colspan="8"><div class="cs-pts">
+          ${pts.map(p=>`<span class="cs-pt"><b>${csFmt(p.prof, 2)} m</b> · mergulho ${p.mergulho != null ? csFmt(p.mergulho, 1) + '°' : '—'}<button type="button" aria-label="Remover ponto" onclick="csApagarPonto('${p.id}')">×</button></span>`).join('') || '<span class="cs-vazio">Nenhum ponto de survey ainda.</span>'}
+          <span class="cs-novo"><input id="cs-p-${f.id}" class="cs-in" inputmode="decimal" placeholder="prof. m"><input id="cs-m-${f.id}" class="cs-in" inputmode="decimal" placeholder="mergulho °"><button type="button" class="cs-btn on" onclick="csAddPonto('${f.id}')">+ Ponto</button></span></div></td></tr>`;
       }).join('')}</tbody></table></div>`;
   }).join('');
   view.innerHTML = `<div class="cs-root">
-    <div class="cs-topo"><div><h2>Collar e Survey</h2><p>Tabela padrão de coordenadas, azimute, mergulho e profundidade por furo — alimenta o PDF e o Excel.</p></div></div>
+    <div class="cs-topo"><div><h2>Collar e Survey</h2><p>Tabela padrão de coordenadas, mergulho e profundidade por furo — alimenta o PDF e o Excel.</p></div></div>
     <div class="cs-barra">
       <label>Realce<select onchange="csRealceId=this.value;renderCollarSurvey()">${aneis.slice().sort((a,b)=>String(a.nome).localeCompare(String(b.nome), undefined, { numeric:true })).map(a=>`<option value="${a.id}" ${a.id === csRealceId ? 'selected' : ''}>${escHtml(a.nome)}</option>`).join('')}</select></label>
       <label>Buscar furo<input type="search" id="cs-busca" value="${escHtml(csBusca)}" placeholder="ex.: SL03 ou F05" oninput="csBusca=this.value;renderCollarSurvey();var e=document.getElementById('cs-busca');e.focus();e.setSelectionRange(e.value.length,e.value.length)"></label>
@@ -136,7 +136,7 @@ async function csLerLinhas(file){
 const CS_SINON = {
   id: ['idfuro', 'id', 'furo', 'holeid', 'hole', 'bhid', 'nome', 'idfuroperfilado'],
   leste: ['leste', 'e', 'x', 'east', 'easting', 'este'], norte: ['norte', 'n', 'y', 'north', 'northing'], cota: ['cota', 'z', 'rl', 'elevacao', 'elevation', 'altitude'],
-  az: ['azimute', 'az', 'azimuth', 'azim'], mergulho: ['mergulho', 'dip', 'inclinacao', 'incl'], prof: ['profundidade', 'prof', 'depth', 'at', 'profundidadem', 'metragem', 'from'],
+  mergulho: ['mergulho', 'dip', 'inclinacao', 'incl'], prof: ['profundidade', 'prof', 'depth', 'at', 'profundidadem', 'metragem', 'from'],
   profEsp: ['profundidadeesperada', 'profesperada', 'metragemesperada', 'esperada', 'planejada']
 };
 function csMapaColunas(cab){
@@ -178,7 +178,7 @@ async function csLerArquivo(input){
       });
       salvarChecklistFurosLocal();
     }else{
-      if(mc.prof == null || (mc.az == null && mc.mergulho == null)){ csRelato(`<p class="cs-erro">Para o survey preciso de Profundidade e de Azimute e/ou Mergulho no cabeçalho. Colunas lidas: ${escHtml(cab.join(', '))}.</p>`); return; }
+      if(mc.prof == null || (mc.az == null && mc.mergulho == null)){ csRelato(`<p class="cs-erro">Para o survey preciso de Profundidade e de Mergulho no cabeçalho. Colunas lidas: ${escHtml(cab.join(', '))}.</p>`); return; }
       dados.forEach(ln=>{
         const idT = String(ln[mc.id] == null ? '' : ln[mc.id]).trim(); if(!idT) return;
         const f = csAcharFuro(idT); if(!f){ naoAchou.add(idT); return; }
@@ -198,12 +198,12 @@ async function csLerArquivo(input){
 }
 
 // ---- exportação padronizada ----
-const CS_COLS_COLLAR = ['ID_Furo', 'Realce', 'Leque', 'Furo', 'Leste_E', 'Norte_N', 'Cota_Z', 'Azimute_graus', 'Mergulho_graus', 'Prof_Esperada_m', 'Prof_Real_m', 'Situacao'];
-const CS_COLS_SURVEY = ['ID_Furo', 'Profundidade_m', 'Azimute_graus', 'Mergulho_graus'];
+const CS_COLS_COLLAR = ['ID_Furo', 'Realce', 'Leque', 'Furo', 'Leste_E', 'Norte_N', 'Cota_Z', 'Mergulho_graus', 'Prof_Esperada_m', 'Prof_Real_m', 'Situacao'];
+const CS_COLS_SURVEY = ['ID_Furo', 'Profundidade_m', 'Mergulho_graus'];
 function csTabelas(){
   const itens = csTodosOsFuros([csRealceId]); const nomeRealce = (aneis.find(a=>a.id === csRealceId) || {}).nome || '';
-  const collar = itens.map(({ g, f, id })=> [id, nomeRealce, g.codigo, 'F' + String(f.numero).padStart(2, '0'), f.leste, f.norte, f.cota, f.azimute, f.mergulho, f.metragemEsperada, f.metragem, csSituacao(f)]);
-  const survey = []; itens.forEach(({ f, id })=> furoSurvey.filter(p=>p.furoId === f.id).sort((a,b)=>a.prof - b.prof).forEach(p=> survey.push([id, p.prof, p.az, p.mergulho])));
+  const collar = itens.map(({ g, f, id })=> [id, nomeRealce, g.codigo, 'F' + String(f.numero).padStart(2, '0'), f.leste, f.norte, f.cota, f.mergulho, f.metragemEsperada, f.metragem, csSituacao(f)]);
+  const survey = []; itens.forEach(({ f, id })=> furoSurvey.filter(p=>p.furoId === f.id).sort((a,b)=>a.prof - b.prof).forEach(p=> survey.push([id, p.prof, p.mergulho])));
   return { collar, survey, nomeRealce };
 }
 const csNomeArq = (ext, sufixo) => `collar_survey_${csChave(csTabelas().nomeRealce || 'realce')}${sufixo ? '_' + sufixo : ''}_${new Date().toISOString().slice(0, 10)}.${ext}`;
@@ -238,7 +238,7 @@ async function csExportarPDF(){
   doc.text(`Realce: ${nomeRealce}${configApp.projetoAtivo ? '  ·  Projeto: ' + configApp.projetoAtivo : ''}  ·  Emitido em ${hoje}`, ML, 21); doc.setTextColor(0);
   doc.setDrawColor(180); doc.line(ML, 27, W - ML, 27);
   const f2 = (v, d) => v == null || v === '' ? '—' : (Math.round(Number(v) * Math.pow(10, d)) / Math.pow(10, d)).toFixed(d).replace('.', ',');
-  const colW = [26, 34, 34, 22, 22, 22, 26, 26, 30]; const cab1 = ['Furo', 'Leste (E)', 'Norte (N)', 'Cota (Z)', 'Azimute °', 'Mergulho °', 'Prof. esp. (m)', 'Prof. real (m)', 'Situação'];
+  const colW = [26, 38, 38, 26, 26, 28, 28, 34]; const cab1 = ['Furo', 'Leste (E)', 'Norte (N)', 'Cota (Z)', 'Mergulho °', 'Prof. esp. (m)', 'Prof. real (m)', 'Situação'];
   let y = 33;
   const novaPag = ()=>{ doc.addPage(); y = 16; };
   const titulo = t => { if(y > 185) novaPag(); doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.text(t, ML, y); y += 4; };
@@ -248,14 +248,14 @@ async function csExportarPDF(){
     if(y > 190){ novaPag(); cabecalho(cab1, colW); }
     if(n % 2) { doc.setFillColor(244, 244, 247); doc.rect(ML, y, colW.reduce((s, x)=>s + x, 0), 5.6, 'F'); }
     doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5);
-    const cel = [r[0], f2(r[4], 3), f2(r[5], 3), f2(r[6], 3), f2(r[7], 1), f2(r[8], 1), f2(r[9], 2), f2(r[10], 2), r[11]]; let x = ML;
-    cel.forEach((c, i)=>{ if(i === 0) doc.setFont('helvetica', 'bold'); else doc.setFont('helvetica', 'normal'); if(i >= 1 && i <= 7) doc.text(String(c), x + colW[i] - 2, y + 3.9, { align:'right' }); else doc.text(String(c), x + 2, y + 3.9); x += colW[i]; });
+    const cel = [r[0], f2(r[4], 3), f2(r[5], 3), f2(r[6], 3), f2(r[7], 1), f2(r[8], 2), f2(r[9], 2), r[10]]; let x = ML;
+    cel.forEach((c, i)=>{ if(i === 0) doc.setFont('helvetica', 'bold'); else doc.setFont('helvetica', 'normal'); if(i >= 1 && i <= 6) doc.text(String(c), x + colW[i] - 2, y + 3.9, { align:'right' }); else doc.text(String(c), x + 2, y + 3.9); x += colW[i]; });
     y += 5.6;
   });
-  const totReal = collar.reduce((s, r)=> s + (Number(r[10]) || 0), 0);
+  const totReal = collar.reduce((s, r)=> s + (Number(r[9]) || 0), 0);
   doc.setDrawColor(120); doc.line(ML, y + .5, ML + colW.reduce((s, x)=>s + x, 0), y + .5); doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5);
   doc.text(`${collar.length} furos · profundidade real somada ${f2(totReal, 2)} m`, ML + 2, y + 5.5); y += 12;
-  const colS = [30, 34, 30, 30]; const cab2 = ['Furo', 'Profundidade (m)', 'Azimute °', 'Mergulho °'];
+  const colS = [30, 38, 34]; const cab2 = ['Furo', 'Profundidade (m)', 'Mergulho °'];
   if(y > 170) novaPag(); titulo('2. Survey');
   if(!survey.length){ doc.setFont('helvetica', 'italic'); doc.setFontSize(9); doc.setTextColor(110); doc.text('Nenhum ponto de survey lançado neste realce.', ML, y + 3); doc.setTextColor(0); }
   else{
@@ -264,7 +264,7 @@ async function csExportarPDF(){
       if(y > 190){ novaPag(); cabecalho(cab2, colS); }
       if(n % 2) { doc.setFillColor(244, 244, 247); doc.rect(ML, y, colS.reduce((s, x)=>s + x, 0), 5.6, 'F'); }
       doc.setFontSize(8.5); let x = ML;
-      [r[0], f2(r[1], 2), f2(r[2], 1), f2(r[3], 1)].forEach((c, i)=>{ doc.setFont('helvetica', i === 0 ? 'bold' : 'normal'); if(i === 0) doc.text(String(c), x + 2, y + 3.9); else doc.text(String(c), x + colS[i] - 2, y + 3.9, { align:'right' }); x += colS[i]; });
+      [r[0], f2(r[1], 2), f2(r[2], 1)].forEach((c, i)=>{ doc.setFont('helvetica', i === 0 ? 'bold' : 'normal'); if(i === 0) doc.text(String(c), x + 2, y + 3.9); else doc.text(String(c), x + colS[i] - 2, y + 3.9, { align:'right' }); x += colS[i]; });
       y += 5.6;
     });
   }
