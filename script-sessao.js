@@ -472,6 +472,7 @@ function aoMudarComunicadoTempoReal(p){
   }catch(e){}
 }
 
+function agendarAtualizacaoRT(){ clearTimeout(window.__tOutrasRT); window.__tOutrasRT = setTimeout(()=>{ ultimoRefreshFoco = 0; atualizacaoAutomatica(); }, 3000); }
 function iniciarTempoReal(){
   if(canalChecklist || typeof db.channel !== 'function') return;
   try{
@@ -479,6 +480,11 @@ function iniciarTempoReal(){
       .on('postgres_changes', { event:'*', schema:'public', table:'checklist_furos' }, aoMudarFuroTempoReal)
       .on('postgres_changes', { event:'*', schema:'public', table:'checklist_leques' }, aoMudarLequeTempoReal)
       .on('postgres_changes', { event:'*', schema:'public', table:'comunicados' }, aoMudarComunicadoTempoReal)
+      .on('postgres_changes', { event:'*', schema:'public', table:'equipes' }, agendarAtualizacaoRT)
+      .on('postgres_changes', { event:'*', schema:'public', table:'produtividade_lancamentos' }, agendarAtualizacaoRT)
+      .on('postgres_changes', { event:'*', schema:'public', table:'projetos' }, agendarAtualizacaoRT)
+      .on('postgres_changes', { event:'*', schema:'public', table:'leques' }, agendarAtualizacaoRT)
+      .on('postgres_changes', { event:'*', schema:'public', table:'furos' }, agendarAtualizacaoRT)
       .on('postgres_changes', { event:'*', schema:'public', table:'aneis' }, ()=>{ clearTimeout(window.__tAneisRT); window.__tAneisRT = setTimeout(()=>{ ultimoRefreshFoco = 0; atualizacaoAutomatica(); }, 1200); })
       .subscribe(status=>{
         // conexão caiu (túnel, sinal fraco): refaz o canal e puxa o que ficou para trás
@@ -1096,3 +1102,22 @@ async function enviarImagemMapaFavoritos(){
     + '<button type="button" class="ghost btn-status-todos" onclick="enviarImagemMapaFavoritos()" title="gera uma imagem do mapa de todos os realces favoritos (⭐) para compartilhar">🗺️ Imagem do mapa (favoritos)</button>';
   document.querySelectorAll('[data-botoes-favoritos]').forEach(n=>{ n.innerHTML = html; });
 })();
+
+
+// ---------- Telas abertas acompanham as marcações; virada do dia ----------
+// Infográfico e Collar/Survey só redesenhavam ao abrir a aba: com a tela aberta, marcações novas (suas ou dos outros) não apareciam.
+aoRenderizarChecklist(()=>{
+  const v = document.body.dataset.view;
+  try{
+    if(v === 'infografico' && typeof renderInfografico === 'function') renderInfografico();
+    else if(v === 'collar' && typeof renderCollarSurvey === 'function' && !usuarioEditandoAgora()) renderCollarSurvey();
+  }catch(e){}
+});
+// App aberto de um turno para o outro: "hoje", "esta semana" e os contadores do dia precisam virar sozinhos.
+let diaDaTela = dataISOLocal(new Date());
+setInterval(()=>{
+  const hoje = dataISOLocal(new Date());
+  if(hoje === diaDaTela || usuarioEditandoAgora()) return;
+  diaDaTela = hoje;
+  try{ if(typeof homeOffset !== 'undefined') homeOffset = 0; renderAll(); }catch(e){}
+}, 60000);
