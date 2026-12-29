@@ -267,7 +267,7 @@ function homeTrocarModo(m){ if(homeModo === m) return; homeModo = m; homeOffset 
 function homeSemana(n){ homeOffset = n === 0 ? 0 : Math.min(0, homeOffset + n); renderHome(); }
 aoRenderizarTudo(renderHome);
 aoRenderizarChecklist(renderHome);
-(function(){ const orig = window.mostrarView; if(typeof orig !== 'function') return; window.mostrarView = function(v){ const r = orig.apply(this, arguments); if(v === 'home'){ try{ renderHome(); }catch(e){ console.error(e); } } return r; }; })();
+(function(){ const orig = window.mostrarView; if(typeof orig !== 'function') return; window.mostrarView = function(v){ const r = orig.apply(this, arguments); if(v === 'home'){ try{ renderHome(); }catch(e){ console.error(e); } try{ if(typeof atualizacaoAutomatica === 'function'){ ultimoRefreshFoco = 0; atualizacaoAutomatica(); } }catch(e){} } return r; }; })();
 
 // PDF do fechamento da semana: números, dia a dia, realces, leques tratados e pendências.
 async function exportarFechamentoSemanalPDF(offset){

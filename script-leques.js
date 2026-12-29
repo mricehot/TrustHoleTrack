@@ -1298,7 +1298,7 @@ function renderChecklistPorEquipe(furosDoRealce){
 // Guarda a posição antes e devolve logo depois, depois de rodar os ganchos registrados.
 function renderChecklist(){
   const y = window.scrollY;
-  const r = renderChecklistBase();
+  let r; try{ r = renderChecklistBase(); }catch(e){ console.error(e); }
   rodarGanchosRender(ganchosRender.checklist);
   try{ if(Math.abs(window.scrollY - y) > 2) window.scrollTo(0, y); }catch(e){}
   return r;

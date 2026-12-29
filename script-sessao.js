@@ -254,7 +254,7 @@ document.addEventListener('visibilitychange', async ()=>{
 // Além do tempo real do checklist, puxa tudo do servidor de tempos em tempos (realces, equipes,
 // produção, papéis...). Só roda com o app visível, com internet, sem nada pendente de envio e
 // sem o usuário no meio de uma edição (janela aberta, campo em foco, arrastando).
-const INTERVALO_AUTO_MS = 45000;
+const INTERVALO_AUTO_MS = 45000, INTERVALO_INICIO_MS = 15000; // na Início confere a cada 15 s
 let autoAtualizando = false;
 function usuarioEditandoAgora(){
   if(document.querySelector('.modal-overlay')) return true;
@@ -267,20 +267,23 @@ async function atualizacaoAutomatica(){
   if(autoAtualizando || !usuarioAtual) return;
   if(document.visibilityState !== 'visible' || !navigator.onLine) return;
   if(falhasDeEnvio.size > 0 || debouncesPendentes.size > 0 || enviosEmAndamento > 0) return;
-  if(usuarioEditandoAgora()) return;
-  if(Date.now() - ultimoRefreshFoco < INTERVALO_AUTO_MS - 5000) return;
+  const naInicio = document.body.dataset.view === 'home';
+  if(naInicio ? !!document.querySelector('.modal-overlay') : usuarioEditandoAgora()) return;
+  if(Date.now() - ultimoRefreshFoco < (naInicio ? INTERVALO_INICIO_MS - 2000 : INTERVALO_AUTO_MS - 5000)) return;
   autoAtualizando = true;
   try{ ultimoRefreshFoco = Date.now(); await atualizarDoServidor(); }catch(e){}
   finally{ autoAtualizando = false; }
 }
-setInterval(atualizacaoAutomatica, INTERVALO_AUTO_MS);
+setInterval(atualizacaoAutomatica, INTERVALO_INICIO_MS);
 
 // ---------- Tempo real: dois técnicos no mesmo realce ----------
 // O Supabase avisa quando alguém marca/desmarca algo no checklist. A tela
 // atualiza sozinha e mostra quem fez, sem esperar o toque em "Atualizar".
 let canalChecklist = null;
 let renderChecklistPendente = false;
+function renderHomeSeguro(){ try{ const v = document.getElementById('view-home'); if(v && v.classList.contains('active') && typeof renderHome === 'function') renderHome(); }catch(e){} }
 function renderChecklistSeguro(){
+  renderHomeSeguro(); // a página Início nunca espera: é só leitura
   if(arrastandoChecklist){ renderChecklistPendente = true; return; }
   // Não recria a lista enquanto a pessoa digita num campo dela (perderia o foco/texto).
   const ativo = document.activeElement;
@@ -322,7 +325,7 @@ function aoMudarFuroTempoReal(p){
     if(atual.perfilado !== novo.perfilado) mudancas.push({ por: novo.perfiladoPor, txt: novo.perfilado ? 'perfilado' : 'desmarcou perfilado' });
     if(atual.topografado !== novo.topografado) mudancas.push({ por: novo.topografadoPor, txt: novo.topografado ? 'topografado' : 'desmarcou topografado' });
     if((atual.obstruido||'') !== (novo.obstruido||'')) mudancas.push({ por: novo.obstruidoPor, txt: novo.obstruido ? 'obstruído' : 'liberado' });
-    const metrDiff = atual.metragem !== novo.metragem || (atual.azimute ?? null) !== (novo.azimute ?? null) || !!atual.azimuteOk !== !!novo.azimuteOk || (atual.equipePerfId||null) !== (novo.equipePerfId||null) || (atual.equipeTopoId||null) !== (novo.equipeTopoId||null);
+    const metrDiff = Object.keys(novo).some(k=> JSON.stringify(atual[k]) !== JSON.stringify(novo[k]));
     if(!mudancas.length && !metrDiff) return; // eco da minha própria gravação
     Object.assign(atual, novo);
     salvarChecklistFurosLocal();
@@ -346,7 +349,7 @@ function aoMudarLequeTempoReal(p){
     const novo = mapChecklistLeque(row);
     const atual = checklistLeques.find(x=>x.id===row.id);
     if(!atual){ checklistLeques.push(novo); salvarChecklistLocal(); renderChecklistSeguro(); return; }
-    const mudou = !!atual.tratado !== !!novo.tratado || atual.perfilado !== novo.perfilado || atual.observacao !== novo.observacao || (atual.localizacao||'') !== (novo.localizacao||'') || atual.ordem !== novo.ordem || (atual.equipePerfId||null) !== (novo.equipePerfId||null) || (atual.equipeTopoId||null) !== (novo.equipeTopoId||null);
+    const mudou = Object.keys(novo).some(k=> JSON.stringify(atual[k]) !== JSON.stringify(novo[k]));
     if(!mudou) return;
     const perfMudou = atual.perfilado !== novo.perfilado;
     Object.assign(atual, novo);
@@ -476,7 +479,13 @@ function iniciarTempoReal(){
       .on('postgres_changes', { event:'*', schema:'public', table:'checklist_furos' }, aoMudarFuroTempoReal)
       .on('postgres_changes', { event:'*', schema:'public', table:'checklist_leques' }, aoMudarLequeTempoReal)
       .on('postgres_changes', { event:'*', schema:'public', table:'comunicados' }, aoMudarComunicadoTempoReal)
-      .subscribe();
+      .on('postgres_changes', { event:'*', schema:'public', table:'aneis' }, ()=>{ clearTimeout(window.__tAneisRT); window.__tAneisRT = setTimeout(()=>{ ultimoRefreshFoco = 0; atualizacaoAutomatica(); }, 1200); })
+      .subscribe(status=>{
+        // conexão caiu (túnel, sinal fraco): refaz o canal e puxa o que ficou para trás
+        if(status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED'){
+          pararTempoReal(); setTimeout(()=>{ if(usuarioAtual){ iniciarTempoReal(); ultimoRefreshFoco = 0; atualizacaoAutomatica(); } }, 5000);
+        }
+      });
   }catch(e){ canalChecklist = null; }
 }
 function pararTempoReal(){
