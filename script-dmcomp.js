@@ -182,6 +182,29 @@ function dmAlinhar(custo, gA, gB, fB, dxfP){
   });
   return res;
 }
+// Pelo número do furo: o n-ésimo furo do leque no DXF (ordem do arquivo) é o furo Fn. Testa deslocamentos (e a ordem inversa)
+// e fica com o que tiver menor custo médio (collar + profundidade + fim); se o .dm não tiver número, usa o alinhamento por ordem.
+function dmPorNumero(custo, gA, gB, fB){
+  const n = custo.length, res = new Array(n).fill(-1), INF = 1e8;
+  const numDe = f=>{ const m = String(f.id || '').match(/(\d+)\s*$/); return m ? parseInt(m[1], 10) : null; };
+  let alinhar = false;
+  [...new Set(gA.filter(Boolean))].forEach(g=>{
+    const ia = gA.map((x, i)=> x === g ? i : -1).filter(i=> i >= 0), jb = gB.map((x, j)=> x === g ? j : -1).filter(j=> j >= 0);
+    if(!ia.length || !jb.length) return;
+    if(jb.some(j=> numDe(fB[j]) == null)){ alinhar = true; return; }
+    let melhor = null;
+    [false, true].forEach(inv=>{ const A = inv ? ia.slice().reverse() : ia;
+      for(let o = -4; o <= 4; o++){
+        const par = []; let soma = 0;
+        jb.forEach(j=>{ const k = numDe(fB[j]) - 1 + o; if(k < 0 || k >= A.length) return; const c = custo[A[k]][j]; if(c >= INF) return; par.push([A[k], j]); soma += c; });
+        if(par.length < Math.min(2, jb.length)) continue;
+        const media = (soma + (jb.length - par.length) * 8) / jb.length + Math.abs(o) * 0.01;
+        if(!melhor || media < melhor.media) melhor = { media, par };
+      } });
+    if(melhor) melhor.par.forEach(([i, j])=>{ res[i] = j; });
+  });
+  return alinhar ? dmAlinhar(custo, gA, gB, fB, true) : res;
+}
 // Se um dos lados é DXF (sem nome de furo), casa pela geometria e usa o nome do outro arquivo.
 // O collar manda no pareamento (o fim pode ter desviado bastante); a camada do DXF (LQ_1) só casa com furos do mesmo leque (LQ01F..).
 const DM_TOL_COLLAR = 3; // metros
@@ -199,7 +222,7 @@ function dmMapas(ap, cp, ar, cr){
   const temGrupo = gA.some(Boolean) && gB.some(Boolean);
   const custo = A.map(([, p], i)=> B.map(([, q], j)=> (temGrupo && gA[i] && gB[j] && gA[i] !== gB[j]) ? 1e8 : d3(p, q, 0) * 3 + Math.abs((p.prof || 0) - (q.prof || 0)) + d3(p, q, 1) * 0.15));
   let esc = dmAtribuir(custo, A.length, B.length);
-  if(temGrupo) esc = dmAlinhar(custo, gA, gB, B.map(([, f])=> f), dxfP);
+  if(temGrupo){ const fB = B.map(([, f])=> f); esc = dxfP ? dmPorNumero(custo, gA, gB, fB) : dmAlinhar(custo, gA, gB, fB, dxfP); }
   const fp2 = new Map(), fr2 = new Map(), usados = new Set(), gruposOk = new Set();
   A.forEach(([kp, p], i)=>{
     const j = esc[i];
