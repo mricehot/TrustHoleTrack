@@ -335,7 +335,7 @@ async function dlRender(){
     ${r2dBlocoImagem(st.url, cod, cava, 'data-dl-anexar', 'data-dl-remover')}
     ${r2dTabelaFuros(fs, 'data-dl-campo')}
     </div>
-    <input type="file" id="dl-arq" accept="image/*" hidden><input type="file" id="dl-dm" accept=".dm" multiple hidden><input type="file" id="dl-csv" accept=".csv,.txt,text/csv,text/plain" hidden>
+    <input type="file" id="dl-arq" accept="image/*" hidden><input type="file" id="dl-dm" accept=".dm,.dxf" multiple hidden><input type="file" id="dl-csv" accept=".csv,.txt,text/csv,text/plain" hidden>
     <div class="modal-actions"><button class="ghost" id="dl-fechar">Fechar</button><button class="ghost" id="dl-puxar-dm" title="usa os dois .dm já carregados na aba Comparar DM (se ainda não houver, pede os arquivos): preenche executado e desvio 2D final de cada furo do leque">⬆ Trazer do DM</button><button class="ghost" id="dl-puxar-csv" title="preenche o executado (metragem real e, se houver coluna desvio, o desvio) a partir de um CSV: furo;metragem[;desvio] ou leque;furo;metragem[;desvio]">⬆ Puxar executado (CSV)</button><button class="ghost dl-salvar" id="dl-salvar" title="guarda o que já foi preenchido, sem marcar o leque como tratado">Salvar parcial</button>${c.tratado ? '' : '<button class="steel" id="dl-tratar">Marcar como tratado</button>'}</div>
   </div></div>`;
 }
@@ -418,12 +418,12 @@ function dlImportarExecutadoCSV(texto, lequeId){
 async function dlImportarDM(files, lequeId){
   const c = checklistLeques.find(x=> x.id === lequeId); if(!c) return;
   if(typeof dmLer !== 'function'){ showToast('Leitor de DM não carregado, atualize a página.', { tipo:'erro' }); return; }
-  if(files && files.length !== 2){ showToast('Escolha os dois arquivos juntos: o planejado e o real (.dm).', { tipo:'aviso' }); return; }
+  if(files && files.length !== 2){ showToast('Escolha os dois arquivos juntos: o planejado e o real (.dm ou .dxf).', { tipo:'aviso' }); return; }
   let fp, fr; if(files) [fp, fr] = files; const ehPlan = f=> /plan|proj/i.test(f.name), ehReal = f=> /real|exec|lev/i.test(f.name);
   if(files && (ehReal(fp) && !ehReal(fr) || ehPlan(fr) && !ehPlan(fp))) [fp, fr] = [fr, fp];
   try{
-    const ap = files ? dmLer(await fp.arrayBuffer()) : DMC.plan, ar = files ? dmLer(await fr.arrayBuffer()) : DMC.real;
-    const mp = dmFuros(ap, files ? dmCampoIdPadrao(ap.campos) : DMC.campoId.plan), mr = dmFuros(ar, files ? dmCampoIdPadrao(ar.campos) : DMC.campoId.real);
+    const ap = files ? dmLerBuf(await fp.arrayBuffer(), fp.name) : DMC.plan, ar = files ? dmLerBuf(await fr.arrayBuffer(), fr.name) : DMC.real;
+    const { fp:mp, fr:mr } = dmMapas(ap, files && ap.tipo !== 'dxf' ? dmCampoIdPadrao(ap.campos) : DMC.campoId.plan, ar, files && ar.tipo !== 'dxf' ? dmCampoIdPadrao(ar.campos) : DMC.campoId.real);
     const numDe = id=>{ const m = String(id).toUpperCase().match(/F0*(\d+)\s*$/) || String(id).match(/(\d+)\s*$/); return m ? parseInt(m[1], 10) : null; };
     const lqDe = id=>{ const m = String(id).toUpperCase().match(/^([A-Z]+0*\d+)[-_. :/]*F/); return m ? m[1].replace(/0+(\d)/, '$1') : null; };
     const cod = String(codigoLequeCk(c)).toUpperCase().replace(/\s+/g, '').replace(/0+(\d)/, '$1');

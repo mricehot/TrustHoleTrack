@@ -92,10 +92,95 @@ function dmFurosIntervalos(arq, campoId, tr){
 // SL01-F01 e SL1-F1 são o mesmo furo
 function dmChave(id){ return String(id).toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/([A-Z])0+(\d)/g, '$1$2').replace(/^0+(\d)/, '$1'); }
 
+
+// ---- leitor de DXF (strings exportadas do Datamine: POLYLINE 3D / LWPOLYLINE / LINE; 1º vértice = collar, último = fim) ----
+// O DXF não traz o nome do furo; por isso os furos são pareados com o outro arquivo pela posição (collar e fim).
+function dxfLer(texto){
+  const L = texto.split(/\r?\n/); const pares = [];
+  for(let i = 0; i + 1 < L.length; i += 2) pares.push([parseInt(L[i].trim(), 10), L[i + 1].trim()]);
+  let ini = pares.findIndex((p, i)=> p[0] === 2 && p[1] === 'ENTITIES' && i > 0 && pares[i - 1][0] === 0 && pares[i - 1][1] === 'SECTION');
+  if(ini < 0) throw new Error('não parece um DXF (sem seção ENTITIES)');
+  const furos = [], camadas = new Set(), num = v=> parseFloat(v);
+  let cur = null;
+  const fecha = ()=>{
+    if(cur && cur.pts.length >= 2){
+      const a = cur.pts[0], b = cur.pts[cur.pts.length - 1]; let prof = 0;
+      for(let i = 1; i < cur.pts.length; i++) prof += Math.hypot(cur.pts[i][0] - cur.pts[i - 1][0], cur.pts[i][1] - cur.pts[i - 1][1], cur.pts[i][2] - cur.pts[i - 1][2]);
+      furos.push({ id:'D' + (furos.length + 1), x0:a[0], y0:a[1], z0:a[2], x1:b[0], y1:b[1], z1:b[2], prof, camada:cur.camada, pts:cur.pts.length });
+      camadas.add(cur.camada);
+    }
+    cur = null;
+  };
+  for(let i = ini + 1; i < pares.length; i++){
+    const [c, v] = pares[i];
+    if(c === 0){
+      if(v === 'ENDSEC'){ fecha(); break; }
+      if(v === 'VERTEX' && cur && cur.tipo === 'poly'){ cur.v = [NaN, NaN, 0]; cur.pts.push(cur.v); continue; }
+      if(v === 'SEQEND'){ fecha(); continue; }
+      fecha();
+      if(v === 'POLYLINE') cur = { tipo:'poly', camada:'0', pts:[], v:null };
+      else if(v === 'LWPOLYLINE') cur = { tipo:'lw', camada:'0', pts:[], v:null, z:0 };
+      else if(v === 'LINE') cur = { tipo:'line', camada:'0', pts:[[NaN, NaN, 0], [NaN, NaN, 0]], v:null };
+      continue;
+    }
+    if(!cur) continue;
+    if(c === 8 && !cur.camadaFixa){ cur.camada = v; if(cur.tipo !== 'poly') cur.camadaFixa = true; }
+    if(cur.tipo === 'poly' && cur.v){ if(c === 10) cur.v[0] = num(v); else if(c === 20) cur.v[1] = num(v); else if(c === 30) cur.v[2] = num(v); }
+    else if(cur.tipo === 'poly' && c === 8){ cur.camada = v; cur.camadaFixa = true; }
+    else if(cur.tipo === 'lw'){ if(c === 38) cur.z = num(v); else if(c === 10){ cur.v = [num(v), NaN, cur.z]; cur.pts.push(cur.v); } else if(c === 20 && cur.v) cur.v[1] = num(v); }
+    else if(cur.tipo === 'line'){ if(c === 10) cur.pts[0][0] = num(v); else if(c === 20) cur.pts[0][1] = num(v); else if(c === 30) cur.pts[0][2] = num(v); else if(c === 11) cur.pts[1][0] = num(v); else if(c === 21) cur.pts[1][1] = num(v); else if(c === 31) cur.pts[1][2] = num(v); }
+  }
+  fecha();
+  // a camada do POLYLINE vem antes do 1º VERTEX; o VERTEX tem camada "0" própria e não deve sobrescrever
+  const bons = furos.filter(f=> f.pts >= 2 && [f.x0, f.y0, f.x1, f.y1].every(isFinite));
+  if(!bons.length) throw new Error('nenhuma linha (furo) com 2 ou mais pontos no DXF');
+  return { tipo:'dxf', campos:[], regs:[], total:bons.length, furos:bons, camadas:[...camadas] };
+}
+
+// Hungarian (custo mínimo) para n×m; devolve, para cada linha, a coluna escolhida (ou -1)
+function dmAtribuir(c, n, m){
+  const N = Math.max(n, m), BIG = 1e9, a = Array.from({ length:N + 1 }, (_, i)=> Array.from({ length:N + 1 }, (_, j)=> (i >= 1 && j >= 1 && i <= n && j <= m) ? c[i - 1][j - 1] : BIG));
+  const u = new Array(N + 1).fill(0), v = new Array(N + 1).fill(0), pj = new Array(N + 1).fill(0), way = new Array(N + 1).fill(0);
+  for(let i = 1; i <= N; i++){
+    pj[0] = i; let j0 = 0; const minv = new Array(N + 1).fill(Infinity), usado = new Array(N + 1).fill(false);
+    do{
+      usado[j0] = true; const i0 = pj[j0]; let d = Infinity, j1 = 0;
+      for(let j = 1; j <= N; j++) if(!usado[j]){ const cur = a[i0][j] - u[i0] - v[j]; if(cur < minv[j]){ minv[j] = cur; way[j] = j0; } if(minv[j] < d){ d = minv[j]; j1 = j; } }
+      for(let j = 0; j <= N; j++){ if(usado[j]){ u[pj[j]] += d; v[j] -= d; } else minv[j] -= d; }
+      j0 = j1;
+    }while(pj[j0] !== 0);
+    do{ const j1 = way[j0]; pj[j0] = pj[j1]; j0 = j1; }while(j0);
+  }
+  const res = new Array(n).fill(-1);
+  for(let j = 1; j <= m; j++){ const i = pj[j]; if(i >= 1 && i <= n && a[i][j] < BIG) res[i - 1] = j - 1; }
+  return res;
+}
+// Se um dos lados é DXF (sem nome de furo), casa pela geometria (collar + fim, em 3D) e usa o nome do outro arquivo.
+const DM_TOL_COLLAR = 3, DM_TOL_FIM = 6; // metros
+function dmMapas(ap, cp, ar, cr){
+  const dxfP = ap.tipo === 'dxf', dxfR = ar.tipo === 'dxf';
+  const lerM = (a, c)=> a.tipo === 'dxf' ? new Map(a.furos.map((f, i)=> ['dxf' + i, f])) : dmFuros(a, c);
+  const fp = lerM(ap, cp), fr = lerM(ar, cr);
+  if(!dxfP && !dxfR) return { fp, fr, pareado:false };
+  const A = [...fp.entries()], B = [...fr.entries()];
+  const d3 = (p, q, i)=> (p['x' + i] == null || q['x' + i] == null) ? 0 : Math.hypot(p['x' + i] - q['x' + i], p['y' + i] - q['y' + i], (p['z' + i] || 0) - (q['z' + i] || 0));
+  const custo = A.map(([, p])=> B.map(([, q])=> d3(p, q, 0) + d3(p, q, 1)));
+  const esc = dmAtribuir(custo, A.length, B.length), fp2 = new Map(), fr2 = new Map(), usados = new Set();
+  A.forEach(([kp, p], i)=>{
+    const j = esc[i];
+    if(j >= 0){ const q = B[j][1]; if(d3(p, q, 0) <= DM_TOL_COLLAR && d3(p, q, 1) <= DM_TOL_FIM){ usados.add(j);
+      // a chave vem do lado que tem nome (o .dm)
+      const chave = dxfP ? B[j][0] : kp; fp2.set(chave, dxfP ? { ...p, id:q.id } : p); fr2.set(chave, dxfR ? { ...q, id:p.id } : q); return; } }
+    fp2.set('sem-par:' + kp, p);
+  });
+  B.forEach(([kr, q], j)=>{ if(!usados.has(j)) fr2.set('sem-par:' + kr, q); });
+  return { fp:fp2, fr:fr2, pareado:true };
+}
+
 // ---- comparação ----
 function dmComparar(){
   if(!DMC.plan || !DMC.real) return null;
-  const fp = dmFuros(DMC.plan, DMC.campoId.plan), fr = dmFuros(DMC.real, DMC.campoId.real);
+  const { fp, fr, pareado } = dmMapas(DMC.plan, DMC.campoId.plan, DMC.real, DMC.campoId.real);
   const linhas = [], soPlan = [], soReal = [];
   fp.forEach((p, k)=>{
     const r = fr.get(k); if(!r){ soPlan.push(p.id); return; }
@@ -105,7 +190,7 @@ function dmComparar(){
     linhas.push({ id:r.id || p.id, plan:p.prof, real:r.prof, dprof, dfim, dcol });
   });
   fr.forEach((r, k)=>{ if(!fp.has(k)) soReal.push(r.id); });
-  return { linhas, soPlan, soReal };
+  return { linhas, soPlan, soReal, pareado };
 }
 function dmOrdenar(linhas){
   const l = linhas.slice();
@@ -124,8 +209,8 @@ function dmMontar(){
     const a = DMC[k];
     const sel = a ? `<label class="dmc-lab">Campo do ID do furo <select data-dmc-id="${k}">${a.campos.map(c=> `<option value="${escHtml(c.nome)}" ${c.nome === DMC.campoId[k] ? 'selected' : ''}>${escHtml(c.nome)}${c.tipo === 'A' ? ' (texto)' : ''}</option>`).join('')}</select></label>` : '';
     return `<div class="dmc-arq"><div class="dmc-tit">${tit}</div>
-      <label class="dmc-up"><input type="file" accept=".dm" data-dmc-arq="${k}" hidden><span class="dmc-btn">${a ? 'Trocar arquivo' : 'Escolher arquivo .dm'}</span></label>
-      <div class="dmc-info">${a ? `<b>${escHtml(a.nome)}</b><br>${a.total} registros · ${a.campos.map(c=> escHtml(c.nome)).join(', ')}` : 'nenhum arquivo ainda'}</div>${sel}</div>`;
+      <label class="dmc-up"><input type="file" accept=".dm,.dxf" data-dmc-arq="${k}" hidden><span class="dmc-btn">${a ? 'Trocar arquivo' : 'Escolher arquivo .dm ou .dxf'}</span></label>
+      <div class="dmc-info">${a ? (a.tipo === 'dxf' ? `<b>${escHtml(a.nome)}</b><br>${a.total} furos (strings do DXF) · camada ${escHtml(a.camadas.join(', '))}<br><small>o DXF não traz o nome do furo: o pareamento é pela posição (collar e fim)</small>` : `<b>${escHtml(a.nome)}</b><br>${a.total} registros · ${a.campos.map(c=> escHtml(c.nome)).join(', ')}`) : 'nenhum arquivo ainda'}</div>${sel}</div>`;
   };
   let res = '', aviso = '';
   let cmp = null;
@@ -141,24 +226,29 @@ function dmMontar(){
         <button type="button" class="ghost" id="dmc-csv">⬇ CSV</button><button type="button" class="ghost" id="dmc-pdf">⬇ PDF</button></div>
       <div class="dmc-tabwrap"><table class="dmc-tab"><colgroup><col><col><col><col><col><col></colgroup><thead><tr><th>Furo</th><th>Plan. (m)</th><th>Exec. (m)</th><th>Dif. prof. (m)</th><th>Desvio 2D final (cm)</th><th>Desvio collar 2D (cm)</th></tr></thead><tbody>
       ${L.map(x=> { const fora = isFinite(tol) && x.dfim != null && x.dfim > tol; return `<tr class="${fora ? 'dmc-fora' : ''}"><td><b>${escHtml(x.id)}</b></td><td>${dmN(x.plan)}</td><td>${dmN(x.real)}</td><td>${x.dprof == null ? '—' : (x.dprof > 0 ? '+' : '') + dmN(x.dprof)}</td><td class="dmc-dev">${dmN(x.dfim, 1)}</td><td>${dmN(x.dcol, 1)}</td></tr>`; }).join('')}</tbody></table></div>
+      ${cmp.pareado && cmp.linhas.length ? '<div class="hint">Pareado pela posição (collar + fim): confira se os nomes dos furos estão certos.</div>' : ''}
       ${cmp.soPlan.length ? `<div class="hint">Só no planejado (${cmp.soPlan.length}): ${escHtml(cmp.soPlan.slice(0, 12).join(', '))}${cmp.soPlan.length > 12 ? '…' : ''}</div>` : ''}
       ${cmp.soReal.length ? `<div class="hint">Só no real (${cmp.soReal.length}): ${escHtml(cmp.soReal.slice(0, 12).join(', '))}${cmp.soReal.length > 12 ? '…' : ''}</div>` : ''}
-      ${!cmp.linhas.length ? '<div class="hint dmc-erro">⚠ Nenhum furo em comum. Troque o "Campo do ID do furo" em cada arquivo (ex.: BHID ou PVALUE) para que os nomes se encontrem.</div>' : ''}`;
+      ${!cmp.linhas.length && cmp.pareado ? '<div class="hint dmc-erro">⚠ Nenhum furo do DXF ficou perto de um furo do .dm (collar até 3 m e fim até 6 m). Confira se os dois estão no mesmo sistema de coordenadas.</div>' : !cmp.linhas.length ? '<div class="hint dmc-erro">⚠ Nenhum furo em comum. Troque o "Campo do ID do furo" em cada arquivo (ex.: BHID ou PVALUE) para que os nomes se encontrem.</div>' : ''}`;
   }
   root.innerHTML = `<div class="home-card">
     <h3>Comparar DM <small>planejado × real · teste</small></h3>
-    <p class="hint">Escolha os dois arquivos Datamine (.dm). O sistema casa os furos pelo ID e mostra profundidade (comprimento da linha) e o desvio 2D do ponto final. Nada é salvo e nenhuma tabela do sistema é alterada.</p>
+    <p class="hint">Escolha os dois arquivos: Datamine (.dm) ou DXF das strings (o planejado que vem da mineração costuma ser DXF). O sistema casa os furos pelo ID e mostra profundidade (comprimento da linha) e o desvio 2D do ponto final. Nada é salvo e nenhuma tabela do sistema é alterada.</p>
     <div class="dmc-arqs">${lado('plan', 'Planejado')}${lado('real', 'Real')}</div>
     ${aviso}${res}
   </div>`;
 }
 
+function dmLerBuf(buf, nome){
+  const a = /\.dxf$/i.test(nome) ? dxfLer(new TextDecoder('utf-8').decode(buf)) : dmLer(buf);
+  a.nome = nome; if(a.tipo === 'dxf') a.campos = []; return a;
+}
 async function dmCarregar(k, file){
   try{
     const buf = await file.arrayBuffer();
-    const arq = dmLer(buf); arq.nome = file.name;
+    const arq = dmLerBuf(buf, file.name);
     dmGuardar(k, buf, file.name);
-    DMC[k] = arq; DMC.campoId[k] = dmCampoIdPadrao(arq.campos);
+    DMC[k] = arq; DMC.campoId[k] = arq.tipo === 'dxf' ? '' : dmCampoIdPadrao(arq.campos);
     // se o outro arquivo já foi escolhido e o ID padrão não bate, tenta usar o mesmo nome de campo nos dois
     const o = k === 'plan' ? 'real' : 'plan';
     if(DMC[o] && DMC[o].campos.some(c=> c.nome === DMC.campoId[k])) DMC.campoId[o] = DMC.campoId[k];
@@ -223,7 +313,7 @@ async function dmRestaurar(){
   try{
     const db = await dmBD(), st = db.transaction('arq').objectStore('arq');
     const ler = k=> new Promise(ok=>{ const r = st.get(k); r.onsuccess = ()=> ok(r.result); r.onerror = ()=> ok(null); });
-    for(const k of ['plan', 'real']){ if(DMC[k]) continue; const x = await ler(k); if(!x) continue; try{ const a = dmLer(x.buf); a.nome = x.nome; DMC[k] = a; DMC.campoId[k] = dmCampoIdPadrao(a.campos); }catch(e){} }
+    for(const k of ['plan', 'real']){ if(DMC[k]) continue; const x = await ler(k); if(!x) continue; try{ const a = dmLerBuf(x.buf, x.nome); DMC[k] = a; DMC.campoId[k] = a.tipo === 'dxf' ? '' : dmCampoIdPadrao(a.campos); }catch(e){} }
     const c = JSON.parse(localStorage.getItem('bh-dmc-cfg') || 'null');
     if(c){ ['plan', 'real'].forEach(k=>{ if(DMC[k] && c.campoId && DMC[k].campos.some(f=> f.nome === c.campoId[k])) DMC.campoId[k] = c.campoId[k]; }); if(c.ordem) DMC.ordem = c.ordem; if(c.tol != null) DMC.tol = c.tol; }
     if(document.getElementById('view-dmcomp') && DMC.plan) dmMontar();
