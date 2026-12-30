@@ -155,25 +155,61 @@ function dmAtribuir(c, n, m){
   for(let j = 1; j <= m; j++){ const i = pj[j]; if(i >= 1 && i <= n && a[i][j] < BIG) res[i - 1] = j - 1; }
   return res;
 }
-// Se um dos lados é DXF (sem nome de furo), casa pela geometria (collar + fim, em 3D) e usa o nome do outro arquivo.
-const DM_TOL_COLLAR = 3, DM_TOL_FIM = 6; // metros
+// Alinhamento por ordem (como no leque: F2, F3, F4… na mesma sequência do DXF), sem cruzar pares; permite pular furos que só existem de um lado.
+function dmAlinhar(custo, gA, gB, fB, dxfP){
+  const n = custo.length, res = new Array(n).fill(-1), SK = 6, INF = 1e8;
+  const numDe = f=>{ const m = String(f.id || '').match(/(\d+)\s*$/); return m ? parseInt(m[1], 10) : 0; };
+  const grupos = [...new Set(gA.filter(Boolean))];
+  grupos.forEach(g=>{
+    const ia = gA.map((x, i)=> x === g ? i : -1).filter(i=> i >= 0), jb = gB.map((x, j)=> x === g ? j : -1).filter(j=> j >= 0);
+    if(!ia.length || !jb.length) return;
+    if(dxfP) jb.sort((x, y)=> numDe(fB[x]) - numDe(fB[y])); else ia.sort((x, y)=> x - y);
+    const rodar = A=>{
+      const N = A.length, M = jb.length, D = Array.from({ length:N + 1 }, ()=> new Array(M + 1).fill(Infinity)), P = Array.from({ length:N + 1 }, ()=> new Array(M + 1).fill(0));
+      D[0][0] = 0;
+      for(let i = 0; i <= N; i++) for(let j = 0; j <= M; j++){
+        if(D[i][j] === Infinity) continue;
+        if(i < N && D[i][j] + SK < D[i + 1][j]){ D[i + 1][j] = D[i][j] + SK; P[i + 1][j] = 1; }
+        if(j < M && D[i][j] + SK < D[i][j + 1]){ D[i][j + 1] = D[i][j] + SK; P[i][j + 1] = 2; }
+        if(i < N && j < M){ const c = custo[A[i]][jb[j]]; if(c < INF && D[i][j] + c < D[i + 1][j + 1]){ D[i + 1][j + 1] = D[i][j] + c; P[i + 1][j + 1] = 3; } }
+      }
+      const par = []; let i = N, j = M;
+      while(i > 0 || j > 0){ const t = P[i][j]; if(t === 3){ par.push([A[i - 1], jb[j - 1]]); i--; j--; } else if(t === 1) i--; else j--; }
+      return { custo:D[N][M], par };
+    };
+    const r1 = rodar(ia), r2 = rodar(ia.slice().reverse()), r = r2.custo < r1.custo ? r2 : r1;
+    r.par.forEach(([i, j])=>{ res[i] = j; });
+  });
+  return res;
+}
+// Se um dos lados é DXF (sem nome de furo), casa pela geometria e usa o nome do outro arquivo.
+// O collar manda no pareamento (o fim pode ter desviado bastante); a camada do DXF (LQ_1) só casa com furos do mesmo leque (LQ01F..).
+const DM_TOL_COLLAR = 3; // metros
+const dmGrupoCamada = c=> String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/([A-Z])0+(\d)/, '$1$2');
+const dmGrupoId = id=>{ const m = String(id || '').toUpperCase().match(/^([A-Z]+)0*(\d+)[-_. :/]*F/); return m ? m[1] + m[2] : ''; };
 function dmMapas(ap, cp, ar, cr){
   const dxfP = ap.tipo === 'dxf', dxfR = ar.tipo === 'dxf';
   const lerM = (a, c)=> a.tipo === 'dxf' ? new Map(a.furos.map((f, i)=> ['dxf' + i, f])) : dmFuros(a, c);
   const fp = lerM(ap, cp), fr = lerM(ar, cr);
   if(!dxfP && !dxfR) return { fp, fr, pareado:false };
   const A = [...fp.entries()], B = [...fr.entries()];
+  const grp = (f, dxf)=> dxf ? dmGrupoCamada(f.camada) : dmGrupoId(f.id);
+  const gA = A.map(([, f])=> grp(f, dxfP)), gB = B.map(([, f])=> grp(f, dxfR));
   const d3 = (p, q, i)=> (p['x' + i] == null || q['x' + i] == null) ? 0 : Math.hypot(p['x' + i] - q['x' + i], p['y' + i] - q['y' + i], (p['z' + i] || 0) - (q['z' + i] || 0));
-  const custo = A.map(([, p])=> B.map(([, q])=> d3(p, q, 0) + d3(p, q, 1)));
-  const esc = dmAtribuir(custo, A.length, B.length), fp2 = new Map(), fr2 = new Map(), usados = new Set();
+  const temGrupo = gA.some(Boolean) && gB.some(Boolean);
+  const custo = A.map(([, p], i)=> B.map(([, q], j)=> (temGrupo && gA[i] && gB[j] && gA[i] !== gB[j]) ? 1e8 : d3(p, q, 0) * 3 + Math.abs((p.prof || 0) - (q.prof || 0)) + d3(p, q, 1) * 0.15));
+  let esc = dmAtribuir(custo, A.length, B.length);
+  if(temGrupo) esc = dmAlinhar(custo, gA, gB, B.map(([, f])=> f), dxfP);
+  const fp2 = new Map(), fr2 = new Map(), usados = new Set(), gruposOk = new Set();
   A.forEach(([kp, p], i)=>{
     const j = esc[i];
-    if(j >= 0){ const q = B[j][1]; if(d3(p, q, 0) <= DM_TOL_COLLAR && d3(p, q, 1) <= DM_TOL_FIM){ usados.add(j);
-      // a chave vem do lado que tem nome (o .dm)
+    if(j >= 0 && custo[i][j] < 1e8){ const q = B[j][1]; if(d3(p, q, 0) <= DM_TOL_COLLAR){ usados.add(j); gruposOk.add(dxfP ? gA[i] : gB[j]);
       const chave = dxfP ? B[j][0] : kp; fp2.set(chave, dxfP ? { ...p, id:q.id } : p); fr2.set(chave, dxfR ? { ...q, id:p.id } : q); return; } }
-    fp2.set('sem-par:' + kp, p);
+    // furo do DXF sem par: só interessa se for de um leque que está nos dois arquivos (o DXF costuma ter o realce inteiro)
+    if(dxfP) A[i][2] = true; else fp2.set('sem-par:' + kp, p);
   });
-  B.forEach(([kr, q], j)=>{ if(!usados.has(j)) fr2.set('sem-par:' + kr, q); });
+  if(dxfP) A.forEach(([kp, p], i)=>{ if(A[i][2] && gruposOk.has(gA[i])) fp2.set('sem-par:' + kp, { ...p, id:p.camada + ' (nº ' + (gA.slice(0, i + 1).filter(x=> x === gA[i]).length) + ' do DXF)' }); });
+  B.forEach(([kr, q], j)=>{ if(usados.has(j)) return; if(dxfR && !gruposOk.has(gB[j])) return; fr2.set('sem-par:' + kr, q); });
   return { fp:fp2, fr:fr2, pareado:true };
 }
 
@@ -207,7 +243,7 @@ function dmMontar(){
   const root = document.getElementById('view-dmcomp'); if(!root) return;
   const lado = (k, tit)=> {
     const a = DMC[k];
-    const sel = a ? `<label class="dmc-lab">Campo do ID do furo <select data-dmc-id="${k}">${a.campos.map(c=> `<option value="${escHtml(c.nome)}" ${c.nome === DMC.campoId[k] ? 'selected' : ''}>${escHtml(c.nome)}${c.tipo === 'A' ? ' (texto)' : ''}</option>`).join('')}</select></label>` : '';
+    const sel = (a && a.tipo !== 'dxf') ? `<label class="dmc-lab">Campo do ID do furo <select data-dmc-id="${k}">${a.campos.map(c=> `<option value="${escHtml(c.nome)}" ${c.nome === DMC.campoId[k] ? 'selected' : ''}>${escHtml(c.nome)}${c.tipo === 'A' ? ' (texto)' : ''}</option>`).join('')}</select></label>` : '';
     return `<div class="dmc-arq"><div class="dmc-tit">${tit}</div>
       <label class="dmc-up"><input type="file" accept=".dm,.dxf" data-dmc-arq="${k}" hidden><span class="dmc-btn">${a ? 'Trocar arquivo' : 'Escolher arquivo .dm ou .dxf'}</span></label>
       <div class="dmc-info">${a ? (a.tipo === 'dxf' ? `<b>${escHtml(a.nome)}</b><br>${a.total} furos (strings do DXF) · camada ${escHtml(a.camadas.join(', '))}<br><small>o DXF não traz o nome do furo: o pareamento é pela posição (collar e fim)</small>` : `<b>${escHtml(a.nome)}</b><br>${a.total} registros · ${a.campos.map(c=> escHtml(c.nome)).join(', ')}`) : 'nenhum arquivo ainda'}</div>${sel}</div>`;
@@ -229,7 +265,7 @@ function dmMontar(){
       ${cmp.pareado && cmp.linhas.length ? '<div class="hint">Pareado pela posição (collar + fim): confira se os nomes dos furos estão certos.</div>' : ''}
       ${cmp.soPlan.length ? `<div class="hint">Só no planejado (${cmp.soPlan.length}): ${escHtml(cmp.soPlan.slice(0, 12).join(', '))}${cmp.soPlan.length > 12 ? '…' : ''}</div>` : ''}
       ${cmp.soReal.length ? `<div class="hint">Só no real (${cmp.soReal.length}): ${escHtml(cmp.soReal.slice(0, 12).join(', '))}${cmp.soReal.length > 12 ? '…' : ''}</div>` : ''}
-      ${!cmp.linhas.length && cmp.pareado ? '<div class="hint dmc-erro">⚠ Nenhum furo do DXF ficou perto de um furo do .dm (collar até 3 m e fim até 6 m). Confira se os dois estão no mesmo sistema de coordenadas.</div>' : !cmp.linhas.length ? '<div class="hint dmc-erro">⚠ Nenhum furo em comum. Troque o "Campo do ID do furo" em cada arquivo (ex.: BHID ou PVALUE) para que os nomes se encontrem.</div>' : ''}`;
+      ${!cmp.linhas.length && cmp.pareado ? '<div class="hint dmc-erro">⚠ Nenhum furo do DXF ficou perto de um furo do .dm (collar até 3 m). Confira se os dois estão no mesmo sistema de coordenadas.</div>' : !cmp.linhas.length ? '<div class="hint dmc-erro">⚠ Nenhum furo em comum. Troque o "Campo do ID do furo" em cada arquivo (ex.: BHID ou PVALUE) para que os nomes se encontrem.</div>' : ''}`;
   }
   root.innerHTML = `<div class="home-card">
     <h3>Comparar DM <small>${dmRealceNome() ? 'realce ' + escHtml(dmRealceNome()) : 'sem realce'}</small></h3>
