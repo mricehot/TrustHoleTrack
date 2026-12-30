@@ -417,6 +417,7 @@ function dlImportarExecutadoCSV(texto, lequeId){
 // Usa o leitor da aba "Comparar DM" (script-dmcomp.js). Furos casam pelo número (F10, F010, LQ13-F10…).
 async function dlImportarDM(files, lequeId){
   const c = checklistLeques.find(x=> x.id === lequeId); if(!c) return;
+  if(typeof dmSincRealce === 'function') await dmSincRealce();
   if(typeof dmLer !== 'function'){ showToast('Leitor de DM não carregado, atualize a página.', { tipo:'erro' }); return; }
   if(files && files.length !== 2){ showToast('Escolha os dois arquivos juntos: o planejado e o real (.dm ou .dxf).', { tipo:'aviso' }); return; }
   let fp, fr; if(files) [fp, fr] = files; const ehPlan = f=> /plan|proj/i.test(f.name), ehReal = f=> /real|exec|lev/i.test(f.name);

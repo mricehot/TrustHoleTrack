@@ -2,7 +2,7 @@
 // Página independente: lê dois arquivos Datamine (.dm), casa os furos pelo ID e mostra profundidade e desvio 2D final.
 // Não mexe em nenhuma tabela nem dado do sistema; tudo fica só na memória da tela.
 
-var DMC = { plan: null, real: null, campoId: {}, ordem: 'furo', tol: '' };
+var DMC = { anelId: null, plan: null, real: null, campoId: {}, ordem: 'furo', tol: '' };
 
 // ---- leitor de .dm (Datamine, palavras de 8 bytes; páginas de 512 palavras) ----
 // Cabeçalho (página 1): palavra 25 = nº de palavras por registro, 26 = nº de páginas, 27 = registros na última página;
@@ -232,8 +232,8 @@ function dmMontar(){
       ${!cmp.linhas.length && cmp.pareado ? '<div class="hint dmc-erro">⚠ Nenhum furo do DXF ficou perto de um furo do .dm (collar até 3 m e fim até 6 m). Confira se os dois estão no mesmo sistema de coordenadas.</div>' : !cmp.linhas.length ? '<div class="hint dmc-erro">⚠ Nenhum furo em comum. Troque o "Campo do ID do furo" em cada arquivo (ex.: BHID ou PVALUE) para que os nomes se encontrem.</div>' : ''}`;
   }
   root.innerHTML = `<div class="home-card">
-    <h3>Comparar DM <small>planejado × real · teste</small></h3>
-    <p class="hint">Escolha os dois arquivos: Datamine (.dm) ou DXF das strings (o planejado que vem da mineração costuma ser DXF). O sistema casa os furos pelo ID e mostra profundidade (comprimento da linha) e o desvio 2D do ponto final. Nada é salvo e nenhuma tabela do sistema é alterada.</p>
+    <h3>Comparar DM <small>${dmRealceNome() ? 'realce ' + escHtml(dmRealceNome()) : 'sem realce'}</small></h3>
+    <p class="hint">Escolha os dois arquivos: Datamine (.dm) ou DXF das strings (o planejado que vem da mineração costuma ser DXF). O sistema casa os furos pelo ID e mostra profundidade (comprimento da linha) e o desvio 2D do ponto final. Os arquivos ficam guardados neste aparelho, separados por realce; trocando o realce ativo, esta tela mostra os arquivos daquele realce. Nenhuma tabela do sistema é alterada.</p>
     <div class="dmc-arqs">${lado('plan', 'Planejado')}${lado('real', 'Real')}</div>
     ${aviso}${res}
   </div>`;
@@ -307,16 +307,31 @@ document.addEventListener('click', e=>{
 
 // ---- guarda os .dm neste aparelho (IndexedDB) para não precisar carregar de novo depois de recarregar a página ----
 function dmBD(){ return new Promise((ok, no)=>{ try{ const r = indexedDB.open('bh-dm', 1); r.onupgradeneeded = ()=> r.result.createObjectStore('arq'); r.onsuccess = ()=> ok(r.result); r.onerror = ()=> no(r.error); }catch(e){ no(e); } }); }
-async function dmGuardar(k, buf, nome){ try{ const db = await dmBD(); db.transaction('arq', 'readwrite').objectStore('arq').put({ buf, nome }, k); }catch(e){} }
-function dmSalvarCfg(){ try{ localStorage.setItem('bh-dmc-cfg', JSON.stringify({ campoId:DMC.campoId, ordem:DMC.ordem, tol:DMC.tol })); }catch(e){} }
+// Os arquivos e as configurações ficam por realce: ao trocar o realce ativo, a tela mostra o que foi carregado para aquele realce.
+function dmRealceId(){ return (typeof anelAtivoId !== 'undefined' && anelAtivoId) ? String(anelAtivoId) : 'avulso'; }
+function dmRealceNome(){ try{ const a = (typeof aneis !== 'undefined' ? aneis : []).find(x=> x.id === anelAtivoId); return a ? a.nome : ''; }catch(e){ return ''; } }
+async function dmGuardar(k, buf, nome){ try{ const db = await dmBD(); db.transaction('arq', 'readwrite').objectStore('arq').put({ buf, nome }, k + ':' + (DMC.anelId || dmRealceId())); }catch(e){} }
+function dmSalvarCfg(){ try{ localStorage.setItem('bh-dmc-cfg:' + (DMC.anelId || dmRealceId()), JSON.stringify({ campoId:DMC.campoId, ordem:DMC.ordem, tol:DMC.tol })); }catch(e){} }
+let dmSincVez = 0;
 async function dmRestaurar(){
+  const id = dmRealceId(), vez = ++dmSincVez;
+  DMC.plan = null; DMC.real = null; DMC.campoId = {}; DMC.anelId = id;
   try{
-    const db = await dmBD(), st = db.transaction('arq').objectStore('arq');
-    const ler = k=> new Promise(ok=>{ const r = st.get(k); r.onsuccess = ()=> ok(r.result); r.onerror = ()=> ok(null); });
-    for(const k of ['plan', 'real']){ if(DMC[k]) continue; const x = await ler(k); if(!x) continue; try{ const a = dmLerBuf(x.buf, x.nome); DMC[k] = a; DMC.campoId[k] = a.tipo === 'dxf' ? '' : dmCampoIdPadrao(a.campos); }catch(e){} }
-    const c = JSON.parse(localStorage.getItem('bh-dmc-cfg') || 'null');
+    const db = await dmBD();
+    const ler = k=> new Promise(ok=>{ const r = db.transaction('arq').objectStore('arq').get(k); r.onsuccess = ()=> ok(r.result); r.onerror = ()=> ok(null); });
+    // migração única: arquivos guardados antes de existir "por realce" passam para o primeiro realce aberto
+    if(!localStorage.getItem('bh-dm-migrado')){
+      localStorage.setItem('bh-dm-migrado', '1');
+      for(const k of ['plan', 'real']){ const x = await ler(k); if(x) db.transaction('arq', 'readwrite').objectStore('arq').put(x, k + ':' + id); }
+      try{ const c0 = localStorage.getItem('bh-dmc-cfg'); if(c0) localStorage.setItem('bh-dmc-cfg:' + id, c0); }catch(e){}
+    }
+    for(const k of ['plan', 'real']){ const x = await ler(k + ':' + id); if(vez !== dmSincVez) return; if(!x) continue; try{ const a = dmLerBuf(x.buf, x.nome); DMC[k] = a; DMC.campoId[k] = a.tipo === 'dxf' ? '' : dmCampoIdPadrao(a.campos); }catch(e){} }
+    const c = JSON.parse(localStorage.getItem('bh-dmc-cfg:' + id) || 'null');
     if(c){ ['plan', 'real'].forEach(k=>{ if(DMC[k] && c.campoId && DMC[k].campos.some(f=> f.nome === c.campoId[k])) DMC.campoId[k] = c.campoId[k]; }); if(c.ordem) DMC.ordem = c.ordem; if(c.tol != null) DMC.tol = c.tol; }
-    if(document.getElementById('view-dmcomp') && DMC.plan) dmMontar();
   }catch(e){}
+  if(vez === dmSincVez && document.getElementById('view-dmcomp')) dmMontar();
 }
+// troca de realce (em qualquer tela) → recarrega os arquivos daquele realce
+function dmSincRealce(){ if(DMC.anelId !== dmRealceId()) return dmRestaurar(); }
+setInterval(dmSincRealce, 800);
 dmRestaurar();
